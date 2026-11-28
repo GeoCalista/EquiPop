@@ -31,8 +31,10 @@ geo = ["geopandas>=0.14", "pyogrio", "rasterio"]
 io = ["openpyxl", "pyarrow", "pyreadstat", "dbfread"]
 viz = ["matplotlib", "jenkspy"]
 test = ["pytest", "openpyxl", "pyarrow", "rasterio", "pyyaml", "mcp>=2"]
-# v1.68.0, BACKLOG 522: the MCP server, EquiPop's fourth door
-mcp = ["mcp>=2"]
+# v1.68.0, BACKLOG 522: the MCP server, EquiPop's fourth door; BACKLOG
+# 526: geopandas rides along, so the server and the one-click bundle read
+# GeoPackage, shapefile and GeoJSON, not only tables
+mcp = ["mcp>=2", "geopandas>=1.0"]
 
 [project.scripts]
 equipop = "equipop.cli:main"

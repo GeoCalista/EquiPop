@@ -6,6 +6,7 @@ it lets leave the computer."""
 import asyncio
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -416,6 +417,23 @@ def test_the_bundle_manifest_fits_the_0_4_schema_and_names_the_tools():
     assert [t["name"] for t in m["tools"]] == tool_names(build_server())
     assert all(t["description"] for t in m["tools"])
     assert "rows" in m["long_description"]
+
+
+def test_the_mcp_extra_brings_geopandas():
+    """BACKLOG 526: John's first hand check of the bundle (28 November)
+    asked equipop_look about a GeoPackage and got "Reading .gpkg needs
+    geopandas" - the mcp extra, which the bundle installs, held the MCP
+    library alone. The extra names geopandas, so pip install
+    "equipop[mcp]" and the .mcpb read layers, not only tables."""
+    import tomllib
+    with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
+        extras = tomllib.load(f)["project"]["optional-dependencies"]
+    names = [re.split(r"[<>=!\[ ;]", r, maxsplit=1)[0].strip().lower()
+             for r in extras["mcp"]]
+    assert "geopandas" in names, extras["mcp"]
+    assert "mcp" in names, extras["mcp"]
+    from tools.make_mcpb import pyproject
+    assert 'dependencies = ["equipop[mcp]"]' in pyproject("1.68.0", "w.whl")
 
 
 def test_the_bundle_builds_and_runs_its_own_wheel(tmp_path):
