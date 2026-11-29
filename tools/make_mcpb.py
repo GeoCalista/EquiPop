@@ -83,7 +83,23 @@ def manifest(version: str, tools: list[dict]) -> dict:
             "mcp_config": {
                 "command": "uv",
                 "args": ["run", "--directory", "${__dirname}", "--frozen",
-                         "--no-dev", "server/main.py"],
+                         "--no-dev", "server/main.py",
+                         "--allow", "${user_config.allowed_dirs}"],
+            },
+        },
+        # R-63 (528): the person chooses the folders at install time,
+        # on the extension's own settings page; a tool call cannot
+        # widen them. The home folder when the setting is left alone.
+        "user_config": {
+            "allowed_dirs": {
+                "type": "directory",
+                "title": "Folders the server may open",
+                "description": ("EquiPop reads and writes files only under "
+                                "these folders. Your home folder unless you "
+                                "choose others."),
+                "multiple": True,
+                "required": False,
+                "default": ["${HOME}"],
             },
         },
         "tools": tools,

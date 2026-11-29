@@ -6,7 +6,7 @@ cli.py - the `equipop` command (v1.68.0, BACKLOG 522).
     equipop cite [TOOL]     how to cite EquiPop, and the method paper
                             behind a tool (1, 1b, 2, 3b, 7, decay ...)
     equipop help [TOOL]     a tool's help as its dialog shows it
-    equipop mcp [--rows]    the MCP server for AI assistants, on stdio
+    equipop mcp [--rows] [--allow FOLDER ...]   the MCP server, on stdio
                             (R-63: --rows lets rows leave the computer)
     equipop version         the version, and nothing else
 

@@ -23,6 +23,21 @@ from equipop.mcp.server import build_server              # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+@pytest.fixture(autouse=True)
+def _folders_the_tests_may_open(tmp_path_factory):
+    """R-63 (528): the server opens files only under allowed folders,
+    the home folder by default. The suite's files live under pytest's
+    temporary root (PYTEST_DEBUG_TEMPROOT on John's PC, /tmp on CI)
+    and the repository, so allow those for every test; a test of the
+    rule itself narrows them and this restores them."""
+    import tempfile
+    from pathlib import Path
+    F.set_allowed([str(tmp_path_factory.getbasetemp()),
+                   tempfile.gettempdir(), ROOT, str(Path.home())])
+    yield
+    F.set_allowed(None)
+
+
 def call(server, name, args=None):
     """One tool call -> (is_error, structured or text)."""
     async def go():
@@ -247,7 +262,8 @@ def test_feet_are_refused_unless_projected_and_then_count_like_metres(tmp_path):
                     {"points": str(tmp_path / "metres.gpkg"),
                      "radius": "500", "people": "n"})
     assert not err, got
-    assert [c for c in got["new_columns"] if c["name"] == "N_r500"][0]["mean"] == 2.0
+    # two points: the summary carries no mean (R-63, 528), the file does
+    assert gpd.read_file(got["written"])["N_r500"].tolist() == [2.0, 2.0]
     err, text = call(s, "equipop_counts_and_shares",
                      {"points": str(tmp_path / "feet.gpkg"),
                       "radius": "500", "people": "n"})
@@ -257,13 +273,117 @@ def test_feet_are_refused_unless_projected_and_then_count_like_metres(tmp_path):
                     {"points": str(tmp_path / "feet.gpkg"),
                      "radius": "500", "people": "n", "project": True})
     assert not err, got
-    assert [c for c in got["new_columns"] if c["name"] == "N_r500"][0]["mean"] == 2.0
+    # two points: the summary carries no mean (R-63, 528), the file does
+    assert gpd.read_file(got["written"])["N_r500"].tolist() == [2.0, 2.0]
     assert any("feet" in m.lower() or "foot" in m.lower() for m in got["messages"])
     # the same rule on tool 2, which also takes a radius
     err, text = call(s, "equipop_value_statistics",
                      {"points": str(tmp_path / "feet.gpkg"), "radius": "500",
                       "value_fields": "n", "statistics": "mean"})
     assert err and "project=true" in text
+
+
+# ------------------------------------------------- R-63 amended (528)
+def test_a_summary_needs_ten_values_or_it_is_the_rows(tmp_path):
+    """From the external review of 1.68.0.dev5: equipop_look on a
+    one-row file gave the person's income as mean, median, p10 and
+    p90, and the coordinates as the extent - no row object, the row
+    all the same. R-63 amended: below MIN_ROWS values no statistics,
+    below MIN_ROWS points no extent, in look and in every result
+    summary. BROKEN WITH: the dev5 server (mean 412345.0, extent the
+    point)."""
+    one = pd.DataFrame({"x": [671628.3], "y": [6583187.6],
+                        "income": [412345.0]})
+    one.to_csv(tmp_path / "one.csv", index=False)
+    s = build_server()
+    err, got = call(s, "equipop_look", {"path": str(tmp_path / "one.csv")})
+    assert not err, got
+    inc = [c for c in got["columns"] if c["name"] == "income"][0]
+    assert "mean" not in inc and "median" not in inc and "p90" not in inc
+    assert "R-63" in inc["note"]
+    assert got["extent"] is None and "R-63" in got["extent_note"]
+    assert got["rows"] == 1                       # the count itself is fine
+    # nine values: still none; ten: statistics
+    rng = np.random.default_rng(3)
+    for n, has in ((9, False), (10, True)):
+        f = pd.DataFrame({"x": rng.uniform(0, 1000, n) + 600000,
+                          "y": rng.uniform(0, 1000, n) + 6500000,
+                          "income": rng.uniform(1, 9, n) * 1e5})
+        f.to_csv(tmp_path / f"n{n}.csv", index=False)
+        err, got = call(s, "equipop_look", {"path": str(tmp_path / f"n{n}.csv")})
+        assert not err, got
+        inc = [c for c in got["columns"] if c["name"] == "income"][0]
+        assert ("mean" in inc) is has, (n, inc)
+        assert (got.get("extent") is not None) is has, (n, got.get("extent"))
+    # a column with values on only three rows out of twelve: no statistics
+    f = pd.DataFrame({"x": rng.uniform(0, 1000, 12) + 600000,
+                      "y": rng.uniform(0, 1000, 12) + 6500000,
+                      "rare": [1.0, 2.0, 3.0] + [np.nan] * 9})
+    f.to_csv(tmp_path / "rare.csv", index=False)
+    err, got = call(s, "equipop_look", {"path": str(tmp_path / "rare.csv")})
+    rare = [c for c in got["columns"] if c["name"] == "rare"][0]
+    assert "mean" not in rare and rare["missing"] == 9
+    # the same floor on a tool's result summary (five points, k = 2)
+    five = pd.DataFrame({"x": [0, 100, 200, 300, 400.0],
+                         "y": [0, 0, 0, 0, 0.0], "n": [1.0] * 5})
+    five.to_csv(tmp_path / "five.csv", index=False)
+    err, got = call(s, "equipop_counts_and_shares",
+                    {"points": str(tmp_path / "five.csv"), "k": "2",
+                     "people": "n"})
+    assert not err, got
+    dist = [c for c in got["new_columns"] if c["name"] == "Dist_2"][0]
+    assert "mean" not in dist and "R-63" in dist["note"]
+    assert pd.read_csv(got["written"]).Dist_2.notna().all()   # the file is whole
+
+
+def test_files_outside_the_allowed_folders_are_refused(tmp_path):
+    """R-63 amended (528): the server opens files only under the
+    folders the person allowed when starting it; a tool call cannot
+    widen them. BROKEN WITH: the dev5 server (any existing path)."""
+    inside, outside = tmp_path / "in", tmp_path / "out"
+    inside.mkdir()
+    outside.mkdir()
+    for d in (inside, outside):
+        pd.DataFrame({"x": range(12), "y": range(12)}).to_csv(d / "p.csv",
+                                                               index=False)
+    assert F.set_allowed(None) == [F.Path.home().resolve()]   # the default
+    s = build_server(allow=[str(inside)])
+    err, got = call(s, "equipop_tools")
+    assert got["opens_files_under"] == [str(inside.resolve())]
+    err, got = call(s, "equipop_look", {"path": str(inside / "p.csv")})
+    assert not err, got
+    err, text = call(s, "equipop_look", {"path": str(outside / "p.csv")})
+    assert err and "outside the folders" in text and "--allow" in text
+    err, text = call(s, "equipop_counts_and_shares",
+                     {"points": str(outside / "p.csv"), "k": "3"})
+    assert err and "outside the folders" in text
+    # the switch: several folders after one --allow, as the bundle's
+    # setting expands to; --allow= too; the environment adds to them
+    from equipop.mcp.server import parse_args
+    assert parse_args(["--allow", "A", "B", "--rows"]) == (True, ["A", "B"], False)
+    assert parse_args(["--allow=A", "--allow", "B"]) == (False, ["A", "B"], False)
+    assert parse_args([]) == (False, None, False)
+
+
+def test_archives_are_refused_and_nothing_is_unpacked(tmp_path):
+    """R-63 amended (528): a look must change nothing, and the shared
+    reader unpacks an archive next to itself before it checks the
+    contents (BACKLOG 157's deliberate choice for the GIS doors). Under
+    the server an archive is refused, in look and in every tool.
+    BROKEN WITH: the dev5 server (a folder appears beside the zip)."""
+    import zipfile
+    pd.DataFrame({"x": range(12), "y": range(12)}).to_csv(tmp_path / "p.csv",
+                                                           index=False)
+    z = tmp_path / "data.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.write(tmp_path / "p.csv", "p.csv")
+    s = build_server()
+    err, got = call(s, "equipop_look", {"path": str(z)})
+    assert not err and "Archives are not opened" in got["note"]
+    err, text = call(s, "equipop_counts_and_shares",
+                     {"points": str(z), "k": "3"})
+    assert err and "Archives are not opened" in text
+    assert not (tmp_path / "data").exists(), "the zip was unpacked"
 
 
 # ------------------------------------------------------------- tool 2
@@ -410,7 +530,8 @@ def test_the_server_answers_over_stdio_as_an_assistant_starts_it(town):
 
     async def go():
         async with Client(StdioServerParameters(
-                command=sys.executable, args=["-m", "equipop", "mcp"],
+                command=sys.executable,
+                args=["-m", "equipop", "mcp", "--allow", str(town["csv"].parent)],
                 cwd=ROOT, env=dict(os.environ, PYTHONPATH=ROOT))) as c:
             names = [t.name for t in (await c.list_tools()).tools]
             r = await c.call_tool("equipop_look", {"path": str(town["csv"])})
