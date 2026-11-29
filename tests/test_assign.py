@@ -274,3 +274,53 @@ def test_flows_20_km_away_with_a_10_m_half_life_still_share_2_to_1():
     a = assign(o, d, method="decay", people="n", half_life=10.0,
                group_size=1.0, runs=40, seed=3)
     assert 0.55 < a.destinations.Sim_Load[0] / 90.0 < 0.78
+
+
+# ------------------------------- the 1.68.0 review, 29 November (530)
+def test_destinations_tied_at_the_candidate_cut_off_are_all_looked_at():
+    """On a lattice many destinations share a distance. 1.68.0 asked
+    the tree for the C nearest and sorted THOSE: with four destinations
+    at 100 m and C = 3, which three an origin looked at was the tree's
+    choice, not the rule's (distance, then position) - and "closest
+    pairs first", which orders tied pairs by position, could send the
+    person to destination 5 while destination 2, as near and with
+    room, was never in the list. Now every destination tied with the
+    C-th is kept, so the list depends on the distances alone. BROKEN
+    WITH: 1.68.0 (seed 7 below, and 21 of 600 such towns)."""
+    from equipop.assign import _Space
+    # the mechanism: four at 100 m and one at 200 m, three candidates
+    dx = np.array([100.0, 0.0, -100.0, 0.0, 200.0])
+    dy = np.array([0.0, 100.0, 0.0, -100.0, 0.0])
+    s = _Space(np.array([0.0]), np.array([0.0]), dx, dy, None, None, 3)
+    assert s.cj[0].tolist() == [0, 1, 2, 3]           # all four, by position
+    np.testing.assert_allclose(s.cd[0], 100.0)
+    # two candidates: the origin at the centre still keeps all four
+    # (the second is tied with the third and fourth); the origin at
+    # (150, 0) has two at 50 m and nothing tied, so its row is padded
+    s = _Space(np.array([0.0, 150.0]), np.array([0.0, 0.0]), dx, dy,
+               None, None, 2)
+    assert s.cj[0].tolist() == [0, 1, 2, 3]
+    assert s.cj[1].tolist() == [0, 4, -1, -1]
+    d, j = s.options(1)
+    assert j.tolist() == [0, 4] and d.tolist() == [50.0, 50.0]
+    # the answer: three candidates and all of them agree on 200 small
+    # random lattice towns, in both methods that take capacity
+    for seed in range(200):
+        rng = np.random.default_rng(seed)
+        n_o, n_d = rng.integers(3, 8), rng.integers(4, 8)
+        o = pd.DataFrame({"x": rng.integers(0, 4, n_o) * 100.0,
+                          "y": rng.integers(0, 4, n_o) * 100.0, "p": 1.0})
+        d = pd.DataFrame({"x": rng.integers(0, 4, n_d) * 100.0,
+                          "y": rng.integers(0, 4, n_d) * 100.0, "c": 1.0})
+        for m in ("closest", "nearest"):
+            few = assign(o, d, method=m, people="p", capacity="c",
+                         candidates=3, runs=1)
+            every = assign(o, d, method=m, people="p", capacity="c",
+                           candidates=int(n_d), runs=1)
+            np.testing.assert_allclose(
+                few.destinations.Sim_Load, every.destinations.Sim_Load,
+                err_msg=f"seed {seed}, {m}")
+            np.testing.assert_allclose(
+                few.origins.Sim_Metres.fillna(-1),
+                every.origins.Sim_Metres.fillna(-1),
+                err_msg=f"seed {seed}, {m}")

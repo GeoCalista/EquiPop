@@ -235,23 +235,52 @@ class _Space:
             # out weighs, together, under a millionth of those looked
             # at - so `candidates` changes the speed, not the shares
             while self.C < self.n_d:
-                w = np.where(self.cd <= self.far, self.weights(self.cd),
-                             0.0)
-                rest = (self.n_d - self.C) * w[:, -1]
+                seen = self.cj >= 0
+                w = np.where(seen & (self.cd <= self.far),
+                             self.weights(self.cd), 0.0)
+                last = np.where(seen, w, np.inf).min(axis=1)
+                rest = (self.n_d - seen.sum(axis=1)) * last
                 if (rest <= 1e-6 * w.sum(axis=1)).all():
                     break
                 self._near(min(self.n_d, self.C * 4))
 
+    #: two distances this close, relatively, are one distance: a tie
+    TIE = 1e-9
+
     def _near(self, C):
-        """Every origin's C nearest destinations, sorted by distance and
-        then by position, so ties are always broken the same way."""
+        """Every origin's C nearest destinations - and every destination
+        tied with the C-th at its distance (BACKLOG 530) - sorted by
+        distance and then by position, so ties are always broken the
+        same way and the list depends on the distances alone, not on
+        which of several equal distances the tree happened to return.
+        1.68.0 took the tree's C and sorted those: on a lattice, where
+        many destinations share a distance, an origin's list could hold
+        destination 5 at 100 m and not destination 2 at 100 m, and
+        "closest pairs first" - which orders tied pairs by position -
+        gave 21 of 600 small random towns a different answer with 3
+        candidates than with all of them. The rows are one width: a
+        shorter row ends in no destination (-1) at an infinite distance,
+        which every reader of cd/cj skips."""
         self.C = C
-        d, j = self.tree.query(np.c_[self.ox, self.oy], k=C)
-        d = np.asarray(d, float).reshape(len(self.ox), C)
-        j = np.asarray(j, np.int64).reshape(len(self.ox), C)
-        order = np.lexsort((j, d), axis=-1)
-        self.cd = np.take_along_axis(d, order, axis=1)
-        self.cj = np.take_along_axis(j, order, axis=1)
+        pts = np.c_[self.ox, self.oy]
+        K = C
+        while True:
+            d, j = self.tree.query(pts, k=K)
+            d = np.asarray(d, float).reshape(len(self.ox), K)
+            j = np.asarray(j, np.int64).reshape(len(self.ox), K)
+            cut = d[:, C - 1] * (1 + self.TIE) + self.TIE
+            if K >= self.n_d or not (d[:, -1] <= cut).any():
+                break
+            K = min(self.n_d, K * 2)       # the C-th is tied: look past it
+        keep = d <= cut[:, None]
+        d = np.where(keep, d, np.inf)
+        j = np.where(keep, j, -1)
+        order = np.lexsort((j, d), axis=-1)       # inf and -1 sort last
+        d = np.take_along_axis(d, order, axis=1)
+        j = np.take_along_axis(j, order, axis=1)
+        width = int((j >= 0).any(axis=0).sum())   # drop all-empty columns
+        self.cd, self.cj = d[:, :width], j[:, :width]
+        self.W = width
         self._lists = {}
 
     def options(self, i, everything=False):
@@ -265,7 +294,7 @@ class _Space:
                 j = np.lexsort((np.arange(self.n_d), d))
                 self._lists[i] = (d[j], j)
             d, j = self._lists[i]
-        keep = d <= self.far
+        keep = (d <= self.far) & (j >= 0)
         return d[keep], j[keep]
 
     def weights(self, d):
@@ -358,14 +387,15 @@ class _Space:
         start, until no such origin remains.
         """
         n_o = len(pop)
-        ii = np.repeat(np.arange(n_o), self.C)
+        ii = np.repeat(np.arange(n_o), self.W)
         jj = self.cj.ravel()
         dd = self.cd.ravel()
-        keep = dd <= self.far
+        keep = (dd <= self.far) & (jj >= 0)
         ii, jj, dd = ii[keep], jj[keep], dd[keep]
-        horizon = self.cd[:, -1].copy()
+        seen = self.cj >= 0
+        horizon = np.where(seen, self.cd, -np.inf).max(axis=1)
         # origins whose every destination is already in the list
-        whole = np.full(n_o, self.C >= self.n_d)
+        whole = seen.sum(axis=1) >= self.n_d
         while True:
             need = pop.astype(float).copy()
             left = cap.astype(float).copy()
@@ -405,11 +435,11 @@ class _Space:
     # -- "flows": fractions by decay, no capacity ----------------------
     def flows(self, pop):
         d, j = self.cd, self.cj
-        w = np.where(d <= self.far, self.weights(d), 0.0)
+        w = np.where((d <= self.far) & (j >= 0), self.weights(d), 0.0)
         tot = w.sum(axis=1)
         with np.errstate(invalid="ignore", divide="ignore"):
             share = np.where(tot[:, None] > 0, w / tot[:, None], 0.0)
         n = pop[:, None] * share
         keep = n > 0
-        ii = np.repeat(np.arange(len(pop)), self.C).reshape(n.shape)
+        ii = np.repeat(np.arange(len(pop)), self.W).reshape(n.shape)
         return (ii[keep], j[keep], n[keep], d[keep])
