@@ -32,14 +32,19 @@ microdata that is the leak to close. So:
   many rows, the extent, the coordinate system, and per column how
   many are missing, how many distinct values, the mean, the median and
   the 10th and 90th percentiles. Not the minimum or the maximum, which
-  are one person's values;
+  are one person's values; and **none of those below ten values**,
+  because a summary of so few is the rows;
 - the full result is written to a **new file next to the input**, and
   the assistant receives the file's path;
 - **no row leaves** unless you start the server yourself with
   `--rows`, and then only through `equipop_peek`, at most twenty;
 - nothing is overwritten or deleted. A second run writes
   `name_counts_2.csv` beside `name_counts.csv`;
-- the server opens the file or folder it is given and nothing beside
+- the server opens files **only under the folders you allowed** when
+  you started it (`--allow FOLDER`, the environment
+  `EQUIPOP_MCP_ALLOW`, or the bundle's setting; your home folder when
+  none is given), **never an archive**, and the file or folder it is
+  given and nothing beside
   it.
 
 If your data may not leave your computer at all, not even as a mean,
@@ -108,7 +113,9 @@ With [uv](https://docs.astral.sh/uv/) installed, no install at all:
 }
 ```
 
-To let rows leave (R-63), add `"--rows"` to `args`.
+To let rows leave (R-63), add `"--rows"` to `args`. To open files
+outside your home folder, add `"--allow", "D:/data"` (several folders
+after one `--allow`, or `--allow` twice).
 
 ### The registry
 

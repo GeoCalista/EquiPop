@@ -14,10 +14,17 @@ R-63, WHAT LEAVES THIS COMPUTER. Everything a tool returns goes to the
 assistant, and so to the AI company's servers. So a tool returns
 descriptions and summaries only: column names, N, the extent, the
 coordinate system, and per column the mean, the median and the 10th
-and 90th percentiles. The full result is written to a NEW file next
-to the input, and the assistant gets the file's path. No row leaves
-unless the server was started with --rows, and then only through
-equipop_peek, at most twenty. Nothing is overwritten or deleted.
+and 90th percentiles - and none of those below ten values, because a
+summary of so few is the rows. The full result is written to a NEW
+file next to the input, and the assistant gets the file's path. No
+row leaves unless the server was started with --rows, and then only
+through equipop_peek, at most twenty. The server opens files only
+under the folders the person allowed when starting it (--allow, the
+environment EQUIPOP_MCP_ALLOW, or the bundle's setting; the home
+folder when none is given), never an archive, and nothing is
+overwritten or deleted.
+
+    equipop mcp [--rows] [--allow FOLDER [FOLDER ...]]
 
 The engine half is the same as every door's (stata_bridge.dispatch,
 areasdoor.run, pixelsdoor.run); this file only reads the boxes.
@@ -144,10 +151,12 @@ def _lines(buf) -> list:
 
 
 # ------------------------------------------------------------ server
-def build_server(rows: bool = False):
+def build_server(rows: bool = False, allow=None):
     from mcp.server.mcpserver import MCPServer
     from mcp.server.mcpserver.exceptions import ToolError
 
+    if allow is not None:
+        F.set_allowed(allow)
     server = MCPServer(name=NAME, title="EquiPop", version=__version__,
                        instructions=INSTRUCTIONS,
                        website_url="https://github.com/GeoCalista/EquiPop")
@@ -190,6 +199,7 @@ def build_server(rows: bool = False):
                           "in_gis": "QGIS and ArcGIS Pro"})
         return {"version": __version__, "tools": tools,
                 "rows_leave_this_computer": bool(rows),
+                "opens_files_under": [str(r) for r in F.allowed()],
                 "note": ("A tool with runs_here = null runs in QGIS, "
                          "ArcGIS Pro or Python today, not through this "
                          "server yet.")}
@@ -647,13 +657,39 @@ def _read_areas(path, layer, name_field, level_field):
     return rings, names, levels, epsg
 
 
+def parse_args(args) -> tuple[bool, list[str] | None, bool]:
+    """(rows, allowed folders or None, help). `--allow` takes every
+    following word that is not a switch, so the bundle's setting,
+    which expands to several folders after one `--allow`, works as
+    well as `--allow A --allow B` and `--allow=A`."""
+    rows = "--rows" in args or os.environ.get("EQUIPOP_MCP_ROWS") == "1"
+    roots: list[str] = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith("--allow="):
+            roots.append(a[len("--allow="):])
+        elif a == "--allow":
+            i += 1
+            while i < len(args) and not args[i].startswith("-"):
+                roots.append(args[i])
+                i += 1
+            continue
+        i += 1
+    env = os.environ.get("EQUIPOP_MCP_ALLOW", "")
+    if env:
+        roots.extend(x for x in env.split(os.pathsep) if x.strip())
+    return rows, (roots or None), ("--help" in args or "-h" in args)
+
+
 def main(argv=None) -> int:
-    """`equipop mcp [--rows]` and `python -m equipop.mcp`: the server
-    on stdio, until the assistant closes it."""
+    """`equipop mcp [--rows] [--allow FOLDER ...]` and
+    `python -m equipop.mcp`: the server on stdio, until the assistant
+    closes it."""
     import sys
     args = list(sys.argv[1:] if argv is None else argv)
-    rows = "--rows" in args or os.environ.get("EQUIPOP_MCP_ROWS") == "1"
-    if "--help" in args or "-h" in args:
+    rows, roots, help_wanted = parse_args(args)
+    if help_wanted:
         print(__doc__)
         return 0
     try:
@@ -663,5 +699,5 @@ def main(argv=None) -> int:
         print("The MCP server needs the mcp package: "
               "pip install \"equipop[mcp]\"", file=sys.stderr)
         return 2
-    build_server(rows=rows).run(transport="stdio")
+    build_server(rows=rows, allow=roots).run(transport="stdio")
     return 0

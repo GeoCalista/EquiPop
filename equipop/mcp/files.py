@@ -27,10 +27,37 @@ from ..doors.numbers import BadNumber
 
 TABLE = (".csv", ".tsv", ".txt", ".xlsx", ".xls", ".parquet", ".sav",
          ".dta", ".dbf")
-VECTOR = (".gpkg", ".shp", ".geojson", ".fgb", ".json", ".zip")
+VECTOR = (".gpkg", ".shp", ".geojson", ".fgb", ".json")
 RASTER = (".tif", ".tiff", ".vrt", ".img", ".asc")
+ARCHIVE = (".zip", ".7z", ".rar", ".tar", ".gz", ".tgz")
 
 PEEK_MAX = 20
+#: R-63 (amended 528): below this many values a summary IS the rows,
+#: so no statistics and no extent are returned
+MIN_ROWS = 10
+
+_ALLOWED: list[Path] | None = None
+
+
+def set_allowed(roots) -> list[Path]:
+    """The folders this server may open (R-63, 528). None: the home
+    folder. Set once, from --allow, the environment or the bundle's
+    own setting - never from a tool call."""
+    global _ALLOWED
+    if roots is None:
+        _ALLOWED = None
+    else:
+        _ALLOWED = [Path(os.path.expanduser(str(r))).resolve()
+                    for r in roots if str(r).strip()] or None
+    return allowed()
+
+
+def allowed() -> list[Path]:
+    return list(_ALLOWED) if _ALLOWED else [Path.home().resolve()]
+
+
+def _inside(p: Path, roots) -> bool:
+    return any(p == r or r in p.parents for r in roots)
 
 
 def _say_into(bag: list):
@@ -48,7 +75,17 @@ def check_path(path, what="file") -> Path:
     if not p.exists():
         raise BadNumber(f"There is no {what} at {p}. Check the path; "
                         "the server opens only the file it is given.")
-    return p.resolve()
+    p = p.resolve()
+    roots = allowed()
+    if not _inside(p, roots):
+        raise BadNumber(
+            f"{p} is outside the folders this server may open: "
+            + ", ".join(str(r) for r in roots)
+            + ". The person at the keyboard chooses those folders when "
+            "the server starts (equipop mcp --allow FOLDER, or the "
+            "setting of the one-click install); a tool call cannot "
+            "widen them (R-63).")
+    return p
 
 
 def kind_of(p: Path) -> str:
@@ -61,7 +98,15 @@ def kind_of(p: Path) -> str:
         return "vector"
     if ext in TABLE:
         return "table"
+    if ext in ARCHIVE:
+        return "archive"
     return "other"
+
+
+ARCHIVE_SENTENCE = ("Archives are not opened by the server: unpacking "
+                    "one writes files next to it, and a look must change "
+                    "nothing (R-63). Unzip it yourself and name the layer "
+                    "or table inside.")
 
 
 # ------------------------------------------------------------- look
@@ -73,11 +118,14 @@ def _column_summary(s: pd.Series) -> dict:
         v = pd.to_numeric(s, errors="coerce").to_numpy(float)
         ok = np.isfinite(v)
         out["distinct"] = int(len(np.unique(v[ok])))
-        if ok.any():
+        if int(ok.sum()) >= MIN_ROWS:
             out["mean"] = float(np.mean(v[ok]))
             out["median"] = float(np.median(v[ok]))
             out["p10"] = float(np.percentile(v[ok], 10))
             out["p90"] = float(np.percentile(v[ok], 90))
+        else:
+            out["note"] = (f"fewer than {MIN_ROWS} values: no statistics, "
+                           "a summary of so few would be the rows (R-63)")
     else:
         out["distinct"] = int(s.nunique(dropna=True))
     return out
@@ -93,9 +141,15 @@ def _frame_summary(df: pd.DataFrame, context: str) -> dict:
         y = pd.to_numeric(df[fy], errors="coerce")
         out["x_field"], out["y_field"] = str(fx), str(fy)
         out["looks_like_degrees"] = bool(degrees)
-        if x.notna().any() and y.notna().any():
+        both = x.notna() & y.notna()
+        if int(both.sum()) >= MIN_ROWS:
             out["extent"] = [float(x.min()), float(y.min()),
                              float(x.max()), float(y.max())]
+        elif both.any():
+            out["extent"] = None
+            out["extent_note"] = (f"fewer than {MIN_ROWS} points: no "
+                                  "extent, it would be their coordinates "
+                                  "(R-63)")
     else:
         out["x_field"] = out["y_field"] = None
         out["note"] = ("No coordinate pair was recognised among the "
@@ -170,7 +224,12 @@ def look(path, layer: str | None = None) -> dict:
             raw = info.get("fields")
             out["columns"] = [] if raw is None else [str(x) for x in raw]
             if info.get("total_bounds") is not None:
-                out["extent"] = [float(v) for v in info["total_bounds"]]
+                if out["rows"] >= MIN_ROWS:
+                    out["extent"] = [float(v) for v in info["total_bounds"]]
+                else:
+                    out["extent"] = None
+                    out["extent_note"] = (f"fewer than {MIN_ROWS} "
+                                          "features: no extent (R-63)")
             if len(layers) > 1 and not layer:
                 out["note"] = (f"{p.name} holds {len(layers)} layers; "
                                f'"{use}" is described. Name another '
@@ -182,6 +241,9 @@ def look(path, layer: str | None = None) -> dict:
         out.update(meta)
         if said:
             out["messages"] = said
+        return out
+    if kind == "archive":
+        out["note"] = ARCHIVE_SENTENCE
         return out
     out["note"] = ("Not a file EquiPop reads. Tables: csv, tsv, xlsx, "
                    "parquet, dta, sav, dbf. Layers: gpkg, shp, geojson, "
@@ -204,6 +266,8 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
     p = check_path(path, "points file")
     if p.is_dir():
         raise BadNumber(f"{p} is a folder; give the points FILE in it.")
+    if kind_of(p) == "archive":
+        raise BadNumber(f"{p.name}: " + ARCHIVE_SENTENCE)
     bag = said if said is not None else []
     import contextlib
     import io as _io

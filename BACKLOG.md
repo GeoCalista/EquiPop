@@ -48,10 +48,9 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **Before the 1.68.0 tag - R-63 amended** (528, from the external
-   review of the try build): no statistics and no extent below 10
-   rows, allowed folders set locally with the home folder as the
-   default, no archives under the server.
+1. **The 1.68.0 tag** (John): the mcp-registry environment with a
+   reviewer, tag, approve pypi and mcp-registry, the PyPI and registry
+   checks.
 2. **In 1.68.1 - three small follow-ups** (529): `runs_here` from what
    imports, collision-safe result columns, the citation's version at
    run time; then **ties in tool 7** (530): every destination tied at
@@ -3743,6 +3742,34 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 528 | DONE v1.68.0, 29 NOVEMBER 2026 (built 29 November) | R-63 AMENDED:
+  SUMMARIES ARE NOT ANONYMISATION. Findings 1 and 2 of the external
+  review of 1.68.0.dev5. (a) equipop_look on a one-row file gave the
+  person's income as mean, median, p10 and p90, and the coordinates as
+  the extent: no row object, the row all the same; tool 2's result
+  summary did the same for k = 1 on two points. (b) The server opened
+  any existing path the assistant named - the design said "only the
+  file it is given", not "only files in approved folders". (c) A look
+  at a .zip unpacked the whole archive next to it before checking its
+  contents (the shared reader's deliberate choice since 157), so a
+  "describe" wrote to disk. John's numbers, 29 November: the floor is
+  ten, the default folder is the home folder. Now: below MIN_ROWS = 10
+  values a column gets no statistics and below ten points a file gets
+  no extent, in look (tables, and layers through read_info) and in
+  every result summary, N itself still said; files.check_path refuses
+  a path outside the allowed folders, set once at start by --allow
+  (several folders after one switch, or --allow=, or twice), by the
+  environment EQUIPOP_MCP_ALLOW, or by the bundle's user_config
+  "allowed_dirs" (type directory, multiple, default ${HOME}, shown on
+  the extension's settings page), never by a tool call;
+  equipop_tools reports opens_files_under; archives (.zip, .7z, .rar,
+  .tar, .gz) are refused in look and in every tool with one sentence,
+  and nothing is unpacked. Tests, each red with its own clause
+  switched off: ten-values floor in look and in a result summary;
+  outside-folder refusal, the default, and the switch's parsing;
+  archive refusal with the sibling folder absent. R-63's text,
+  README_MCP, MANUAL sections 2, 3, 5 and 7 carry the three clauses.
 
 - 527 | DONE v1.68.0, 29 NOVEMBER 2026 (built 29 November) | FEET ARE NOT
   METRES. The external review of 1.68.0.dev5 (29 November) put the

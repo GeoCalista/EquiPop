@@ -70,6 +70,10 @@ and the app installs it the way a phone installs an app.
    internet for this first start, not afterwards.
 4. Start a new chat and ask: *Which EquiPop tools are there?* If the
    assistant answers with the list, you are done.
+5. The server opens files only under your home folder unless you say
+   otherwise. To add a folder (a data drive, a project folder): Settings
+   → Extensions → EquiPop → *Folders the server may open*, add it, and
+   start a new chat. The assistant cannot add a folder by asking.
 
 **Updating:** download the new `.mcpb` and open it; the app replaces
 the old one. **Removing:** Settings → Extensions (or Connectors) →
@@ -81,7 +85,9 @@ If you use ChatGPT, Copilot, VS Code or another assistant that speaks
 MCP, or want the server to run in a Python you already have, see
 README_MCP.md: it is `pip install "equipop[mcp]"` and a few lines in
 the assistant's settings file that say "start `equipop mcp`". The
-server is the same whichever way it starts.
+server is the same whichever way it starts. Add `--allow D:/data` to
+open files outside your home folder (several folders after one
+`--allow`), and `--rows` only if you mean rows to leave.
 
 ## 4. The first conversation
 
@@ -126,7 +132,9 @@ rule (R-63) is:
   how many rows, the extent, the coordinate system, and for each
   numeric column how many are missing, how many distinct values, the
   mean, the median and the 10th and 90th percentiles. Not the minimum
-  or the maximum, because those are one person's values;
+  or the maximum, because those are one person's values. And **none
+  of those for fewer than ten values**: the mean of three people is
+  nearly the three people, and the "extent" of one point is the point;
 - the full result is written to a **new file next to your input**;
   the assistant is told the path and the summaries, not the rows;
 - **no row ever leaves** unless you yourself start the server with the
@@ -134,7 +142,13 @@ rule (R-63) is:
   request. The one-click install does not have that switch;
 - nothing is overwritten or deleted. A second run writes
   `name_counts_2.gpkg` beside `name_counts.gpkg`;
-- the server opens only the file or folder you name.
+- the server opens files **only under the folders you allowed** when
+  it started - your home folder unless you chose others on the
+  extension's settings page (section 2) or with `--allow` (section 3).
+  The assistant cannot add a folder by asking;
+- a **zip or other archive is never opened**: unpacking it would write
+  files next to it, and looking must change nothing. Unzip it yourself
+  and name the layer inside.
 
 Two things this does not cover. First, **what you type** goes to the
 assistant too: do not paste rows into the chat. Second, **a mean is
@@ -182,6 +196,15 @@ Questions that work well:
   zone it used. Better still, save the file in metres in your GIS.
 - **"No coordinate pair was recognised"**: a table with unusual column
   names. Tell the assistant which columns are x and y.
+- **"... is outside the folders this server may open"**: the file lies
+  outside the folders you allowed (your home folder by default). Move
+  it, or add its folder on the extension's settings page (section 2)
+  or with `--allow` (section 3), and restart the assistant.
+- **"fewer than 10 values: no statistics"** in a summary: not an error.
+  So few values would be the rows themselves (section 5); the file on
+  disk is complete.
+- **"Archives are not opened by the server"**: unzip the file and name
+  the layer or table inside.
 - **"The areas are in EPSG:4326 and the points in EPSG:3006"**: save
   one of the layers in the other's system in your GIS. (The QGIS and
   Pro versions of tool 1b do this for you.)
