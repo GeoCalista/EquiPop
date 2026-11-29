@@ -48,9 +48,9 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **Release 1.68.1** (532): the registry name. John tags, approves
-   pypi and mcp-registry, and the entry io.github.GeoCalista/equipop
-   is visible in the registry.
+1. **The 1.68.1 tag** (John): tag v1.68.1 on main, approve pypi and
+   mcp-registry, and see the entry io.github.GeoCalista/equipop in
+   the registry (the CHANGELOG row's hand checks).
 2. **Machine 7, step 2** - tiers, time slots and the week
    (PROPOSALS.md section 3).
 3. **After the board of 9 December 2026:** the hosted server and the
