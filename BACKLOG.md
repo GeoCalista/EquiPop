@@ -51,8 +51,7 @@ their story is in the detail below.*
 1. **The 1.68.0 tag** (John): the mcp-registry environment with a
    reviewer, tag, approve pypi and mcp-registry, the PyPI and registry
    checks.
-2. **In 1.68.1 - ties in tool 7** (530): every destination tied at
-   the candidate cut-off is kept, with the tied-lattice test.
+2. **Release 1.68.1** (529, 530), when John wants it.
 3. **Machine 7, step 2** - tiers, time slots and the week
    (PROPOSALS.md section 3).
 4. **After the board of 9 December 2026:** the hosted server and the
@@ -3740,6 +3739,34 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 530 | DONE v1.68.1, 29 NOVEMBER 2026 (built 29 November) | TOOL 7:
+  DESTINATIONS TIED AT THE CANDIDATE CUT-OFF ARE ALL LOOKED AT. The
+  external review of 1.68.0.dev5 found 22 of 900 small lattice towns
+  where tool 7 with 3 candidates answered differently from tool 7 with
+  all of them; reproduced here as 21 of 600, "closest" and "nearest"
+  both. Cause: _Space._near asked the tree for the C nearest and
+  sorted THOSE. On a lattice many destinations share a distance, so
+  which three of four destinations at 100 m an origin looked at was
+  the tree's internal choice, not the rule's (distance, then
+  position) - and "closest pairs first" orders tied pairs by
+  position, so a person could go to destination 5 while destination
+  2, as near and with room, was never in the list; the widening of
+  524 only runs for an origin left waiting. Now _near widens the query
+  while the C-th distance is tied with the next (TIE = 1e-9,
+  relative), keeps every destination within the C-th distance, pads
+  shorter rows with -1 at an infinite distance and records the width
+  W; options(), closest(), flows() and the decay widening skip the
+  padding; the horizon and "whole" of closest() are per row. The
+  candidate count now changes the speed alone, as the help has always
+  said. Test: the mechanism on five lattice points (four at 100 m,
+  C = 3, all four kept by position; a padded row), and 200 random
+  lattice towns where 3 candidates and all of them must agree in both
+  methods with capacity - red on 1.68.0 at seed 7. Numbers that
+  change: tool 7 "closest" and "nearest" on inputs with many equal
+  distances (gridded origins or destinations) and fewer candidates
+  than destinations - the answer with few candidates now equals the
+  answer with all; irregular points are untouched.
 
 - 529 | DONE v1.68.1, 29 NOVEMBER 2026 (built 29 November) | THREE
   FOLLOW-UPS OF THE EXTERNAL REVIEW OF 1.68.0.dev5. (a) Tool 1 through
