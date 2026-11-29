@@ -281,8 +281,8 @@ def build_server(rows: bool = False):
         one each). `count_fields`: fields to count, such as "old
         foreign". `decay`: negexp, expnormal, expsqrt, lognormal or
         power, with `half_life` in metres. `project`: true places
-        points in degrees into UTM metres for the run. The result goes
-        to a new file next to the input."""
+        points in degrees, feet or any other unit into UTM metres for
+        the run. The result goes to a new file next to the input."""
         said: list = []
         df, meta = F.read_points(points, layer or None, x_field or None,
                                  y_field or None, project=project,

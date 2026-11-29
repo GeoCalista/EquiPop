@@ -58,7 +58,12 @@ and the app installs it the way a phone installs an app.
 1. Go to EquiPop's release page on GitHub, open the latest release,
    and download `equipop-<version>.mcpb`.
 2. Double-click the file. Claude Desktop opens, shows what the server
-   is and asks you to install it. Say yes.
+   is and asks you to install it. Say yes. If Windows asks instead
+   which app should open the file (nothing has claimed `.mcpb` yet),
+   close that dialog and install from inside the app: Settings →
+   Extensions → Advanced settings → *Install Extension…*, pick the
+   file. The *Claude* that Windows offers in its list may be Claude
+   Code, the terminal tool, which is not the app you want.
 3. The first start takes a minute or two: the app fetches its own
    Python and EquiPop's dependencies into a private folder of its own.
    Nothing is added to your Python, conda, QGIS or Pro. You need the
@@ -168,10 +173,13 @@ Questions that work well:
 
 ## 7. When something goes wrong
 
-- **"Points are in DEGREES"**: the file holds longitude and latitude.
-  Ask the assistant to run again "with project = true"; the run then
-  places the points in UTM metres and says which zone it used. Better
-  still, save the file in metres in your GIS.
+- **"Points are in DEGREES"**, or **"in US SURVEY FOOT, not metres"**:
+  the file holds longitude and latitude, or a projected system whose
+  unit is not the metre. Every distance EquiPop takes (a radius, a cell
+  size, a half-life) is in metres, so such a file is refused rather
+  than counted wrongly. Ask the assistant to run again "with project =
+  true"; the run then places the points in UTM metres and says which
+  zone it used. Better still, save the file in metres in your GIS.
 - **"No coordinate pair was recognised"**: a table with unusual column
   names. Tell the assistant which columns are x and y.
 - **"The areas are in EPSG:4326 and the points in EPSG:3006"**: save
