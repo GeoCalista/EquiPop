@@ -51,9 +51,7 @@ their story is in the detail below.*
 1. **The 1.68.0 tag** (John): the mcp-registry environment with a
    reviewer, tag, approve pypi and mcp-registry, the PyPI and registry
    checks.
-2. **In 1.68.1 - three small follow-ups** (529): `runs_here` from what
-   imports, collision-safe result columns, the citation's version at
-   run time; then **ties in tool 7** (530): every destination tied at
+2. **In 1.68.1 - ties in tool 7** (530): every destination tied at
    the candidate cut-off is kept, with the tied-lattice test.
 3. **Machine 7, step 2** - tiers, time slots and the week
    (PROPOSALS.md section 3).
@@ -3742,6 +3740,32 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 529 | DONE v1.68.1, 29 NOVEMBER 2026 (built 29 November) | THREE
+  FOLLOW-UPS OF THE EXTERNAL REVIEW OF 1.68.0.dev5. (a) Tool 1 through
+  the server, run on a table that already had an N_2, overwrote it
+  without a word - a second run on a result file lost the first. The
+  GIS doors have kept both since 463 (fields.keep_both: the name
+  already there stays, the new column takes a letter, the message says
+  so); the server joined results with plain assignment. Now one
+  _join() in server.py does it for every tool - 1, 1b's points, 3b -
+  with the summaries keyed by the names written: Dist_2 stays, the
+  new one is Dist_2b, and messages carry "Keeping both: ...". (b)
+  equipop_cite on 1.68.0.dev5 said "version 1.68.0": the citation
+  table (equipop/tables/citations.json) is regenerated at a release
+  by make_citations.py, while a try build moves equipop.__version__
+  alone. software_sentence() now takes equipop.__version__, the
+  version that runs; the table's copy stays for CITATION.cff's round
+  trip. (c) equipop_tools said tool 3b runs here whether or not
+  rasterio imports; the person found out on calling it. NEEDS maps
+  PixelReach to rasterio and AreaSummaries to geopandas; _importable()
+  tries the import (a real import, not find_spec - a rasterio without
+  its GDAL is installed and still cannot run); runs_here is null and
+  `needs` names the package, in equipop_tools and equipop_help, and
+  the note says to install it and start the server again. Three
+  tests, each red on main for its own reason: Dist_2 overwritten and
+  no Dist_2b; 0.0.1 cited from a doctored table; no _importable to
+  patch.
 
 - 528 | DONE v1.68.0, 29 NOVEMBER 2026 (built 29 November) | R-63 AMENDED:
   SUMMARIES ARE NOT ANONYMISATION. Findings 1 and 2 of the external
