@@ -365,6 +365,31 @@ def test_files_outside_the_allowed_folders_are_refused(tmp_path):
     assert parse_args([]) == (False, None, False)
 
 
+def test_an_unexpanded_placeholder_in_allow_falls_back_to_home(tmp_path):
+    """John's hand check of the dev10 bundle, 29 November: Claude
+    Desktop on Windows handed the bundle's default `${HOME}` to the
+    server unexpanded, and the server resolved it against its own
+    working directory - "...\\Claude Extensions\\...\\${HOME}" - and
+    refused every file on the computer. An entry that is not a
+    folder's absolute path is ignored and reported; with none left,
+    the home folder (BACKLOG 531). BROKEN WITH: 1.68.0.dev10 (the
+    literal path allowed)."""
+    home = F.Path.home().resolve()
+    assert F.set_allowed(["${HOME}"]) == [home] and F.IGNORED == ["${HOME}"]
+    assert F.set_allowed(["${HOME}", str(tmp_path)]) == [tmp_path.resolve()]
+    assert F.set_allowed(["data/relative"]) == [home]
+    assert F.IGNORED == ["data/relative"]
+    assert F.set_allowed([str(tmp_path), ""]) == [tmp_path.resolve()]
+    assert F.IGNORED == []
+    s = build_server(allow=["${HOME}"])
+    err, got = call(s, "equipop_tools")
+    assert got["opens_files_under"] == [str(home)]
+    assert got["allow_ignored"] == ["${HOME}"] and "${HOME}" in got["allow_note"]
+    s = build_server(allow=[str(tmp_path)])
+    err, got = call(s, "equipop_tools")
+    assert "allow_ignored" not in got
+
+
 def test_archives_are_refused_and_nothing_is_unpacked(tmp_path):
     """R-63 amended (528): a look must change nothing, and the shared
     reader unpacks an archive next to itself before it checks the
@@ -651,18 +676,22 @@ def test_the_bundle_manifest_fits_the_0_4_schema_and_names_the_tools():
     assert "rows" in m["long_description"]
 
 
-def test_the_mcp_extra_brings_geopandas():
+def test_the_mcp_extra_brings_geopandas_and_rasterio():
     """BACKLOG 526: John's first hand check of the bundle (28 November)
     asked equipop_look about a GeoPackage and got "Reading .gpkg needs
     geopandas" - the mcp extra, which the bundle installs, held the MCP
     library alone. The extra names geopandas, so pip install
-    "equipop[mcp]" and the .mcpb read layers, not only tables."""
+    "equipop[mcp]" and the .mcpb read layers, not only tables. BACKLOG
+    531: his check of the dev10 bundle (29 November) showed tool 3b
+    with runs_here null and needs rasterio - the extra names rasterio
+    too, so the bundle runs every tool the server offers."""
     import tomllib
     with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
         extras = tomllib.load(f)["project"]["optional-dependencies"]
     names = [re.split(r"[<>=!\[ ;]", r, maxsplit=1)[0].strip().lower()
              for r in extras["mcp"]]
     assert "geopandas" in names, extras["mcp"]
+    assert "rasterio" in names, extras["mcp"]
     assert "mcp" in names, extras["mcp"]
     from tools.make_mcpb import pyproject
     assert 'dependencies = ["equipop[mcp]"]' in pyproject("1.68.0", "w.whl")

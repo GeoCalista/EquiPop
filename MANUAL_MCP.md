@@ -195,8 +195,9 @@ Questions that work well:
   overwritten.
 - **A tool shows `runs_here: null` with `needs: ["rasterio"]`**: that
   tool wants a package this computer does not have. The one-click
-  install carries everything; in your own Python, `pip install
-  rasterio` (or what `needs` names), then start the assistant again.
+  install carries everything since 1.68.0; in your own Python,
+  `pip install "equipop[mcp]"` brings it, or `pip install rasterio`
+  (what `needs` names), then start the assistant again.
 - **"Points are in DEGREES"**, or **"in US SURVEY FOOT, not metres"**:
   the file holds longitude and latitude, or a projected system whose
   unit is not the metre. Every distance EquiPop takes (a radius, a cell
@@ -209,7 +210,10 @@ Questions that work well:
 - **"... is outside the folders this server may open"**: the file lies
   outside the folders you allowed (your home folder by default). Move
   it, or add its folder on the extension's settings page (section 2)
-  or with `--allow` (section 3), and restart the assistant.
+  or with `--allow` (section 3), and restart the assistant. If the
+  assistant's list of tools shows `allow_ignored`, the setting holds
+  something that is not a folder (an unexpanded `${HOME}`, say): open
+  the settings page, pick your folders there, and start a new chat.
 - **"fewer than 10 values: no statistics"** in a summary: not an error.
   So few values would be the rows themselves (section 5); the file on
   disk is complete.

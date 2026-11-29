@@ -243,6 +243,14 @@ def build_server(rows: bool = False, allow=None):
         return {"version": __version__, "tools": tools,
                 "rows_leave_this_computer": bool(rows),
                 "opens_files_under": [str(r) for r in F.allowed()],
+                **({"allow_ignored": list(F.IGNORED),
+                    "allow_note": ("These --allow entries were not a "
+                                   "folder's absolute path (an unexpanded "
+                                   "${HOME}, say) and were ignored; the "
+                                   "home folder is used when nothing is "
+                                   "left. Fix the setting of the one-click "
+                                   "install or the --allow switch.")}
+                   if F.IGNORED else {}),
                 "note": ("A tool with runs_here = null runs in QGIS, "
                          "ArcGIS Pro or Python today, not through this "
                          "server yet - or, when it lists `needs`, not "

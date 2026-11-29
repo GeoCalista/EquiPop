@@ -3740,6 +3740,31 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 531 | DONE v1.68.0, 29 NOVEMBER 2026 (built 29 November) | THE BUNDLE'S
+  HAND CHECK ON JOHN'S PC: AN UNEXPANDED ${HOME} IS NOT A FOLDER. The
+  dev10 bundle installed in Claude Desktop 6.28899 (Windows) reported
+  opens_files_under = ...\Claude Extensions\local.mcpb.john-sth.equipop\${HOME}:
+  the app handed the bundle's default `${HOME}` (user_config
+  allowed_dirs, which the MCPB spec says a default may carry) to
+  --allow unexpanded, files.set_allowed resolved the literal against
+  the server's working directory, and every file on the computer was
+  "outside the folders this server may open". Now set_allowed keeps
+  only entries that are a folder's absolute path after ~ expansion;
+  an entry holding `${` or a relative path goes to files.IGNORED, and
+  equipop_tools reports it as allow_ignored with a note; with nothing
+  left, the home folder as before. The manifest's default stays
+  `${HOME}`, which is what the spec promises; a person who adds a
+  folder on the extension's settings page replaces it either way.
+  Test: `${HOME}` alone -> home and IGNORED; `${HOME}` beside a real
+  folder -> the folder; a relative path -> home and IGNORED; the
+  tool's report. Red on 1.68.0.dev10 with the literal path allowed.
+  (b) The same check showed tool 3b with runs_here null and needs
+  rasterio: the mcp extra carried geopandas (526) but not rasterio,
+  so the one-click bundle could not run 3b although the manual said
+  it carried everything. John: "please add rasterio". The extra is
+  now mcp, geopandas and rasterio (>=1.3), the bundle about 20 MB
+  larger; the extra's test names all three.
+
 - 530 | DONE v1.68.1, 29 NOVEMBER 2026 (built 29 November) | TOOL 7:
   DESTINATIONS TIED AT THE CANDIDATE CUT-OFF ARE ALL LOOKED AT. The
   external review of 1.68.0.dev5 found 22 of 900 small lattice towns

@@ -37,18 +37,37 @@ PEEK_MAX = 20
 MIN_ROWS = 10
 
 _ALLOWED: list[Path] | None = None
+#: what --allow carried that could not be a folder (BACKLOG 531):
+#: equipop_tools reports it, since the server cannot speak at start
+IGNORED: list[str] = []
 
 
 def set_allowed(roots) -> list[Path]:
     """The folders this server may open (R-63, 528). None: the home
     folder. Set once, from --allow, the environment or the bundle's
-    own setting - never from a tool call."""
+    own setting - never from a tool call.
+
+    An entry that is not a folder's absolute path is ignored, not
+    resolved against the server's working directory: John's Claude
+    Desktop handed the bundle's default `${HOME}` over unexpanded, and
+    the server then "allowed" .../Claude Extensions/.../${HOME} and
+    refused every file on the computer (BACKLOG 531). Ignored entries
+    are kept in IGNORED; with none left, the home folder."""
     global _ALLOWED
+    IGNORED.clear()
     if roots is None:
         _ALLOWED = None
-    else:
-        _ALLOWED = [Path(os.path.expanduser(str(r))).resolve()
-                    for r in roots if str(r).strip()] or None
+        return allowed()
+    keep = []
+    for r in roots:
+        text = str(r).strip()
+        if not text:
+            continue
+        if "${" in text or not Path(os.path.expanduser(text)).is_absolute():
+            IGNORED.append(text)
+            continue
+        keep.append(Path(os.path.expanduser(text)).resolve())
+    _ALLOWED = keep or None
     return allowed()
 
 
