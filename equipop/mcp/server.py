@@ -125,17 +125,56 @@ def _run_record(engine, df, path):
                   source=str(path))
 
 
+def _join(df, res, order, said, texts):
+    """The results beside the input's own columns, keeping both when
+    a name is taken (BACKLOG 529): a second run on a result file, or a
+    table that already has an N_2, gets N_2b, and the message says
+    so - the GIS doors' rule (fields.keep_both, BACKLOG 463) applied
+    here too. Returns (out, names written, texts keyed by them)."""
+    from ..doors.fields import keep_both, keep_both_message
+    names, renamed = keep_both({c: str(c) for c in order},
+                               [str(c) for c in df.columns])
+    out = df.copy()
+    for c in order:
+        v = res[c]
+        out[names[c]] = v.to_numpy() if hasattr(v, "to_numpy") else v
+    line = keep_both_message(renamed)
+    if line:
+        said.append(line)
+    written = [names[c] for c in order]
+    return out, written, {names[c]: texts.get(c, "") for c in order}
+
+
 def _finish(df, res, order, beside, epsg, tag, kw, said):
     """Write the results beside the input and summarise them."""
     from ..describe import describe_all
-    out = df.copy()
-    for c in order:
-        out[c] = res[c]
+    out, written_names, texts = _join(df, res, order, said,
+                                      describe_all(order, kw))
     written = F.write_result(out, beside, tag, epsg=epsg)
-    texts = describe_all(order, kw)
     return {"written": str(written), "rows": int(len(out)),
-            "new_columns": F.result_summary(out, order, texts),
+            "new_columns": F.result_summary(out, written_names, texts),
             "messages": said}
+
+
+#: the optional package each tool needs beyond the engine (BACKLOG
+#: 529): equipop_tools and equipop_help say runs_here from what imports
+#: on THIS computer, not from a list that is true only where everything
+#: is installed. The tool itself still explains when called without it.
+NEEDS = {"PixelReach": ("rasterio",), "AreaSummaries": ("geopandas",)}
+
+
+def _importable(name: str) -> bool:
+    """Whether `name` imports here. A real import, not find_spec: a
+    rasterio whose GDAL is missing is installed and still cannot run."""
+    try:
+        __import__(name)
+    except Exception:
+        return False
+    return True
+
+
+def _missing(tool: str) -> list[str]:
+    return [n for n in NEEDS.get(tool, ()) if not _importable(n)]
 
 
 def _capture():
@@ -192,17 +231,23 @@ def build_server(rows: bool = False, allow=None):
         for t in list(STANDARD) + list(EXTENDED):
             if t == "ShowTools" or t not in LABELS:
                 continue
-            tools.append({"tool": t, "label": LABELS[t],
-                          "group": GROUPS.get(t, ""),
-                          "summary": fill(SUMMARY[t], VOCAB_MCP),
-                          "runs_here": runs_here.get(t),
-                          "in_gis": "QGIS and ArcGIS Pro"})
+            missing = _missing(t) if t in runs_here else []
+            entry = {"tool": t, "label": LABELS[t],
+                     "group": GROUPS.get(t, ""),
+                     "summary": fill(SUMMARY[t], VOCAB_MCP),
+                     "runs_here": None if missing else runs_here.get(t),
+                     "in_gis": "QGIS and ArcGIS Pro"}
+            if missing:
+                entry["needs"] = missing
+            tools.append(entry)
         return {"version": __version__, "tools": tools,
                 "rows_leave_this_computer": bool(rows),
                 "opens_files_under": [str(r) for r in F.allowed()],
                 "note": ("A tool with runs_here = null runs in QGIS, "
                          "ArcGIS Pro or Python today, not through this "
-                         "server yet.")}
+                         "server yet - or, when it lists `needs`, not "
+                         "until that package is installed on this "
+                         "computer and the server started again.")}
 
     @server.tool(name="equipop_help")
     @guarded
@@ -220,7 +265,8 @@ def build_server(rows: bool = False, allow=None):
                 "boxes": [{"box": b, "argument": ARGUMENT.get(b, b),
                            "help": fill(HELP.get(b, ""), VOCAB_MCP)}
                           for b in boxes],
-                "runs_here": key in BOXES}
+                "runs_here": key in BOXES and not _missing(key),
+                **({"needs": _missing(key)} if _missing(key) else {})}
 
     @server.tool(name="equipop_cite")
     @guarded
@@ -477,15 +523,14 @@ def build_server(rows: bool = False, allow=None):
                            "that name in a GIS, or run tool 1b in QGIS "
                            "or Pro to get the polygons with results.")}
         if pts is not None:
-            out = df.copy()
-            for c in pts.columns:
-                out[c] = pts[c].to_numpy()
+            order = list(pts.columns)
+            out, names, ptexts = _join(df, pts, order, said, texts)
             written = F.write_result(out, points, "areas",
                                      epsg=meta.get("crs_epsg"))
             result["written_points"] = str(written)
             result["point_columns"] = F.result_summary(
-                out, [c for c in pts.columns
-                      if not str(c).startswith("Area")], texts)
+                out, [n for c, n in zip(order, names)
+                      if not str(c).startswith("Area")], ptexts)
         return result
 
     @server.tool(name="equipop_green_reach")
@@ -547,15 +592,13 @@ def build_server(rows: bool = False, allow=None):
                                     else None), say=said.append)
         said.extend(_lines(buf))
         order = [c for c in res.columns if c not in ("x", "y")]
-        out = df.copy()
-        for c in order:
-            out[c] = res[c].to_numpy()
-        written = F.write_result(out, points, "green", epsg=people_epsg)
         texts = dict(P.describe(value=value, base=base,
                                 treatment=treatment, hectares=hectares,
                                 radius=radius))
+        out, names, texts = _join(df, res, order, said, texts)
+        written = F.write_result(out, points, "green", epsg=people_epsg)
         return {"written": str(written), "rows": int(len(out)),
-                "new_columns": F.result_summary(out, order, texts),
+                "new_columns": F.result_summary(out, names, texts),
                 "messages": said}
 
     return server

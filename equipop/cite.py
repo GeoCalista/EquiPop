@@ -119,9 +119,14 @@ def bibtex(ref: dict) -> str:
 
 
 def software_sentence(table: dict) -> str:
+    """The software and the version THAT RUNS - equipop.__version__,
+    not the table's copy. The table is regenerated at a release; a try
+    build moves __version__ alone, and 1.68.0.dev5 cited itself as
+    1.68.0 (BACKLOG 529, the external review)."""
+    from . import __version__
     s = table["software"]
     return (f"{_authors(s['authors'])}. {s['title']}, version "
-            f"{s['version']}. {s['repository']} ({s['license']} licence).")
+            f"{__version__}. {s['repository']} ({s['license']} licence).")
 
 
 def for_tool(tool: str | None = None) -> dict:
