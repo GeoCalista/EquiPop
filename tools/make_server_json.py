@@ -18,8 +18,16 @@ run the server:
 The registry verifies the PyPI package by the `mcp-name:` line in
 README.md (which PyPI shows as the package description), and the
 bundle's URL by the string "mcp" in it. The name is permanent once
-listed: io.github.geocalista/equipop (the GitHub organisation's
+listed: io.github.GeoCalista/equipop (the GitHub organisation's
 namespace, granted to the release workflow by OIDC).
+
+THE NAMESPACE IS THE ORGANISATION'S LOGIN AS GITHUB SPELLS IT, capitals
+included, and the registry compares it exactly (BACKLOG 532). 1.68.0
+wrote io.github.geocalista/equipop; the release run's last job got
+"You have permission to publish: io.github.GeoCalista/*. Attempting to
+publish: io.github.geocalista/equipop" and listed nothing. The marker
+in README.md is compared exactly too, and a version on PyPI cannot be
+changed, so the listing came with 1.68.1.
 """
 from __future__ import annotations
 
@@ -27,7 +35,7 @@ import json
 import sys
 from pathlib import Path
 
-NAME = "io.github.geocalista/equipop"
+NAME = "io.github.GeoCalista/equipop"
 REPO = "https://github.com/GeoCalista/EquiPop"
 SCHEMA = ("https://static.modelcontextprotocol.io/schemas/2025-12-11/"
           "server.schema.json")

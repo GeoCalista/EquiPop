@@ -122,7 +122,7 @@ after one `--allow`, or `--allow` twice).
 ### The registry
 
 The server is listed in the official MCP Registry as
-`io.github.geocalista/equipop`, so an assistant that searches the
+`io.github.GeoCalista/equipop`, so an assistant that searches the
 registry finds it by the problems it solves: individualised
 neighbourhoods, k nearest neighbours, segregation at many scales,
 accessibility, summaries by area.

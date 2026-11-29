@@ -253,7 +253,7 @@ class _Space:
         distance and then by position, so ties are always broken the
         same way and the list depends on the distances alone, not on
         which of several equal distances the tree happened to return.
-        1.68.0 took the tree's C and sorted those: on a lattice, where
+        1.67.0 took the tree's C and sorted those: on a lattice, where
         many destinations share a distance, an origin's list could hold
         destination 5 at 100 m and not destination 2 at 100 m, and
         "closest pairs first" - which orders tied pairs by position -

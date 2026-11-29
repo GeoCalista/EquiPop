@@ -40,7 +40,7 @@ from ..doors.numbers import BadNumber, intlist, numlist
 from . import files as F
 
 NAME = "equipop"
-SERVER_NAME = "io.github.geocalista/equipop"
+SERVER_NAME = "io.github.GeoCalista/equipop"
 
 INSTRUCTIONS = """EquiPop measures the neighbourhood of every person \
 or place: the k nearest people (an individualised neighbourhood) or a \

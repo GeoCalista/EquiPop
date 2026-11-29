@@ -278,7 +278,7 @@ def test_flows_20_km_away_with_a_10_m_half_life_still_share_2_to_1():
 
 # ------------------------------- the 1.68.0 review, 29 November (530)
 def test_destinations_tied_at_the_candidate_cut_off_are_all_looked_at():
-    """On a lattice many destinations share a distance. 1.68.0 asked
+    """On a lattice many destinations share a distance. 1.67.0 asked
     the tree for the C nearest and sorted THOSE: with four destinations
     at 100 m and C = 3, which three an origin looked at was the tree's
     choice, not the rule's (distance, then position) - and "closest
@@ -286,7 +286,7 @@ def test_destinations_tied_at_the_candidate_cut_off_are_all_looked_at():
     person to destination 5 while destination 2, as near and with
     room, was never in the list. Now every destination tied with the
     C-th is kept, so the list depends on the distances alone. BROKEN
-    WITH: 1.68.0 (seed 7 below, and 21 of 600 such towns)."""
+    WITH: 1.67.0 (seed 7 below, and 21 of 600 such towns)."""
     from equipop.assign import _Space
     # the mechanism: four at 100 m and one at 200 m, three candidates
     dx = np.array([100.0, 0.0, -100.0, 0.0, 200.0])
