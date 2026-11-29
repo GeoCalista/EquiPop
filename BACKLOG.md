@@ -48,9 +48,17 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **Machine 7, step 2** - tiers, time slots and the week
+1. **Before the 1.68.0 tag - R-63 amended** (528, from the external
+   review of the try build): no statistics and no extent below 10
+   rows, allowed folders set locally with the home folder as the
+   default, no archives under the server.
+2. **In 1.68.1 - three small follow-ups** (529): `runs_here` from what
+   imports, collision-safe result columns, the citation's version at
+   run time; then **ties in tool 7** (530): every destination tied at
+   the candidate cut-off is kept, with the tied-lattice test.
+3. **Machine 7, step 2** - tiers, time slots and the week
    (PROPOSALS.md section 3).
-2. **After the board of 9 December 2026:** the hosted server and the
+4. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
@@ -3735,6 +3743,47 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 527 | DONE v1.68.0, 29 NOVEMBER 2026 (built 29 November) | FEET ARE NOT
+  METRES. The external review of 1.68.0.dev5 (29 November) put the
+  same two points, 400 m apart, through tool 1 with a 500 m radius
+  twice: from a layer in US survey feet (EPSG:2229) they counted ONE
+  person each, from its metre copy two each. read_points recorded the
+  unit in meta since 522 and tool 3b read it; tools 1, 2 and 1b handed
+  the raw numbers to the engine, which takes every distance - a
+  radius, a cell size, a half-life - in metres. Same rule as degrees
+  now: a layer whose unit is not the metre is refused with the unit
+  named and project=true offered; with project=true it goes through
+  longitude and latitude to UTM metres (the Stata door's
+  project_for_stata), the message naming the original unit and the
+  zone. k is unharmed either way (a count of people), which is why
+  nobody saw it in the hand checks. Test: metre copy counts 2, feet
+  layer refused, feet layer with project=true counts 2, tool 2 refused
+  alike (red on the dev5 server: no error, N 1). The other findings of
+  that review are 528 (R-63 amended: minimum rows, allowed folders, no
+  archives), 529 (three small follow-ups: runs_here from what imports,
+  collision-safe result columns, the citation's version at run time)
+  and 530 (ties in tool 7), in that order, one pull request each.
+
+- 526 | DONE v1.68.0, 28 NOVEMBER 2026 (built 28 November, #40) | THE BUNDLE
+  READS GEOPACKAGE. John's hand check of the .mcpb (28 November, on
+  the try build of main after #39, installed from Settings →
+  Extensions on a Windows where .mcpb had no association) went well
+  up to the first file: equipop_look on stockholm_pharmacies.gpkg
+  answered "Reading .gpkg needs geopandas", because the mcp extra -
+  which is all the bundle installs beside the wheel - held the MCP
+  library alone. The same hand check on a CSV passed: tool 1 over
+  155,536 cells in two seconds on his machine, a new file beside the
+  input, summaries only in the chat (R-63), Dist_1000 median 377.2 m
+  against the script's 376.9 m (the county border). The mcp extra now
+  names geopandas (>= 1.0, which brings pyogrio and shapely as wheels,
+  no system GDAL), so pip install "equipop[mcp]" and the bundle read
+  layers, not only tables; rasterio stays optional (MANUAL section 7).
+  Test: the extra names geopandas and mcp, and the bundle's pyproject
+  still installs equipop[mcp] (red on the old extra). #40 carried the
+  extra and the test alone; its description promised this entry, the
+  CHANGELOG line, README_MCP's formats line and MANUAL section 2's
+  note on the Windows dialog, which went in with 527.
 
 - 525 | DONE v1.68.0, 28 NOVEMBER 2026 (built 28 November, #38) | THE TRY
   BUILD CARRIES THE .mcpb. John's first hand check of the MCP bundle

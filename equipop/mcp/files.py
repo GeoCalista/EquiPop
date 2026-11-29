@@ -287,6 +287,34 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
                 meta["unit"] = "metres" if name.startswith("met") else name
             except Exception:           # pragma: no cover
                 pass
+        if meta["unit"] not in ("metres", None):
+            # BACKLOG 527: a projected system in feet (or any other
+            # unit) is read as if it were metres by every distance
+            # tool - k is unharmed, a radius and a cell size are not.
+            # Same rule as degrees: refused, or projected on request.
+            unit = meta["unit"]
+            if not project:
+                raise BadNumber(
+                    f"The coordinates of {p.name} are in {unit.upper()} "
+                    f"(EPSG:{epsg}), not metres, and every distance "
+                    "EquiPop takes - a radius, a cell size, a half-life "
+                    "- is in metres. Either give a file saved in metres, "
+                    "or run again with project=true to place the points "
+                    "in UTM metres for this run - the run then says "
+                    "which zone it used.")
+            from pyproj import Transformer
+            from ..stata_bridge import project_for_stata
+            ok = df["x"].notna() & df["y"].notna()
+            to_deg = Transformer.from_crs(int(epsg), 4326, always_xy=True)
+            lon, lat = to_deg.transform(df.loc[ok, "x"].to_numpy(float),
+                                        df.loc[ok, "y"].to_numpy(float))
+            e, n, code, sentence = project_for_stata(lon, lat)
+            df.loc[ok, "x"], df.loc[ok, "y"] = e, n
+            sentence = (f"{p.name} was in {unit} (EPSG:{epsg}); "
+                        + sentence)
+            meta.update({"crs_epsg": int(code), "unit": "metres",
+                         "projected": sentence})
+            bag.append(f"[mcp] {sentence}")
     return df, meta
 
 

@@ -222,6 +222,50 @@ def test_degrees_are_refused_unless_projected(town, tmp_path):
     assert out.Dist_50.notna().all()
 
 
+def test_feet_are_refused_unless_projected_and_then_count_like_metres(tmp_path):
+    """BACKLOG 527, from the external review of 1.68.0.dev5: the same
+    two points, 400 m apart, counted ONE person each within a 500 m
+    radius from a layer in US survey feet (EPSG:2229) and two each
+    from its metre copy - the reader recorded the unit, tool 1 handed
+    the raw numbers to the engine. Now feet are refused like degrees,
+    and project=true takes them to UTM metres, where the count is the
+    metre copy's. BROKEN WITH: the 1.68.0.dev5 server (no error, N 1)."""
+    gpd = pytest.importorskip("geopandas")
+    from shapely.geometry import Point
+    metres = gpd.GeoDataFrame(
+        {"n": [1.0, 1.0]}, crs="EPSG:3006",
+        geometry=[Point(674000, 6580000), Point(674400, 6580000)])
+    metres.to_file(tmp_path / "metres.gpkg", driver="GPKG")
+    ft = 1 / 0.3048006096          # US survey feet per metre
+    feet = gpd.GeoDataFrame(
+        {"n": [1.0, 1.0]}, crs="EPSG:2229",
+        geometry=[Point(6500000.0, 1800000.0),
+                  Point(6500000.0 + 400 * ft, 1800000.0)])
+    feet.to_file(tmp_path / "feet.gpkg", driver="GPKG")
+    s = build_server()
+    err, got = call(s, "equipop_counts_and_shares",
+                    {"points": str(tmp_path / "metres.gpkg"),
+                     "radius": "500", "people": "n"})
+    assert not err, got
+    assert [c for c in got["new_columns"] if c["name"] == "N_r500"][0]["mean"] == 2.0
+    err, text = call(s, "equipop_counts_and_shares",
+                     {"points": str(tmp_path / "feet.gpkg"),
+                      "radius": "500", "people": "n"})
+    assert err, "a layer in feet must not be counted in metres"
+    assert "FOOT" in text.upper() and "project=true" in text
+    err, got = call(s, "equipop_counts_and_shares",
+                    {"points": str(tmp_path / "feet.gpkg"),
+                     "radius": "500", "people": "n", "project": True})
+    assert not err, got
+    assert [c for c in got["new_columns"] if c["name"] == "N_r500"][0]["mean"] == 2.0
+    assert any("feet" in m.lower() or "foot" in m.lower() for m in got["messages"])
+    # the same rule on tool 2, which also takes a radius
+    err, text = call(s, "equipop_value_statistics",
+                     {"points": str(tmp_path / "feet.gpkg"), "radius": "500",
+                      "value_fields": "n", "statistics": "mean"})
+    assert err and "project=true" in text
+
+
 # ------------------------------------------------------------- tool 2
 def test_value_statistics_gives_tool_2_s_numbers(town):
     s = build_server()
