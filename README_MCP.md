@@ -39,7 +39,9 @@ microdata that is the leak to close. So:
 - **no row leaves** unless you start the server yourself with
   `--rows`, and then only through `equipop_peek`, at most twenty;
 - nothing is overwritten or deleted. A second run writes
-  `name_counts_2.csv` beside `name_counts.csv`;
+  `name_counts_2.csv` beside `name_counts.csv`, and a result column
+  whose name the table already has (a second run on a result file)
+  is written beside it with a letter, `Dist_2b`, as the GIS tools do;
 - the server opens files **only under the folders you allowed** when
   you started it (`--allow FOLDER`, the environment
   `EQUIPOP_MCP_ALLOW`, or the bundle's setting; your home folder when
@@ -143,7 +145,7 @@ tells you the path of each file it wrote.
 
 | Tool | Does |
 |---|---|
-| `equipop_tools` | lists the tools, their groups and what each does |
+| `equipop_tools` | lists the tools, their groups, what each does, and whether it runs here (`needs` names a missing package) |
 | `equipop_help` | one tool's help: summary, usage, every box |
 | `equipop_cite` | how to cite, text and BibTeX, per tool or aspect |
 | `equipop_columns` | what result columns mean |

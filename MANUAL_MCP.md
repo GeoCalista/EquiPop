@@ -141,7 +141,9 @@ rule (R-63) is:
   switch `--rows`, and then only the first twenty of a file, on
   request. The one-click install does not have that switch;
 - nothing is overwritten or deleted. A second run writes
-  `name_counts_2.gpkg` beside `name_counts.gpkg`;
+  `name_counts_2.gpkg` beside `name_counts.gpkg`, and a column your
+  table already has - say you run tool 1 again on a result file - is
+  kept: the new one takes a letter, `Dist_2b`, and the run says so;
 - the server opens files **only under the folders you allowed** when
   it started - your home folder unless you chose others on the
   extension's settings page (section 2) or with `--allow` (section 3).
@@ -187,6 +189,14 @@ Questions that work well:
 
 ## 7. When something goes wrong
 
+- **"Keeping both: these names were already taken ..."**: not an
+  error. Your table already had a column of that name, so the new one
+  was written beside it with a letter (`Dist_2b`). Nothing was
+  overwritten.
+- **A tool shows `runs_here: null` with `needs: ["rasterio"]`**: that
+  tool wants a package this computer does not have. The one-click
+  install carries everything; in your own Python, `pip install
+  rasterio` (or what `needs` names), then start the assistant again.
 - **"Points are in DEGREES"**, or **"in US SURVEY FOOT, not metres"**:
   the file holds longitude and latitude, or a projected system whose
   unit is not the metre. Every distance EquiPop takes (a radius, a cell

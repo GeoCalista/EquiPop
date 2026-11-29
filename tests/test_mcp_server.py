@@ -384,6 +384,73 @@ def test_archives_are_refused_and_nothing_is_unpacked(tmp_path):
                      {"points": str(z), "k": "3"})
     assert err and "Archives are not opened" in text
     assert not (tmp_path / "data").exists(), "the zip was unpacked"
+# ----------------------------------------------- the follow-ups (529)
+def test_a_result_column_already_there_is_kept_and_the_new_one_lettered(tmp_path):
+    """From the external review of 1.68.0.dev5: tool 1 run on a table
+    that already had N_2 overwrote it without a word - a second run on
+    a result file loses the first. The GIS doors keep both (BACKLOG
+    463, fields.keep_both): the name already there stays, the new
+    column takes a letter, and the message says so. The server now
+    does the same in every tool. BROKEN WITH: the dev5 server (Dist_2
+    overwritten, no Dist_2b)."""
+    rng = np.random.default_rng(7)
+    f = pd.DataFrame({"x": rng.uniform(0, 2000, 40) + 600000,
+                      "y": rng.uniform(0, 2000, 40) + 6500000,
+                      "pop": 1.0, "Dist_2": -1.0})
+    f.to_csv(tmp_path / "again.csv", index=False)
+    s = build_server()
+    err, got = call(s, "equipop_counts_and_shares",
+                    {"points": str(tmp_path / "again.csv"), "k": "2",
+                     "people": "pop"})
+    assert not err, got
+    out = pd.read_csv(got["written"])
+    assert (out["Dist_2"] == -1.0).all()                 # the old one stays
+    assert (out["Dist_2b"] > 0).all()                    # the new one, lettered
+    names = [c["name"] for c in got["new_columns"]]
+    assert "Dist_2b" in names and "Dist_2" not in names
+    lettered = [c for c in got["new_columns"] if c["name"] == "Dist_2b"][0]
+    assert lettered["meaning"]                           # described under its new name
+    assert any(m.startswith("Keeping both") and "Dist_2 -> Dist_2b" in m
+               for m in got["messages"])
+
+
+def test_the_citation_names_the_version_that_runs():
+    """From the external review: equipop_cite on 1.68.0.dev5 said
+    "version 1.68.0". The citation table is regenerated at a release;
+    a try build moves equipop.__version__ alone. The sentence now
+    takes the version that runs. BROKEN WITH: the dev5 server (the
+    table's copy)."""
+    from equipop import __version__, cite
+    table = cite.load()
+    table["software"] = dict(table["software"], version="0.0.1")
+    line = cite.software_sentence(table)
+    assert f"version {__version__}." in line and "0.0.1" not in line
+    err, got = call(build_server(), "equipop_cite", {})
+    assert not err and f"version {__version__}." in got["software"]
+
+
+def test_runs_here_follows_what_imports(monkeypatch):
+    """From the external review: equipop_tools said tool 3b runs here
+    whether or not rasterio imports, and the person found out on
+    calling it. runs_here is now read from what imports on this
+    computer, with `needs` naming the package. BROKEN WITH: the dev5
+    server (a fixed list)."""
+    import equipop.mcp.server as S
+    err, got = call(build_server(), "equipop_tools")
+    by = {t["tool"]: t for t in got["tools"]}
+    assert by["PixelReach"]["runs_here"] == "equipop_green_reach"  # all installed here
+    monkeypatch.setattr(S, "_importable", lambda name: name != "rasterio")
+    err, got = call(build_server(), "equipop_tools")
+    by = {t["tool"]: t for t in got["tools"]}
+    assert by["PixelReach"]["runs_here"] is None
+    assert by["PixelReach"]["needs"] == ["rasterio"]
+    assert by["AreaSummaries"]["runs_here"] == "equipop_summaries_by_area"
+    assert by["CountsShares"]["runs_here"] == "equipop_counts_and_shares"
+    assert "needs" in got["note"]
+    err, got = call(build_server(), "equipop_help", {"tool": "3b"})
+    assert got["runs_here"] is False and got["needs"] == ["rasterio"]
+    err, got = call(build_server(), "equipop_help", {"tool": "1"})
+    assert got["runs_here"] is True and "needs" not in got
 
 
 # ------------------------------------------------------------- tool 2
