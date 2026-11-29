@@ -731,11 +731,37 @@ def test_the_bundle_builds_and_runs_its_own_wheel(tmp_path):
     assert m["version"] == v
 
 
+def test_the_registry_name_is_the_organisation_as_github_spells_it():
+    """The 1.68.0 release run, 29 November: PyPI and the release page
+    went out, and the last job stopped with "You have permission to
+    publish: io.github.GeoCalista/*. Attempting to publish:
+    io.github.geocalista/equipop". The registry grants the namespace
+    of the organisation's login as GitHub spells it and compares it,
+    and the README's marker, exactly. So the namespace is taken from
+    the repository's own address, and every live place that names the
+    server says the same name (BACKLOG 532). BROKEN WITH: 1.68.0
+    (lower case, the registry's 403)."""
+    sys.path.insert(0, ROOT)
+    from tools.make_server_json import NAME, REPO
+    from equipop.mcp import SERVER_NAME
+    owner = REPO.rstrip("/").split("/")[-2]
+    assert owner == "GeoCalista"
+    assert NAME == f"io.github.{owner}/equipop" == SERVER_NAME
+    # the live places: the marker PyPI shows, the workflow, the guides.
+    # BACKLOG and CHANGELOG are history and keep what was true then.
+    for rel in ("README.md", "README_MCP.md", "MANUAL_MCP.md",
+                "CONTRIBUTING.md", ".github/workflows/release.yml",
+                "equipop/mcp/server.py"):
+        text = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+        found = set(re.findall(r"io\.github\.[A-Za-z0-9-]+/equipop", text))
+        assert found == {NAME}, (rel, found)
+
+
 def test_server_json_names_both_ways_to_run_it(tmp_path):
     sys.path.insert(0, ROOT)
     from tools.make_server_json import NAME, entry, main
     e = entry("1.68.0", "ab" * 32)
-    assert e["name"] == NAME == "io.github.geocalista/equipop"
+    assert e["name"] == NAME == "io.github.GeoCalista/equipop"
     kinds = {p["registryType"]: p for p in e["packages"]}
     assert set(kinds) == {"pypi", "mcpb"}
     assert kinds["pypi"]["identifier"] == "equipop"

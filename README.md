@@ -37,7 +37,7 @@ from the `equipop-<version>.mcpb` file on the release page with one
 click. MANUAL_MCP.md is the gentle guide; README_MCP.md the short
 reference.
 
-<!-- mcp-name: io.github.geocalista/equipop -->
+<!-- mcp-name: io.github.GeoCalista/equipop -->
 
 ## Quick start
 ```python

@@ -251,4 +251,4 @@ prints a tool's help, `equipop cite 2` the citation. The tools' names
 start with `equipop_`; their descriptions, which are what the
 assistant reads, are in `equipop/mcp/server.py`; the reading and
 writing rules in `equipop/mcp/files.py`. The server is listed in the
-MCP Registry as `io.github.geocalista/equipop`.
+MCP Registry as `io.github.GeoCalista/equipop`.

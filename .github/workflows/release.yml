@@ -16,7 +16,7 @@
 #      Bundle, equipop-<v>.mcpb (BACKLOG 522).
 #   5. Then, only once PyPI has the package and the release page the
 #      bundle, the "registry" job writes server.json and lists the
-#      server in the MCP Registry as io.github.geocalista/equipop. It
+#      server in the MCP Registry as io.github.GeoCalista/equipop. It
 #      waits in the "mcp-registry" environment for a maintainer's
 #      approval, exactly as the PyPI upload does; the registry grants
 #      the organisation's namespace to this workflow by OIDC, no token.
@@ -153,7 +153,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: mcp-registry
-      url: https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.geocalista/equipop
+      url: https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.GeoCalista/equipop
     permissions:
       id-token: write          # OIDC: the organisation's namespace
       contents: read

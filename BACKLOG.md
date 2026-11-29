@@ -48,13 +48,12 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **The 1.68.0 tag** (John): the mcp-registry environment with a
-   reviewer, tag, approve pypi and mcp-registry, the PyPI and registry
-   checks.
-2. **Release 1.68.1** (529, 530), when John wants it.
-3. **Machine 7, step 2** - tiers, time slots and the week
+1. **Release 1.68.1** (532): the registry name. John tags, approves
+   pypi and mcp-registry, and the entry io.github.GeoCalista/equipop
+   is visible in the registry.
+2. **Machine 7, step 2** - tiers, time slots and the week
    (PROPOSALS.md section 3).
-4. **After the board of 9 December 2026:** the hosted server and the
+3. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
@@ -3740,6 +3739,41 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 532 | DONE v1.68.1, 29 NOVEMBER 2026 (built 29 November) | THE REGISTRY
+  NAME IS THE ORGANISATION AS GITHUB SPELLS IT. The 1.68.0 release run
+  (29 November): PyPI got 1.68.0, the release page its nine files, and
+  the last job, "list in the MCP Registry", stopped with 403: "You
+  have permission to publish: io.github.GeoCalista/*. Attempting to
+  publish: io.github.geocalista/equipop". The registry grants the
+  namespace of the organisation's login with its capitals and matches
+  it by exact prefix (its internal/auth/jwt.go, isResourceMatch); I
+  had written the name in lower case throughout (522). A re-run could
+  not help: the registry also looks for `mcp-name: <name>` in the
+  PyPI version's README, compares that exactly too
+  (validators/registries/mcpname.go), and 1.68.0 on PyPI carries the
+  lower-case line for good. So the name is io.github.GeoCalista/equipop
+  in tools/make_server_json.py, the README's marker, the server's
+  SERVER_NAME, release.yml's comment and environment URL, README_MCP,
+  MANUAL_MCP and CONTRIBUTING, and the listing comes with 1.68.1.
+  Test: the namespace is "io.github." + the owner in the repository's
+  own address, and every live file that names the server says that
+  one name - red on 1.68.0. Checked before the release this time: the
+  entry tools/make_server_json.py writes passes the registry's
+  2025-12-11 schema (0 errors, description 96 of 100 characters), and
+  read against the registry's own checks at the publisher's version
+  v1.8.1 - PyPI base URL, version, no fileSha256; the marker followed
+  by a space; the bundle on github.com under /releases/download/ with
+  "mcp" in its URL and a 302 on HEAD - nothing else stands in the way.
+  The registry's validate endpoint cannot be reached from the session
+  that wrote this, so the first real proof is the 1.68.1 run.
+  ALSO HERE, records put right: #43 (529) and #44 (530) were merged
+  BEFORE the v1.68.0 tag, so they shipped in 1.68.0, while their
+  entries said DONE v1.68.1 and the 1.68.0 row of the CHANGELOG did
+  not have them. The entries now say v1.68.0; the row has items (9)
+  and (10), tool 7's numbers, and says that these were written in
+  after the tag. 530's defect is dated to 1.67.0, the last release
+  that had it (assign.py's docstring, its test, its entry).
+
 - 531 | DONE v1.68.0, 29 NOVEMBER 2026 (built 29 November) | THE BUNDLE'S
   HAND CHECK ON JOHN'S PC: AN UNEXPANDED ${HOME} IS NOT A FOLDER. The
   dev10 bundle installed in Claude Desktop 6.28899 (Windows) reported
@@ -3765,7 +3799,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   now mcp, geopandas and rasterio (>=1.3), the bundle about 20 MB
   larger; the extra's test names all three.
 
-- 530 | DONE v1.68.1, 29 NOVEMBER 2026 (built 29 November) | TOOL 7:
+- 530 | DONE v1.68.0, 29 NOVEMBER 2026 (built 29 November, #44) | TOOL 7:
   DESTINATIONS TIED AT THE CANDIDATE CUT-OFF ARE ALL LOOKED AT. The
   external review of 1.68.0.dev5 found 22 of 900 small lattice towns
   where tool 7 with 3 candidates answered differently from tool 7 with
@@ -3787,13 +3821,13 @@ because machine 3 stores tiles that way and says so in its manifest.
   said. Test: the mechanism on five lattice points (four at 100 m,
   C = 3, all four kept by position; a padded row), and 200 random
   lattice towns where 3 candidates and all of them must agree in both
-  methods with capacity - red on 1.68.0 at seed 7. Numbers that
+  methods with capacity - red on 1.67.0 at seed 7. Numbers that
   change: tool 7 "closest" and "nearest" on inputs with many equal
   distances (gridded origins or destinations) and fewer candidates
   than destinations - the answer with few candidates now equals the
   answer with all; irregular points are untouched.
 
-- 529 | DONE v1.68.1, 29 NOVEMBER 2026 (built 29 November) | THREE
+- 529 | DONE v1.68.0, 29 NOVEMBER 2026 (built 29 November, #43) | THREE
   FOLLOW-UPS OF THE EXTERNAL REVIEW OF 1.68.0.dev5. (a) Tool 1 through
   the server, run on a table that already had an N_2, overwrote it
   without a word - a second run on a result file lost the first. The
