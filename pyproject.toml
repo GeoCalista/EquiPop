@@ -34,7 +34,7 @@ test = ["pytest", "openpyxl", "pyarrow", "rasterio", "pyyaml", "mcp>=2"]
 # v1.68.0, BACKLOG 522: the MCP server, EquiPop's fourth door; BACKLOG
 # 526: geopandas rides along, so the server and the one-click bundle read
 # GeoPackage, shapefile and GeoJSON, not only tables
-mcp = ["mcp>=2", "geopandas>=1.0"]
+mcp = ["mcp>=2", "geopandas>=1.0", "rasterio>=1.3"]
 
 [project.scripts]
 equipop = "equipop.cli:main"

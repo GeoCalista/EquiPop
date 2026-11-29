@@ -157,9 +157,8 @@ tells you the path of each file it wrote.
 | `equipop_peek` | the first rows - only with `--rows` |
 
 Files it reads: csv, tsv, xlsx, parquet, dta, sav, dbf; gpkg, shp,
-geojson, fgb (geopandas, which the mcp extra and the bundle carry);
-tif, vrt, img, asc (rasterio, not carried: see MANUAL_MCP.md section
-7). Points in degrees, or in a projected system whose unit is not the
+geojson, fgb (geopandas); tif, vrt, img, asc (rasterio). The mcp extra
+and the bundle carry both. Points in degrees, or in a projected system whose unit is not the
 metre (feet), are refused unless the call says `project: true`, which
 places them in UTM metres for the run and says which zone.
 
