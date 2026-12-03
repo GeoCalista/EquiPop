@@ -48,13 +48,28 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **Machine 7, step 2b** - activity spaces: the radius of gyration,
+1. **The review of the 1.69.0 try build** (John passed it on, 3
+   December 2026). Six findings, all six reproduced: (a) tool 7b takes
+   tier 1 after a stop, and both stay met - work 08:00-16:00 with a
+   stop at 12:00 inside it; the tier-1 check looks only for an earlier
+   tier 1; (b) a second tier-1 run's trips layer repeats the first
+   run's trips (cohort A then B: 10 people's trips where B is 6);
+   (c) the MCP server refuses points in degrees for 1b and names
+   `project=true`, which 1b does not take - and H3 needs no metres;
+   (d) H3 outlines across the 180 degree meridian (a 40,075 km polygon
+   in EPSG:3857) or round a pole do not cover their points - the ids
+   are right; (e) a test fixture that assumes pandas 3 (Pro has
+   2.3); (f) a try build's citations.json is not regenerated after
+   stamping. (a) needs John's choice - refuse tier 1 where a stop is
+   already made (recommended), or rebuild those stops. (a) and (b)
+   before 2b; (c) before the release.
+2. **Machine 7, step 2b** - activity spaces: the radius of gyration,
    the ellipse, the directions and the prism (PROPOSALS.md section 3,
    point 9), each run measured as a possible world (John, 3 December
    2026). After 534 (step 2a, the day) is merged.
-2. **Release 1.69.0** (533, 534 and 2b), when John wants it - he asked
-   on 3 December for step 2 to be in it.
-3. **After the board of 9 December 2026:** the hosted server and the
+3. **Release 1.69.0** (533, 534, 535 and 2b), when John wants it - he
+   asked on 3 December for step 2 to be in it.
+4. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
@@ -3739,6 +3754,72 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 535 | BUILT 3 DECEMBER 2026, pull request, not released | PRO STOPPED
+  IN TOOL 1b - THE NEW WRITERS NOW WRITE AS THE OLDER TOOLS DO, AND A
+  RUN PRO STOPS IS REPORTED BY THE NEXT ONE. John, the 1.69.0 try build
+  in ArcGIS Pro, 3 December 2026: 1b on H3 hexagons ran; run again to
+  the same output, open in the map, with two count fields (tool 1's
+  T_doctors_r100 and R_pharma_r100), Pro itself showed "Application
+  has stopped working", and again later: "It crashes when counts and
+  value fields are filled ... this should be made into a message not a
+  crash".
+  WHAT WAS FOUND, WITH NO PRO HERE TO REPRODUCE IT. Count and value
+  fields change nothing in what Python does except how many fields
+  Pro reads and writes: the calculation is pure numpy and pandas, and
+  the suite runs it with count and value fields through the
+  simulator. So Pro stopped inside its own reading or writing. The
+  three writers new in 1.69.0 - 1b's hexagons, tool 7's trips, tool
+  7b's layers - wrote differently from every older tool in two ways:
+  (a) an output of the name was NOT deleted first: CreateFeatureclass
+  was called over it, where the older tools delete it and say so; (b)
+  every AddField carried an alias, on any target, before the rows -
+  BACKLOG 410's rule is after the rows, on a geodatabase only, never
+  failing the run (a GeoPackage "is not dependable" for aliases).
+  Whether either stopped Pro is NOT KNOWN; both are now the older
+  tools' way. And one real defect on the way in: a field chosen in two
+  boxes - inc as a count AND a value - was asked of arcpy twice; the
+  fast reader refuses a repeated name, and the row-by-row reader then
+  returned the column at twice its length, a Python error about
+  lengths. It is read once now, in every tool.
+  WHAT CHANGED. `_new_feature_class`: an output of the name is deleted
+  first ("... existed and was replaced"); one that cannot be deleted -
+  open in a map, held by another program - stops the run with a
+  message saying to remove it from the map or give a new name.
+  `_aliases_after`: no alias at AddField; after the rows, a
+  geodatabase gets each field's description, any other target is told
+  once; a refused alias costs the description, never the run.
+  `_read_input` reads each field once.
+  THE RUNNING NOTE. A crash cannot be caught - Python dies with Pro,
+  and so do the run's messages, which is why nothing said where. Every
+  tool's run (all thirteen, wrapped once at the end of the toolbox)
+  now keeps a note in `%APPDATA%\EquiPop` while it runs, one per Pro
+  (`pro_run_note_` and the process number, so two Pros open at once
+  never read each other's run as stopped; a note still held open is a
+  run going on and is left alone): the tool, each stage and writing
+  step it reaches, faulthandler pointed at it - so a fatal error in
+  Pro's process writes the Python line Pro was on - and "finished" at
+  the end, an error message included (a message is not a crash). A note without "finished" is a run Pro
+  stopped: the NEXT run's messages begin with a warning naming the
+  tool, its last step and the line, and keep the note as
+  `pro_stopped_run.txt`. A note that cannot be written never stops a
+  run. faulthandler is put back as it was. The crash becomes a message
+  one run late; ARCGIS_GUIDE section 5 says so.
+  THE SIMULATOR, STRICTER WHERE IT COSTS NOTHING: CreateFeatureclass
+  refuses a feature class made over another (the doors delete first);
+  Delete can be refused as a locked target is; AlterField works on a
+  feature class made in the run; AddField records an alias given to
+  it; FeatureClassToNumPyArray refuses a repeated name, as numpy does.
+  NEXT, IF PRO STOPS AGAIN: the warning and pro_stopped_run.txt name
+  the step and the line. Pinned by tests/test_pro_writers.py (13),
+  each broken on purpose: Delete-first removed, the try around it
+  removed, an alias at AddField again, the finished line, faulthandler
+  not armed, the warning not said, the read not de-duplicated, the
+  wrapping loop removed, the try around opening the note, the try
+  around AlterField, a note another Pro still holds reported anyway.
+  The crash test kills a child process (faulthandler._sigsegv) and
+  reads its note; it is skipped on Windows runners, where a crashing
+  process can wait on an error dialog.
 
 - 534 | BUILT 3 DECEMBER 2026, pull request, not released (ruling R-65;
   PROPOSALS.md section 3, "AGREED 22-23 NOVEMBER 2026") | MACHINE 7,

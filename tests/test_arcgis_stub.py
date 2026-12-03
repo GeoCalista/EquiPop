@@ -231,6 +231,11 @@ def _install_fake_arcpy(table: pd.DataFrame):
         # NOT of Esri's reader - see the test's own docstring.
         if state.get("fc_array_raises"):
             raise ValueError(state["fc_array_raises"])
+        # BACKLOG 535: a name asked for twice cannot be a field of a
+        # structured array - numpy refuses it, so this does too
+        dup = [f for f in set(fields) if list(fields).count(f) > 1]
+        if dup:
+            raise ValueError(f"field '{dup[0]}' occurs more than once")
         t = _df_for(_layer)
         if spatial_reference is not None:
             t = t.copy()
@@ -465,6 +470,16 @@ def _install_fake_arcpy(table: pd.DataFrame):
         door's handling of that can be tested."""
         if state.get("alias_refused"):
             raise RuntimeError(f"ERROR 000499: cannot alter {field}")
+        # BACKLOG 535: a feature class made in this run (1b's hexagons,
+        # tool 7's trips, tool 7b's layers) has its own fields
+        made = state.get("field_types", {}).get(table_key(in_table))
+        if made is not None:
+            if field not in made:
+                raise RuntimeError(f"ERROR 000728: Field {field} does "
+                                   f"not exist within table")
+            state.setdefault("aliases_of", {}).setdefault(
+                table_key(in_table), {})[field] = new_field_alias
+            return
         if field not in _tab().columns:
             raise RuntimeError(f"ERROR 000728: Field {field} does not "
                                f"exist within table")
@@ -669,6 +684,12 @@ def _install_fake_arcpy(table: pd.DataFrame):
         if k in state.get("created", {}):
             state["created"][k][name] = pd.Series(dtype=object)
             state["field_types"][k][name] = (ftype, kw.get("field_length"))
+            # BACKLOG 535: an alias given at AddField, which the writers
+            # no longer give (BACKLOG 410's rule: after the rows, and on
+            # a geodatabase only)
+            # (positional: precision, scale, length, then the alias)
+            if kw.get("field_alias") or (len(a) > 3 and a[3]):
+                state.setdefault("alias_at_add", []).append(str(name))
             return
         return _add_field_to_layer(layer, name, ftype, *a, **kw)
 
@@ -727,6 +748,12 @@ def _install_fake_arcpy(table: pd.DataFrame):
             return False
 
     def DeleteAnything(target):
+        # BACKLOG 535: a target that cannot be deleted - open in a map,
+        # or held by another program - as real arcpy refuses it
+        if table_key(target) in state.get("delete_refused", set()):
+            raise RuntimeError(
+                f"ERROR 000601: Cannot delete {target}.  May be locked by "
+                "another application.")
         for key in ("tables", "written"):
             state.get(key, {}).pop(str(target), None)
         state.get("created", {}).pop(table_key(target), None)
@@ -742,6 +769,14 @@ def _install_fake_arcpy(table: pd.DataFrame):
     def CreateFeatureclass(out_path, out_name, geometry_type="POINT",
                            *a, spatial_reference=None, **kw):
         key = table_key(f"{out_path}/{out_name}")
+        # BACKLOG 535: STRICTER than Pro, where that costs nothing. Pro
+        # with overwriting on replaces a feature class of the name in
+        # place - and stopped, in John's second run of 1b over the first
+        # one's output, open in the map. The doors delete first, as the
+        # older tools do; making one over another is refused here.
+        if key in state.get("created", {}):
+            raise RuntimeError(f"ERROR 000258: Output {key} already "
+                               "exists")
         state.setdefault("created", {})[key] = pd.DataFrame()
         state.setdefault("field_types", {})[key] = {
             "SHAPE@": ("GEOMETRY", None)}
