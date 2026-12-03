@@ -143,6 +143,7 @@ GROUP_OF = {
     "spatialdatafetch": "E. Finding and fetching data",
     "folderinventory": "E. Finding and fetching data",
     "assignment": "F. Simulation",
+    "day": "F. Simulation",                       # BACKLOG 534
 }
 
 
