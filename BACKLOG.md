@@ -48,9 +48,7 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **The 1.68.1 tag** (John): tag v1.68.1 on main, approve pypi and
-   mcp-registry, and see the entry io.github.GeoCalista/equipop in
-   the registry (the CHANGELOG row's hand checks).
+1. **Release 1.69.0** (533, tool 1b's hexagons), when John wants it.
 2. **Machine 7, step 2** - tiers, time slots and the week
    (PROPOSALS.md section 3).
 3. **After the board of 9 December 2026:** the hosted server and the
@@ -3738,6 +3736,104 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 533 | BUILT 3 DECEMBER 2026, pull request, not released (ruling
+  R-64) | TOOL 1B MAKES ITS OWN AREAS AS HEXAGONS - EquiPop's own or
+  H3 - so that any result can be put on a hexagon grid. John, 3 December
+  2026, after a colleague on the application team asked about H3: "we
+  could offer the hexagon as output in the 1b tool - there we can
+  suggest the different sizes in H3 a dropdown list, and our own as well
+  (the 107 is closest to 100m grid is a good one) - this way - we can
+  push anything we generate onto a hexagon system". His rulings on the
+  four questions put to him: a point goes by its location, not split by
+  area ("agree - centre"); the offered sizes left to me, with 107.5 for
+  the 100 m square ("107.5 it is"); h3 as an optional package ("your
+  call"); and "all minus Stata - and as always - everything in Python".
+  The order of this and Machine 7 step 2 was also left to me ("both are
+  important"): this went first, being small and wanted now for the
+  Horizon application (deadline 17 February 2027). WHAT IT IS.
+  equipop/hexareas.py makes the hexagons that hold the points, in the
+  points' own system: EquiPop's OWN, the very tessellation
+  build_hex_cells lays (equipop/hex.py; pointed at the top, from the
+  origin of the system, any width across the flats, id q|r), or H3 cells
+  (Uber's global grid, resolution 0 to 15, id the H3 index) through the
+  optional h3 package, with pyproj placing each point on the earth and
+  each cell's corners back in the points' system. A point counts in the
+  ONE hexagon it lies in (R-64), so R-61's borders, nearest areas and
+  levels do not arise; only hexagons holding a point are made.
+  equipop/doors/areasdoor.py reads the two new boxes (hex_of), says when
+  an areas layer and hexagons are both or neither chosen
+  (areas_or_hexagons), and runs run_hexagons - R-62's summarise()
+  unchanged, so a hexagon reports exactly what an area does; the points
+  checks are now one helper, shared with run(). THE SIZES. Own hexagons
+  107.5, 268.6, 537.3 and 1,074.6 m across: the widths of hexagons with
+  the area of a 100 m, 250 m, 500 m and 1 km square, rounded to a tenth
+  of a metre so that 107.5 typed in Python gives the same hexagons
+  (10,008 square metres; within 0.1 % for all four), and a typed width.
+  H3 resolutions 5 to 11, each named by the square of its average area
+  (resolution 8, an 860 m square; 9, 320 m; 10, 120 m). The GIS doors
+  offer these; Python and the assistant take any width and any
+  resolution from 0 to 15. BIG H3 CELLS ARE DRAWN ALONG THEIR OWN EDGES.
+  H3's edges are great circles; a straight line between two corners in a
+  map's own system runs off them - measured at Uppsala, for resolution 4
+  by 39 m in web mercator and 0.24 m in SWEREF99 TM, for resolution 5 by
+  4.8 m and 0.03 m - so a point near an edge could be drawn on one side
+  and counted on the other. Points are put along each edge on the great
+  circle wherever H3's average edge exceeds 2 km (resolutions 0 to 6).
+  THE DOORS. QGIS: box 3, "Or hexagons, made by the tool where the
+  points are", and box 4, the width for the typed line; the areas box is
+  optional, and the boxes after it are numbered 5 to 13 (labels only: a
+  model or script names them by name, which is unchanged). The hexagons
+  are written as a NEW polygon layer, Hexagon first. Pro: the same two
+  boxes under the same names, and a new polygon feature class, written
+  row by row as tool 7's trips are. The assistant:
+  equipop_summaries_by_area takes hexagons = "h3:8" or a width such as
+  "107.5", and writes the hexagons to a new GeoPackage next to the
+  points file; what returns is R-63's - the path, how many, a summary of
+  each column - and no hexagon's id, which would say where the points
+  are. Stata has no tool 1b; John's B5 stands. PACKAGING. h3 is
+  optional: a new extra, equipop[h3]; in the mcp extra, so the one-click
+  bundle makes H3 cells; in the test extra, so the checks on GitHub run
+  the H3 tests; and in the doctor's list. h3 4.5.1 has ready-built
+  packages for Python 3.11 to 3.15 on Windows (Intel and ARM),
+  Apple-silicon Macs and Linux, but h3 has made none for INTEL MACS
+  since 4.4 (December 2025): there pip would compile h3, and an install
+  of the assistant's extra could fail on a Mac without Xcode. So each
+  extra gives an Intel Mac h3 4.3, which has them up to Python 3.14
+  (resolved with uv for each kind of computer, 3 December), the H3 tests
+  pass on 4.3.1 as on 4.5.1, and the message that asks for h3 gives the
+  install line for the computer it is on. Without h3, H3 is refused with
+  that line; own hexagons need nothing more. Neither touches the network
+  (R-46). FOUND WHILE BUILDING. Tool 1b's QGIS door wrote the TEXT "nan"
+  as the area of a point in no area (left out, or without coordinates)
+  on its points output: with pandas 3 a column of names is a string
+  column, where None becomes NaN, and the writer turned NaN into a word.
+  Pro read NaN as empty and the server's GeoPackage stores it as empty,
+  so QGIS alone. The name column now stays an object column
+  (areasdoor.on_points) and the QGIS writer writes a missing text as
+  NULL (base.py), and pandas' NA as well as NaN - each pinned by a test
+  of its own, so that neither half can quietly go. TESTS.
+  tests/test_hexareas.py: own hexagons are build_hex_cells' (same ids,
+  same points, same centres); each point lies in the outline written for
+  it, and each outline has the hexagon's area; a point on an edge or a
+  corner counts once; only hexagons with points are made; own hexagons
+  refuse degrees and feet; H3 ids are h3's own and their outlines hold
+  their points; big cells follow H3's edges in web mercator; H3 without
+  a system, or without h3, is a sentence; the sizes typed into the
+  module are h3's; the boxes read as typed and refuse what they cannot
+  read; each offered size is what its words say; per person and hidden
+  below the threshold (R-62); THE HEXAGON RUN GIVES THE AREAS RUN'S
+  TABLE ON ITS OWN OUTLINES (points within R-61's millimetres of an edge
+  left out: there the two rules may differ, each right for its kind of
+  area); points without coordinates. tests/test_areas_doors.py: both GIS
+  doors write the hexagons with the shared numbers, outlines and system,
+  H3 by its index, the points with their hexagon; QGIS says
+  areas-or-hexagons with the dialog open and again at the run (six
+  cases); Pro on the box; the typed width; and the "nan" above, end to
+  end and each half on its own (NaN and NA). tests/test_mcp_server.py:
+  the hexagons through the server, with no id returned, and areas or
+  hexagons asked for. The reachability matrix has a row for tool 1b on
+  hexagons.
 
 - 532 | DONE v1.68.1, 29 NOVEMBER 2026 (built 29 November) | THE REGISTRY
   NAME IS THE ORGANISATION AS GITHUB SPELLS IT. The 1.68.0 release run

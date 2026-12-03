@@ -241,6 +241,7 @@ def test_qgis_writes_its_choices_down_as_the_shared_ones():
     from equipop.doors.help import HELP, LABELS
     assert AreaSummaries.STAT_LABELS == tuple(l for _, l in D.STAT_LABELS)
     assert AreaSummaries.OUTSIDE_LABELS == D.OUTSIDE_LABELS
+    assert AreaSummaries.HEX_LABELS == D.HEX_LABELS            # 533
     assert AreaSummaries.EQP_LABEL == LABELS["AreaSummaries"]
     alg = AreaSummaries()
     alg.initAlgorithm()
@@ -400,3 +401,191 @@ def test_the_snap_distance_is_said_in_the_layer_s_unit():
     said = []
     _run(say=said.append)
     assert any("50 m away" in s for s in said)
+
+
+# ------------------------------- hexagons (BACKLOG 533, ruling R-64)
+def _hex_want(grid, crs=None):
+    from equipop import hexareas as H
+    p = _points()
+    return D.run_hexagons(p[["pop", "old", "inc"]], p.x.to_numpy(float),
+                          p.y.to_numpy(float), grid, crs=crs,
+                          people="pop", counts=["old"], values=["inc"],
+                          want_points=True, **QUIET)
+
+
+def _qgis_hex(choice, **extra):
+    from equipop_qgis.alg_areas import AreaSummaries
+    alg = AreaSummaries()
+    alg.initAlgorithm()
+    p = {"areapoints": qgis_stub.source_from(_points()),
+         "areahex": D.HEX_LABELS.index(choice), "areapeople": "pop",
+         "areacounts": ["old"], "areavalues": ["inc"], "areastats": [0, 1],
+         "out_areas": "memory:h"}
+    p.update(extra)
+    return alg, p
+
+
+def test_qgis_writes_the_hexagons_with_the_shared_numbers():
+    """Box 3: no areas layer, and the tool writes a NEW polygon layer of
+    the hexagons that hold the points - each outlined as the shared half
+    made it, in the points' system, with its id and R-62's results."""
+    from qgis.core import Qgis
+    from equipop import hexareas as H
+    alg, p = _qgis_hex(D.HEX_LABELS[1], out_points="memory:p")
+    alg.processAlgorithm(p, None, QgsProcessingFeedback())
+    sink = p["_sinks"]["out_areas"]
+    got = sink.to_frame()
+    want, hx, wpts, _ = _hex_want(H.Grid.own(107.5))
+    assert got.Hexagon.tolist() == hx.ids and len(hx.ids) == 5
+    for c in want.columns:
+        np.testing.assert_allclose(got[c].astype(float), want[c])
+    assert sink.wkb == Qgis.WkbType.Polygon
+    assert sink.crs.authid() == "EPSG:3006"
+    drawn = [[(q.x(), q.y()) for q in f.geometry()._parts[0]]
+             for f in sink.features]
+    assert drawn == [[tuple(v) for v in r] for r in hx.rings]
+    gp = p["_sinks"]["out_points"].to_frame()
+    assert gp.Hexagon.tolist() == wpts.Hexagon.tolist()
+    np.testing.assert_allclose(gp.N.astype(float), wpts.N)
+
+
+def test_qgis_writes_h3_cells_by_their_h3_index():
+    pytest.importorskip("h3")
+    from equipop import hexareas as H
+    alg, p = _qgis_hex("H3 resolution 9 - about the area of a 320 m "
+                       "square")
+    alg.processAlgorithm(p, None, QgsProcessingFeedback())
+    got = p["_sinks"]["out_areas"].to_frame()
+    want, hx, _, _ = _hex_want(H.Grid.h3(9), crs="EPSG:3006")
+    assert got.Hexagon.tolist() == hx.ids
+    assert all(len(h) == 15 for h in hx.ids)
+    np.testing.assert_allclose(got.N.astype(float), want.N)
+
+
+@pytest.mark.parametrize("extra, words", [
+    ({"areahex": 0}, "Choose the areas layer"),
+    ({"areas": "wards"}, "not both"),
+    ({"areahexwidth": "200"}, "read only with"),
+    ({"areahex": 5}, "Type the width"),
+    ({"areasnap": "500"}, "Snap only within"),
+    ({"areaname": "name"}, "name and level fields"),
+])
+def test_qgis_says_areas_or_hexagons_with_the_dialog_open(extra, words):
+    from qgis.core import QgsProcessingException
+    alg, p = _qgis_hex(D.HEX_LABELS[1], **extra)
+    ok, text = alg.checkParameterValues(p, None)
+    assert not ok and words in text
+    with pytest.raises(QgsProcessingException, match=words):
+        alg.processAlgorithm(p, None, QgsProcessingFeedback())
+
+
+def test_qgis_typed_width_and_feet():
+    from equipop import hexareas as H
+    alg, p = _qgis_hex(D.HEX_LABELS[5], areahexwidth="250")
+    alg.processAlgorithm(p, None, QgsProcessingFeedback())
+    want, hx, _, _ = _hex_want(H.Grid.own(250.0))
+    assert p["_sinks"]["out_areas"].to_frame().Hexagon.tolist() == hx.ids
+
+
+def test_a_point_in_no_area_is_written_with_no_area_name():
+    """Found building 533: with pandas 3 a column of names is a string
+    column, where a missing name is NaN, and the QGIS door wrote the
+    TEXT "nan" as the area of a point in no area. BROKEN WITH: the
+    name column left to pandas, and str() on whatever came back."""
+    alg, p = _qgis(levels=True, out_points="memory:p", areaoutside=1,
+                   areasnap="")
+    alg.processAlgorithm(p, None, QgsProcessingFeedback())
+    sink = p["_sinks"]["out_points"]
+    col = sink._fields.names().index("Area_muni")
+    written = [f.attributes()[col] for f in sink.features]
+    assert written[3] is None                          # p3: in no muni
+    assert written[0] == "A" and "nan" not in written
+
+
+def test_the_shared_half_names_a_point_in_no_area_none():
+    """The first half of that fix, on its own: the shared half gives
+    None, never NaN, as the area of a point in no area. BROKEN WITH:
+    the name column left to pandas."""
+    pairs = pd.DataFrame({"point": [0, 2], "area": [0, 1]})
+    table = pd.DataFrame({"N": [1.0, 1.0], "Npts": [1, 1]})
+    got = D.on_points(4, pairs, table, ["A", "B"])
+    assert got["Area"].tolist() == ["A", None, "B", None]
+
+
+@pytest.mark.parametrize("dtype", ["str", "string"])
+def test_the_qgis_writer_writes_a_missing_text_as_null(monkeypatch, dtype):
+    """The second half, on its own: whatever a text column holds for a
+    missing value - None, the NaN of pandas 3's string columns ("str")
+    or the NA of its "string" columns - QGIS writes NULL, not the word
+    "nan" or "<NA>". BROKEN WITH: str() on whatever came back."""
+    real = D.on_points
+
+    def as_strings(*a, **k):
+        out = real(*a, **k)
+        for c in [c for c in out.columns if c.startswith("Area")]:
+            out[c] = out[c].astype(dtype)
+        return out
+    monkeypatch.setattr(D, "on_points", as_strings)
+    alg, p = _qgis(levels=True, out_points="memory:p", areaoutside=1,
+                   areasnap="")
+    alg.processAlgorithm(p, None, QgsProcessingFeedback())
+    sink = p["_sinks"]["out_points"]
+    col = sink._fields.names().index("Area_muni")
+    written = [f.attributes()[col] for f in sink.features]
+    assert written[3] is None and "nan" not in written
+
+
+def _pro_hex(choice, crs=0, **extra):
+    pyt, state, msg = _pro()
+    if crs:
+        state.setdefault("crs_codes", {})["people"] = crs
+    vals = {"areapoints": "people", "areas": None, "areaname": None,
+            "arealevel": None, "areahex": choice, "out_areas": "memory/h"}
+    vals.update(extra)
+    tool = pyt.AreaSummaries()
+    return tool, state, msg, vals
+
+
+def test_pro_writes_the_hexagons_as_a_new_polygon_feature_class():
+    from equipop import hexareas as H
+    tool, state, msg, vals = _pro_hex(D.HEX_LABELS[1],
+                                      out_points="memory/p")
+    _pro_run(tool, msg, **vals)
+    want, hx, wpts, _ = _hex_want(H.Grid.own(107.5))
+    key = [k for k in state["created"] if k.endswith("memory/h")][0]
+    got = state["created"][key]
+    assert state["geometry_types"][key] == "POLYGON"
+    assert got.Hexagon.tolist() == hx.ids
+    for c in want.columns:
+        np.testing.assert_allclose(got[c].astype(float), want[c])
+    assert [g.points for g in got["SHAPE@"]] == \
+        [[tuple(v) for v in r] for r in hx.rings]
+    gp = state["copies"]["memory/p"]
+    assert gp.Hexagon.tolist() == wpts.Hexagon.tolist()
+    assert any("hexagons with their results" in m for m in msg.log)
+
+
+def test_pro_writes_h3_cells_from_the_points_spatial_reference():
+    pytest.importorskip("h3")
+    from equipop import hexareas as H
+    tool, state, msg, vals = _pro_hex(D.HEX_LABELS[10], crs=3006)
+    _pro_run(tool, msg, **vals)
+    want, hx, _, _ = _hex_want(H.Grid.h3(9), crs="EPSG:3006")
+    key = [k for k in state["created"] if k.endswith("memory/h")][0]
+    assert state["created"][key].Hexagon.tolist() == hx.ids
+
+
+def test_pro_refuses_areas_and_hexagons_together_on_the_box():
+    pyt, state, msg = _pro()
+    tool = pyt.AreaSummaries()
+    ps = tool.getParameterInfo()
+    pm = {p.name: p for p in ps}
+    pm["areas"].value = "wards"
+    pm["areahex"].value = D.HEX_LABELS[2]
+    tool.updateMessages(ps)
+    assert pm["areahex"].messages and \
+        "not both" in pm["areahex"].messages[0][1]
+    tool, state, msg, vals = _pro_hex(D.HEX_LABELS[0])
+    with pytest.raises(Exception, match="Choose the areas layer"):
+        _pro_run(tool, msg, **vals)
+

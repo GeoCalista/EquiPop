@@ -20,6 +20,9 @@ The boxes, as a person types them:
     Hide below           areas with fewer people show no statistics
     Points in no area    snapped to the nearest area, or left out
     Snap only within     metres (empty = any distance)
+    Or hexagons          made by the tool instead of an areas layer:
+                         EquiPop's own of a width, or H3 at a resolution
+    Hexagon width        metres across the flats, for a typed width
 
 R-61, which area a point counts in (John, 27 November 2026):
   * inside one area: that area;
@@ -35,6 +38,11 @@ R-62, what an area reports: per person (weighted by the people field),
 with tool 2's definitions (variance over n - 1, the median
 interpolated); an area with fewer people than the threshold shows its
 N and nothing else.
+R-64, hexagons (BACKLOG 533; John, 3 December 2026): instead of a
+polygon layer, the tool makes its areas - EquiPop's own hexagons or
+H3 cells (equipop/hexareas.py) - and a point counts in the one hexagon
+it lies in. Only hexagons that hold a point are made; what each reports
+is R-62's, unchanged.
 """
 from __future__ import annotations
 
@@ -45,6 +53,33 @@ import pandas as pd
 
 from .numbers import BadNumber, is_blank, to_float
 from ..stats import stat_prefix
+
+#: Tool 1b's hexagons (BACKLOG 533, R-64): key and words, in the order
+#: a door shows them. The words say a size the way people know their
+#: grids, by the square of the same area. Own widths are rounded to a
+#: tenth of a metre, so 107.5 typed in Python gives the very hexagons of
+#: the first own line (10,008 square metres; a 100 m square is 10,000).
+HEX_CHOICES = (
+    ("", "No hexagons: use the areas layer (default)"),
+    ("own:107.5", "Own hexagons 107.5 m across - about the area of a "
+                  "100 m square"),
+    ("own:268.6", "Own hexagons 268.6 m across - about the area of a "
+                  "250 m square"),
+    ("own:537.3", "Own hexagons 537.3 m across - about the area of a "
+                  "500 m square"),
+    ("own:1074.6", "Own hexagons 1,074.6 m across - about the area of a "
+                   "1 km square"),
+    ("own:typed", "Own hexagons, the width typed in the next box"),
+    ("h3:5", "H3 resolution 5 - about the area of a 16 km square"),
+    ("h3:6", "H3 resolution 6 - about the area of a 6 km square"),
+    ("h3:7", "H3 resolution 7 - about the area of a 2.3 km square"),
+    ("h3:8", "H3 resolution 8 - about the area of an 860 m square"),
+    ("h3:9", "H3 resolution 9 - about the area of a 320 m square"),
+    ("h3:10", "H3 resolution 10 - about the area of a 120 m square"),
+    ("h3:11", "H3 resolution 11 - about the area of a 46 m square"),
+)
+HEX_KEYS = tuple(k for k, _ in HEX_CHOICES)
+HEX_LABELS = tuple(w for _, w in HEX_CHOICES)
 
 #: The statistics a person can tick, engine name and words, in order.
 STAT_LABELS = (
@@ -128,6 +163,84 @@ def parse_boxes(stats=None, min_people="", outside="",
                             "distance.")
     return {"stats": stats_of(stats), "min_people": float(mp),
             "outside": outside_of(outside), "snap_within": sw}
+
+
+def hex_of(choice="", typed=""):
+    """The two hexagon boxes -> an equipop.hexareas.Grid, or None.
+
+    choice : a key or the words of HEX_CHOICES, as a door hands them
+             over; for Python and the assistant also "h3:8" (any H3
+             resolution, 0 to 15) or a bare number - own hexagons that
+             wide, in metres across the flats
+    typed  : the width box, read only with "own:typed"
+    """
+    from ..hexareas import Grid, HexagonError
+    c = "" if choice is None else str(choice).strip()
+    if c in HEX_LABELS:
+        c = HEX_KEYS[HEX_LABELS.index(c)]
+    low = c.lower()
+    try:
+        if low == "own:typed":
+            if is_blank(typed):
+                raise BadNumber(
+                    "Type the width of the own hexagons in metres across "
+                    "the flats, such as 200 - or choose one of the "
+                    "offered sizes.")
+            w = to_float(typed)
+            if not w > 0:
+                raise BadNumber("The width of own hexagons is a distance "
+                                "in metres above 0, such as 200.")
+            return Grid.own(w)
+        if not is_blank(typed):
+            raise BadNumber(
+                "The hexagon width box is read only with 'Own hexagons, "
+                "the width typed in the next box'. Empty it, or choose "
+                "that line.")
+        if not low:
+            return None
+        m = re.fullmatch(r"h3\s*[:=\- ]?\s*(\d+)", low)
+        if m:
+            return Grid.h3(m.group(1))
+        if low.startswith("own:"):
+            low = low[4:].strip()
+        try:
+            w = to_float(low)
+        except BadNumber:
+            w = None
+        if w is None:
+            raise BadNumber(
+                f"'{choice}' is not a hexagon choice. Give an H3 "
+                "resolution as h3:8, or the width of own hexagons in "
+                "metres across the flats, such as 107.5.")
+        if not w > 0:
+            raise BadNumber("The width of own hexagons is a distance in "
+                            "metres above 0, such as 107.5.")
+        return Grid.own(w)
+    except HexagonError as bad:
+        raise BadNumber(str(bad)) from None
+
+
+def areas_or_hexagons(have_areas, grid, name_or_level=False,
+                      snap_within="") -> str | None:
+    """A sentence when the boxes do not say one thing, else None: an
+    areas layer OR hexagons (BACKLOG 533). Both GIS doors ask it, with
+    the dialog open and again before the run."""
+    if grid is None:
+        if not have_areas:
+            return ("Choose the areas layer - or hexagons, made by the "
+                    "tool where the points are.")
+        return None
+    if have_areas:
+        return ("Choose an areas layer OR hexagons, not both: empty the "
+                "areas box for hexagons, or set the hexagons box to 'No "
+                "hexagons'.")
+    if name_or_level:
+        return ("The name and level fields belong to an areas layer; "
+                "hexagons are named by their own ids. Empty those boxes.")
+    if not is_blank(snap_within):
+        return ("'Snap only within' is for an areas layer: hexagons "
+                "leave no point outside one. Empty that box.")
+    return None
 
 
 # ------------------------------------------------------------------ R-61
@@ -312,7 +425,10 @@ def on_points(n_points, pairs, table: pd.DataFrame, names, levels=None):
         has = area >= 0
         name = np.full(n_points, None, dtype=object)
         name[has] = np.asarray(names, dtype=object)[area[has]]
-        out["Area" + sfx] = name
+        # an object column: pandas 3 makes a column of strings a string
+        # column, where None becomes NaN, and QGIS wrote that as the
+        # text "nan" for a point in no area (found building 533)
+        out["Area" + sfx] = pd.Series(name, dtype=object)
         for c in cols:
             v = np.full(n_points, np.nan)
             v[has] = table[c].to_numpy(float)[area[has]]
@@ -326,6 +442,20 @@ def overlapping(pairs) -> int:
         pairs) else 0
 
 
+def _check_points(points, people, counts, values):
+    """What tool 1b refuses in the points, with areas or hexagons."""
+    if len(points) == 0:
+        raise BadNumber("The points layer has no points.")
+    if people:
+        w = points[people].to_numpy(float)
+        if (w[np.isfinite(w)] < 0).any():
+            raise BadNumber(f'The people field "{people}" holds negative '
+                            "numbers; people per point are 0 or more.")
+    for f in list(counts) + list(values):
+        if f not in points:
+            raise BadNumber(f'"{f}" is not a field of the points.')
+
+
 def run(points: pd.DataFrame, x, y, zones, *, names=None, levels=None,
         people=None, counts=(), values=(), stats=DEFAULT_STATS,
         min_people=0.0, outside="nearest", snap_within=None,
@@ -337,16 +467,7 @@ def run(points: pd.DataFrame, x, y, zones, *, names=None, levels=None,
     n_areas = len(zones)
     if n_areas == 0:
         raise BadNumber("The areas layer has no areas.")
-    if len(points) == 0:
-        raise BadNumber("The points layer has no points.")
-    if people:
-        w = points[people].to_numpy(float)
-        if (w[np.isfinite(w)] < 0).any():
-            raise BadNumber(f'The people field "{people}" holds negative '
-                            "numbers; people per point are 0 or more.")
-    for f in list(counts) + list(values):
-        if f not in points:
-            raise BadNumber(f'"{f}" is not a field of the points.')
+    _check_points(points, people, counts, values)
     if zones.empty:
         say(f"[areas] {len(zones.empty):,} area(s) have no geometry; "
             "they are kept, with nobody in them")
@@ -376,15 +497,71 @@ def run(points: pd.DataFrame, x, y, zones, *, names=None, levels=None,
     return table, pts, rep
 
 
+def run_hexagons(points: pd.DataFrame, x, y, grid, *, crs=None,
+                 people=None, counts=(), values=(), stats=DEFAULT_STATS,
+                 min_people=0.0, want_points=False, say=print, unit="m"):
+    """Tool 1b with hexagons for areas (BACKLOG 533, R-64).
+
+    grid : an equipop.hexareas.Grid - Grid.own(107.5), Grid.h3(8) - or
+           what hex_of() reads from a door's boxes
+    crs  : the points' coordinate system as pyproj reads it
+           ("EPSG:3006", a WKT text); H3 needs it
+    unit : as run()'s; own hexagons are in metres, so another unit is
+           refused
+
+    The hexagons are made where the points are, in the points' own
+    system, and a point counts in the one it lies in. Returns (areas
+    table, hexagons, points table or None, report): row j of the table
+    is hexagon hexagons.ids[j], outlined by hexagons.rings[j] (an
+    equipop.hexareas.Hexagons). The table's columns are run()'s; on
+    the points, "Hexagon" names the hexagon.
+    """
+    from ..hexareas import HexagonError, locate
+    _check_points(points, people, counts, values)
+    if grid.kind == "own" and unit not in ("m", "metres", "map units"):
+        raise BadNumber(
+            f"Own hexagons are measured in metres, and the points are in "
+            f"{unit}. Save the points in a system in metres, or choose "
+            "H3 hexagons, which work in any system.")
+    xs, ys = np.asarray(x, float), np.asarray(y, float)
+    try:
+        hx = locate(xs, ys, grid, crs=crs)
+    except HexagonError as bad:
+        raise BadNumber(str(bad)) from None
+    if len(hx) == 0:
+        raise BadNumber("None of the points has coordinates, so no "
+                        "hexagon holds one.")
+    has = hx.code >= 0
+    pairs = pd.DataFrame({"point": np.nonzero(has)[0],
+                          "area": hx.code[has]})
+    table = summarise(len(hx), pairs, points, people=people,
+                      counts=counts, values=values, stats=stats,
+                      min_people=min_people)
+    rep = {"points": len(xs), "no_xy": int((~has).sum()), "border": 0,
+           "shared_border": 0, "overlap": 0, "snapped": 0,
+           "snap_max": 0.0, "ties": 0, "left_out": 0, "beyond": 0,
+           "levels": []}
+    say(f"[areas] the areas are {grid.words()}, made where the points "
+        "are; a point counts in the one it lies in (R-64)")
+    _say(rep, table, min_people, "nearest", None, None, say, unit,
+         noun=("hexagons", "hexagon"))
+    pts = None
+    if want_points:
+        pts = on_points(len(xs), pairs, table, hx.ids).rename(
+            columns={"Area": "Hexagon"})
+    return table, hx, pts, rep
+
+
 def _say(rep, table, min_people, outside, snap_within, levels, say,
-         unit="m"):
+         unit="m", noun=("areas", "area")):
+    many, one = noun
     n = rep["points"]
     lev = (f" in {len(rep['levels'])} levels" if rep["levels"] else "")
-    say(f"[areas] {n:,} points, {len(table):,} areas{lev}; "
+    say(f"[areas] {n:,} points, {len(table):,} {many}{lev}; "
         f"{table.N.sum():,.6g} people counted in them")
     if rep["no_xy"]:
         say(f"[areas] {rep['no_xy']:,} points have no coordinates and "
-            "count in no area")
+            f"count in no {one}")
     if rep["border"]:
         say(f"[areas] {rep['border']:,} points lie exactly on a border "
             "(within a few millimetres); each counts in the FIRST of the "
@@ -411,12 +588,12 @@ def _say(rep, table, min_people, outside, snap_within, levels, say,
             "left out, as chosen")
     empty = int((table.Npts == 0).sum())
     if empty:
-        say(f"[areas] {empty:,} areas hold no points; they are kept, with "
-            "N = 0")
+        say(f"[areas] {empty:,} {many} hold no points; they are kept, "
+            "with N = 0")
     hid = int(table.Hidden.sum())
     if hid:
         few = int((table.N < min_people).sum())
-        say(f"[areas] {hid:,} areas have Hidden = 1: {few:,} with fewer "
+        say(f"[areas] {hid:,} {many} have Hidden = 1: {few:,} with fewer "
             f"than {min_people:,.6g} people (N stays, the rest is hidden)"
             + (f", {hid - few:,} with fewer than that many people holding "
                "a value (that value's statistics are hidden; Nv_ says how "
@@ -438,7 +615,9 @@ def describe(counts=(), values=(), stats=DEFAULT_STATS,
          "Npts": "points in the area",
          "Hidden": "1 where the area, or the people with a value in it, "
                    "are fewer than the threshold and statistics are hidden",
-         "Area": "the name of the area the point counts in"}
+         "Area": "the name of the area the point counts in",
+         "Hexagon": "the hexagon's id: its H3 index, or q|r for EquiPop's "
+                    "own hexagons (BACKLOG 533)"}
     for c in counts:
         d[f"T_{c}"] = f"the sum of {c} over the area's points"
         d[f"R_{c}"] = f"{c} as a share of the area's people"

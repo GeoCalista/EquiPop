@@ -150,6 +150,18 @@ MATRIX = {
             "2026, B5).", 521,
             absent=("stata/equipop.ado", "areasdoor")),
     },
+    # BACKLOG 533, 3 December 2026: tool 1b makes its own areas as
+    # hexagons - EquiPop's own or H3 - so any result can be put on a
+    # hexagon grid (John: "all minus Stata ... everything in Python").
+    "tool 1b on hexagons - EquiPop's own or H3": {
+        "python": door("equipop/doors/areasdoor.py", "def run_hexagons("),
+        "qgis": door("qgis/equipop_qgis/alg_areas.py", "run_hexagons"),
+        "pro": door("arcgis/EquiPop.pyt", "run_hexagons"),
+        "stata": not_yet(
+            "Tool 1b has no Stata door; Stata will have its own solution "
+            "(John, 27 November 2026, B5; again 3 December 2026).", 533,
+            absent=("stata/equipop.ado", "hexareas")),
+    },
     # BACKLOG 522, 28 November 2026: the fourth door - an MCP server
     # for AI assistants, on the person's own computer. The rows of the
     # matrix above are the tools; this row is the door that gives an
@@ -546,6 +558,9 @@ INTERNAL = {
     # nearest) and the half both GIS doors share; its capability is the
     # matrix row above
     "zones", "doors.areasdoor",
+    # v1.69.0, BACKLOG 533: tool 1b's hexagons, EquiPop's own and H3
+    # (its capability is the matrix row "tool 1b on hexagons")
+    "hexareas",
     # v1.68.0, BACKLOG 522: the MCP server and the `equipop` command
     "mcp", "mcp.server", "mcp.files", "cli", "cite",
     "doors.help", "doors.report", "doors.fields", "doors.loader",

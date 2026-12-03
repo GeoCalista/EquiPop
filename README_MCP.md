@@ -152,7 +152,7 @@ tells you the path of each file it wrote.
 | `equipop_look` | what is in a file or folder, without rows |
 | `equipop_counts_and_shares` | tool 1 on a file |
 | `equipop_value_statistics` | tool 2 on a file |
-| `equipop_summaries_by_area` | tool 1b on a points file and an areas layer |
+| `equipop_summaries_by_area` | tool 1b on a points file and an areas layer, or on hexagons it makes (EquiPop's own or H3) |
 | `equipop_green_reach` | tool 3b on a points file and a raster (rasterio) |
 | `equipop_peek` | the first rows - only with `--rows` |
 

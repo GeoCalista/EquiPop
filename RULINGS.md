@@ -97,6 +97,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-61 | A point counts in one area per level: inside it, else the first whose border it is on, else the nearest | In force |
 | R-62 | An area reports per person, with tool 2's statistics, and hides them below a threshold while keeping N | In force, amended 28 Nov 2026 |
 | R-63 | What leaves the computer through the MCP server: descriptions and summaries, never rows; results to a new file; only allowed folders, never an archive | In force, amended 528 |
+| R-64 | Tool 1b's hexagons: a point counts in the one hexagon it lies in - EquiPop's own of a width, or H3 at a resolution - and only hexagons that hold a point are made | In force |
 
 ---
 
@@ -609,3 +610,12 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 **Source.** BACKLOG 522; amended by BACKLOG 528.
 **Pinned by.** `tests/test_mcp_server.py::test_look_describes_a_table_without_a_single_row`, `tests/test_mcp_server.py::test_counts_and_shares_writes_a_new_file_and_returns_summaries`, `tests/test_mcp_server.py::test_rows_leave_only_with_the_switch`, `tests/test_mcp_server.py::test_a_summary_needs_ten_values_or_it_is_the_rows`, `tests/test_mcp_server.py::test_files_outside_the_allowed_folders_are_refused`, `tests/test_mcp_server.py::test_archives_are_refused_and_nothing_is_unpacked`
 **Status.** In force, amended 528.
+
+## K, continued. Summaries by area (tool 1b)
+
+### R-64 · Tool 1b's hexagons: a point counts in the one hexagon it lies in - EquiPop's own of a width, or H3 at a resolution - and only hexagons that hold a point are made
+**Rule.** Instead of reading a polygon layer, tool 1b can make its areas as hexagons where the points are. EquiPop's OWN hexagons are the tessellation `build_hex_cells` lays: pointed at the top, laid from the origin of the points' coordinate system, in metres, of any width across the flats; the doors offer 107.5, 268.6, 537.3 and 1,074.6 m - within 0.1 % of the area of a 100 m, 250 m, 500 m and 1 km square - and a typed width, and refuse own hexagons for points that are not in metres. Their id is `q|r`, as `build_hex_cells` labels its cells. H3 hexagons are Uber's global grid at a resolution from 0 to 15 (the GIS doors offer 5 to 11), found from each point's place on the earth through its coordinates and their system, which they need; their id is the H3 index. **A point counts in the one hexagon its location falls in** - by where it is, never split by area and never shared - so R-61's borders, nearest areas and levels do not arise. Only hexagons that hold a point are made; each reports what an area reports under R-62.
+**Why.** John, 3 December 2026: "we could offer the hexagon as output in the 1b tool - there we can suggest the different sizes in H3 a dropdown list, and our own as well (the 107 is closest to 100m grid is a good one) - this way - we can push anything we generate onto a hexagon system". A colleague on the application team works in H3, and an H3 index joins EquiPop's results to anyone's H3 layer. Asked whether a point goes by its location or a grid cell's people are split between hexagons by area: "agree - centre"; on the width that matches a 100 m square: "107.5 it is"; on the doors: "all minus Stata - and as always - everything in Python".
+**Source.** BACKLOG 533.
+**Pinned by.** `tests/test_hexareas.py::test_own_hexagons_are_the_ones_build_hex_cells_lays`, `tests/test_hexareas.py::test_a_point_on_an_edge_or_a_corner_counts_once`, `tests/test_hexareas.py::test_only_hexagons_that_hold_a_point_are_made`, `tests/test_hexareas.py::test_own_hexagons_are_in_metres`, `tests/test_hexareas.py::test_h3_cells_are_h3_s_own`, `tests/test_hexareas.py::test_hexagons_give_what_tool_1b_gives_on_their_own_outlines`, `tests/test_areas_doors.py::test_qgis_writes_the_hexagons_with_the_shared_numbers`, `tests/test_areas_doors.py::test_pro_writes_the_hexagons_as_a_new_polygon_feature_class`
+**Status.** In force.

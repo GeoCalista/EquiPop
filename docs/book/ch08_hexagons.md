@@ -84,6 +84,47 @@ hexagon centre). The result is exact nearest-hexagon assignment,
 and the printed output includes the same movement report as the
 square snapper, so convention mismatches stay visible here too.
 
+## Hexagons as output: tool 1b (since 1.69.0)
+
+The builder above changes the tiles the neighbourhoods are counted
+on. The other direction is often what a colleague asks for: keep the
+neighbourhoods drawn by people, and *report* the result on hexagons -
+for a map that does not follow any border, or to join it to someone
+else's hexagons. Tool 1b, Summaries by area, does this: leave its
+areas box empty and choose hexagons in the next one. EquiPop's own
+come in the widths that match common grids - 107.5 metres across
+the flats has the area of a 100-metre square (10,008 square
+metres), and 268.6, 537.3 and 1,074.6 metres match 250 m, 500 m and
+1 km squares - or in a width you type. H3, the global grid many
+others use, comes at a resolution from 5 (cells of about 250 square
+kilometres) to 11 (about the area of a 46-metre square); every
+hexagon's id is then its H3 index, and your results join to any H3
+layer on it.
+
+```python
+from equipop.doors.areasdoor import run_hexagons
+from equipop.hexareas import Grid
+
+# any points: people, grid centres, or a tool's output
+table, hexes, pts, _ = run_hexagons(
+    df, df.x, df.y, Grid.h3(8), crs="EPSG:3006",
+    people="pop", values=["R_g_400"])
+# one row per hexagon: N, Npts, Nv_R_g_400 (people with a value),
+# Mean_R_g_400, Med_R_g_400, Hidden;
+# hexes.ids[j] is row j's H3 index, hexes.rings[j] its outline
+```
+
+The rule (R-64) is the simplest one available: a point counts in the
+one hexagon it lies in, and a grid cell's people are never split
+between two. Only the hexagons that hold a point are made. Each then
+reports exactly what an area does in tool 1b - the people, the
+counts and shares, any statistic per person, and the threshold that
+hides a hexagon of too few people while keeping its N. H3 needs the
+`h3` package (`pip install "equipop[h3]"`) and the points'
+coordinate system, because an H3 cell is a place on the earth;
+EquiPop's own hexagons need neither. A hexagon smaller than your
+grid cells holds one cell or none, which only redraws the grid.
+
 ## Pitfalls
 
 Two honest limits. First, comparability: a result at k = 400 on

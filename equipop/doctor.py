@@ -49,6 +49,8 @@ OPTIONAL = (
     ("pyarrow", "parquet, used by tiled continental runs"),
     # v1.68.0, BACKLOG 522: the fourth door
     ("mcp", "the MCP server for AI assistants: pip install \"equipop[mcp]\""),
+    # v1.69.0, BACKLOG 533: tool 1b's H3 hexagons (its own need nothing)
+    ("h3", "H3 hexagons in tool 1b: pip install \"equipop[h3]\""),
 )
 
 _ARCH_HINT = (

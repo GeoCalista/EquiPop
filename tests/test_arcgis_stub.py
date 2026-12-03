@@ -746,7 +746,21 @@ def _install_fake_arcpy(table: pd.DataFrame):
             self.points = [(p.X, p.Y) for p in pts]
             self.spatialReference = spatial_reference
 
+    class Polygon:
+        """v1.69.0, BACKLOG 533: tool 1b's hexagons, a POLYGON feature
+        class written row by row as the trips are. arcpy closes a ring
+        itself; three corners at least."""
+        def __init__(self, array, spatial_reference=None, *a):
+            pts = list(array)
+            if len(pts) < 3 or not all(isinstance(p, Point)
+                                       for p in pts):
+                raise ValueError("Polygon: an Array of three or more "
+                                 "Points")
+            self.points = [(p.X, p.Y) for p in pts]
+            self.spatialReference = spatial_reference
+
     arcpy.Point, arcpy.Array, arcpy.Polyline = Point, Array, Polyline
+    arcpy.Polygon = Polygon
     mgmt.CreateFeatureclass = CreateFeatureclass
     mgmt.CreateTable = CreateTable
     mgmt.AddField = AddFieldAnywhere

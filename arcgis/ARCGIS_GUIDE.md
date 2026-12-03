@@ -122,7 +122,8 @@ Copy the `arcgis/EquiPop.pyt` file anywhere convenient (it can live
 in the project folder). In Pro's **Catalog** pane: right-click
 **Toolboxes -> Add Toolbox** -> pick the .pyt. FOUR tools appear
 under "EquiPop": *0. Show or hide tools 3-7*, *1. Counts and Shares*,
-*1b. Summaries by area* (since 1.67.0) and *2. Value Statistics* -
+*1b. Summaries by area* (since 1.67.0; over hexagons it makes,
+EquiPop's own or H3, since 1.69.0) and *2. Value Statistics* -
 EquiPop's standard set.
 
 **Toolsets (since 1.66.0).** Each tool sits in a toolset by what it is
