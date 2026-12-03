@@ -214,6 +214,106 @@ HELP = {
         "THE TRIPS: one line from a people point to a destination for "
         "each pair used in the FIRST run, with how many made it. A map "
         "of who goes where.",
+    # -- machine 7, step 2: tool 7b, a day (BACKLOG 534, R-65) -------
+    "start":
+        "WHERE THE DAY STARTS. The first time, the people: a point layer "
+        "in metres, as in tool 7. Every time after that, the CHAIN the "
+        "run before wrote - it carries every group's day so far: its "
+        "tier-1 place and hours, the stops it has made and when. Run "
+        "the activities in the order of priority: tier 1 first (work, "
+        "school), then services, then recreation.",
+    "whofield":
+        "WHO: a field of the people layer naming each point's group - "
+        "workers, children, retired. Give the people layer one point "
+        "per place and group (the same place twice, for workers and for "
+        "children, is fine). The chain keeps it, as Who. Empty: one "
+        "group, everyone.",
+    "who":
+        "WHO TAKES PART in this activity: values of Who, separated by "
+        "commas - workers for work, children for school. Empty: "
+        "everyone. A group has one tier-1 place a day: a second tier-1 "
+        "activity for the same people is refused.",
+    "tier":
+        "THE ACTIVITY. Tier 1, a necessity - work, school: from home, "
+        "for its hours; it becomes the group's ANCHOR for the day. "
+        "Tiers 2 and 3, a service or recreation: a STOP between two "
+        "anchors in a time slot - home and back in the evening, work "
+        "and home on the way home, work and back in the lunch break - "
+        "and what it costs is the DETOUR, the metres beyond going "
+        "straight between the anchors. The whole trip and the stay "
+        "must fit in the free time the slot leaves.",
+    "opens":
+        "FROM, hh:mm. For tier 1: when it starts (08:00). For a stop: "
+        "when its slot opens - 16:45 for on the way home, when the "
+        "tier-1 hours end; 12:00 for the lunch break. The way to and "
+        "from the tier-1 place takes NO TIME here: a group is at home "
+        "the moment its hours end, unless a slot opening then holds the "
+        "way home.",
+    "closes":
+        "TO, hh:mm - a stop's slot closes. The stop must be made and the "
+        "group be where the slot leaves it (home, or back at work) by "
+        "then. Not used by tier 1, whose end is its start, its hours "
+        "and its break.",
+    "hours":
+        "HOURS - a number, or the name of a field of the start layer. "
+        "For tier 1: the hours spent there (8). For a stop: how long it "
+        "lasts there (0.5 for half an hour at a shop).",
+    "breakat":
+        "BREAK AT, hh:mm - tier 1 only. The break is free time AT the "
+        "tier-1 place: a stop in it goes from work and back to work, "
+        "so only places near work fit. Empty: no break.",
+    "breakmin":
+        "BREAK MINUTES - the break's length (45). Tier 1 only; its end "
+        "is the start, the hours and the break.",
+    "days":
+        "DAYS. Every group lives a weekday and a weekend day. Each day "
+        "has its own queue and its own places - a capacity is per day. "
+        "Weekdays for work and school; a week for a shop, whose results "
+        "then weigh a weekday 5 and a weekend day 2.",
+    "daychoose":
+        "HOW PEOPLE CHOOSE, as in tool 7 but without flows. Random "
+        "order, the nearest with room: one queue in a random order, "
+        "each group taking the place with room - for a stop, the one "
+        "least out of its way. Drawn by decay: the same queue, each "
+        "group drawing among places with room, one a half-life further "
+        "out of its way half as often. Closest first: no randomness, "
+        "the closest pairs - for a stop, the smallest detours - first.",
+    "dayhalf":
+        "THE HALF-LIFE in metres, for 'drawn by decay': for tier 1 of "
+        "the trip from home, for a stop of the detour.",
+    "dayfar":
+        "THE FARTHEST, in metres: for tier 1 the trip from home, for a "
+        "stop the detour - the metres beyond going straight between the "
+        "anchors. People whose places within it are all full are "
+        "unmet. Empty: no limit.",
+    "dayspeed":
+        "THE SPEED in km/h - a number, or a field of the start layer (4 "
+        "for the elderly walking, say). It turns a stop's metres into "
+        "minutes, which must fit in the free time. Empty: 5, or the "
+        "speeds the chain already has. Distances are straight lines.",
+    "dayruns":
+        "RUNS - possible worlds. Run 2 of every activity continues run 2 "
+        "of the one before, so a group's day holds together, and the "
+        "runs show how much the outcome depends on chance. Set when the "
+        "chain starts; a chain keeps its own.",
+    "daygroup":
+        "PEOPLE WHO MOVE TOGETHER - 10 by default, 1 for one person at a "
+        "time. Set when the chain starts. A group that finds less room "
+        "than it has people splits: the parts then live their own "
+        "days.",
+    "out_people":
+        "THE PEOPLE, WITH THIS ACTIVITY'S RESULTS: one point per people "
+        "point, Home being its row - how many took part, got a place, "
+        "found every place full, or (a stop) had no time; and how far "
+        "they went, or how far out of their way.",
+    "out_daytrips":
+        "THE TRIPS of the first run as lines: tier 1 from home to its "
+        "place; a stop from one anchor through the place to the next, "
+        "with when it left and when it was back.",
+    "out_chain":
+        "THE CHAIN: every group's day so far, one point at home per "
+        "group, run and day. Start the next activity from it. It is the "
+        "simulation's own record: what each group did, where and when.",
     # v1.62.0, BACKLOG 438: tool 0's one box.
     "show":
         "WHICH TOOLS THE TOOLBOX SHOWS. Tools 1 and 2 - counts and "
@@ -1225,6 +1325,9 @@ LABELS = {
     "PixelReach": "3b. Pixels as mass: green reach and share",
     # v1.66.0, BACKLOG 515: machine 7, step 1 (PROPOSALS.md section 3).
     "Assignment": "7. Who goes where: destinations that fill up",
+    # v1.69.0, BACKLOG 534: machine 7, step 2 - a day, one activity per
+    # run, in the order of priority (PROPOSALS.md section 3, point 4).
+    "Day": "7b. A day: necessities first, then stops in time slots",
     # v1.58.0 in QGIS, v1.59.0 in Pro (BACKLOG 414): look, select, fetch.
     "WorldPopCatalogue": "5a. WorldPop - what is there? (lists, downloads "
                          "nothing)",
@@ -1264,6 +1367,20 @@ SUMMARY = {
         "with their load against their places, and the trips of the "
         "first run as lines. Machine 7, step 1: straight-line "
         "distances, one activity at a time.",
+    "Day":
+        "Gives the people a DAY, one activity per run, in the order of "
+        "priority. Tier 1 - work, school - takes people from home to a "
+        "place for their hours, as tool 7 does, and becomes their "
+        "anchor. Services and recreation are STOPS between two anchors "
+        "in a time slot - in the lunch break, on the way home, in the "
+        "evening - costing the detour, and they must fit in the time "
+        "the slot leaves. Places fill up, each day has its own, and a "
+        "week weighs weekdays 5 and weekends 2. Four layers come back: "
+        "the people with this activity's results, the destinations with "
+        "their load, the trips of the first run, and the chain - every "
+        "group's day so far - which the next run starts from. Machine "
+        "7, step 2: the way to and from work or school takes no time, "
+        "and distances are straight lines.",
     "PixelReach":
         "Treats the pixels of an image or a land-cover map as MASS and "
         "measures, from every point, how far one must go to gather k "
@@ -1417,6 +1534,17 @@ USAGE = {
         "- and is the planner's view of the pressure on each place. "
         "Straight lines are a first version: friction, barriers and "
         "travel modes follow. "
+        "MORE TOOLS: 3 to 7 are hidden until shown; {showtools}",
+    "Day":
+        "Run tier 1 first, from the people layer, with Who naming the "
+        "groups: workers to work from 08:00 for 8 hours with a break at "
+        "12:00 of 45 minutes, say. Then start every next run from the "
+        "chain it wrote: a shop on the way home (16:45 to 19:00, half "
+        "an hour, a week), sports in the evening. Keep the seed when "
+        "you compare two situations. Sim_Unmet is the shortage of "
+        "places; Sim_NoTime the shortage of time. Remember that the way "
+        "to work and back is not counted: give a slot room for it, or "
+        "open it when the hours end. "
         "MORE TOOLS: 3 to 7 are hidden until shown; {showtools}",
     "PixelReach":
         "Give the people layer, in metres, and the raster - or several "

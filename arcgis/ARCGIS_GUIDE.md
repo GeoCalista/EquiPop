@@ -34,12 +34,13 @@ default one is locked. The supported route is a clone:
 
 ### Files to copy (v1.62.0)
 
-**TWELVE files must sit together in one folder** (e.g. `C:\Data\EQP`),
-and all twelve must come from THE SAME RELEASE:
+**FOURTEEN files must sit together in one folder** (e.g. `C:\Data\EQP`),
+and all fourteen must come from THE SAME RELEASE:
 
     EquiPop.pyt                          the toolbox
     EquiPop.ShowTools.pyt.xml            help for tool 0 (new in 1.62.0)
     EquiPop.CountsShares.pyt.xml         help for machine 1
+    EquiPop.AreaSummaries.pyt.xml        help for tool 1b (new in 1.67.0)
     EquiPop.ValueStatistics.pyt.xml      help for machine 2
     EquiPop.ContinentalRasters.pyt.xml   help for machine 3
     EquiPop.PixelReach.pyt.xml           help for tool 3b (new in 1.65.0)
@@ -49,6 +50,7 @@ and all twelve must come from THE SAME RELEASE:
     EquiPop.FetchSelected.pyt.xml        help for tool 5c
     EquiPop.FolderInventory.pyt.xml      help for machine 6
     EquiPop.Assignment.pyt.xml           help for tool 7 (new in 1.66.0)
+    EquiPop.Day.pyt.xml                  help for tool 7b (new in 1.69.0)
 
 The three for tools 5a-5c are new in v1.59.0, when fetching reached
 Pro.
@@ -135,14 +137,14 @@ below the toolsets. A toolset whose tools are all hidden is not
 listed. Scripts and models call a tool by
 its name, not its toolset, so the toolsets change nothing in them.
 
-**Showing tools 3 to 7 (since 1.62.0).** The other eight - *Raster Data
+**Showing tools 3 to 7 (since 1.62.0).** The other nine - *Raster Data
 Curation*, *3b. Pixels as mass* (since 1.65.0), *Spatial Demographic
 Analysis*, the three fetching tools
 *5a WorldPop*, *5b OpenStreetMap* and *5c Fetch the rows you
-selected*, *What is in this folder?* and *7. Who goes where* (since
-1.66.0) - are hidden until you show them. Run *0. Show or hide tools 3-7*, choose *All tools, 1 to 7*,
+selected*, *What is in this folder?*, *7. Who goes where* (since
+1.66.0) and *7b. A day* (since 1.69.0) - are hidden until you show them. Run *0. Show or hide tools 3-7*, choose *All tools, 1 to 7*,
 then right-click the EquiPop toolbox in the Catalog pane and choose
-**Refresh** (or restart Pro). TWELVE tools then appear. Run tool 0 again
+**Refresh** (or restart Pro). THIRTEEN tools then appear. Run tool 0 again
 with *Only tools 1 and 2* to hide them. Hiding changes only the list:
 nothing is uninstalled and no result changes. The choice is saved for
 your Windows user and is shared with the QGIS plugin; the environment

@@ -143,6 +143,7 @@ GROUP_OF = {
     "spatialdatafetch": "E. Finding and fetching data",
     "folderinventory": "E. Finding and fetching data",
     "assignment": "F. Simulation",
+    "day": "F. Simulation",                       # BACKLOG 534
 }
 
 
@@ -500,6 +501,57 @@ def test_assignment_through_processing_run(tmp_path, choose):
     assert trips.isValid() and trips.featureCount() == len(want.trips)
     f = next(trips.getFeatures())
     assert len(list(f.geometry().vertices())) == 2      # one straight line
+
+
+def test_day_through_processing_run_and_its_own_chain(tmp_path):
+    """Tool 7b (BACKLOG 534) through processing.run: tier 1, written to
+    GeoPackages, then a stop started from the CHAIN GeoPackage QGIS
+    wrote and read back - the numbers are the shared half's for the
+    same points, so the chain survived the round trip (its texts, its
+    NULLs, its whole numbers)."""
+    import pandas as pd
+    from equipop.doors.daydoor import run, tables
+    people, d = _points()
+    schools, s = _schools()
+    work = {k: str(tmp_path / f"w{k}.gpkg") for k in "pdtc"}
+    shop = {k: str(tmp_path / f"s{k}.gpkg") for k in "pdtc"}
+    boxes = dict(who="shop", opens="08:00", hours="8", breakat="12:00",
+                 breakmin="45", dayruns="3", runseed="4")
+    processing.run("equipop:day", dict(
+        start=people, peoplefield="pop", whofield="fclass", dests=schools,
+        capfield="places", tier=0, days=0, out_people=work["p"],
+        out_dests=work["d"], out_daytrips=work["t"],
+        out_chain=work["c"], **boxes))
+    chain = QgsVectorLayer(work["c"], "chain", "ogr")
+    assert chain.isValid()
+    processing.run("equipop:day", dict(
+        start=chain, dests=schools, capfield="places", tier=1,
+        opens="16:45", closes="19:00", hours="0.5", days=2,
+        runseed="4", out_people=shop["p"], out_dests=shop["d"],
+        out_daytrips=shop["t"], out_chain=shop["c"]))
+    frame = pd.DataFrame({"x": d["x"], "y": d["y"], "pop": d["pop"],
+                          "fclass": d["types"]})
+    dests = pd.DataFrame({"x": s["x"], "y": s["y"]})
+    quiet = dict(say=lambda *a: None)
+    a = run(frame, dests, capacity=s["places"], people_field="pop",
+            who_field="fclass", tier=0, opens="08:00", hours="8",
+            break_at="12:00", break_minutes="45", runs="3", seed="4",
+            who="shop", **quiet)
+    b = run(tables(a)["chain"], dests, capacity=s["places"], tier=1,
+            opens="16:45", closes="19:00", hours="0.5", days=2, seed="4",
+            **quiet)
+    lyr = QgsVectorLayer(shop["p"], "p", "ogr")
+    got = sorted((f["Home"], f["Sim_Placed"], f["Sim_NoTime"])
+                 for f in lyr.getFeatures())
+    want = b.origins.sort_values("Home")
+    np.testing.assert_allclose(_num([g[1] for g in got]),
+                               want.Sim_Placed.to_numpy(), atol=1e-9)
+    np.testing.assert_allclose(_num([g[2] for g in got]),
+                               want.Sim_NoTime.to_numpy(), atol=1e-9)
+    trips = QgsVectorLayer(shop["t"], "t", "ogr")
+    assert trips.isValid() and trips.featureCount() == len(b.trips)
+    f = next(trips.getFeatures())
+    assert len(list(f.geometry().vertices())) == 3   # anchor, place, anchor
 
 
 def _town_areas():

@@ -686,6 +686,10 @@ def _install_fake_arcpy(table: pd.DataFrame):
                 ftype, length = state["field_types"][self.key][f]
                 if v is None:
                     continue
+                if f == "SHAPE@XY" and not (
+                        isinstance(v, tuple) and len(v) == 2
+                        and all(np.isfinite(float(c)) for c in v)):
+                    raise TypeError("SHAPE@XY takes a tuple (x, y)")
                 if ftype == "TEXT" and length and len(str(v)) > length:
                     raise RuntimeError(
                         f"The value is too long for the field {f!r}")
@@ -701,6 +705,22 @@ def _install_fake_arcpy(table: pd.DataFrame):
             new = pd.DataFrame(self.rows, columns=self.fields,
                                dtype=object)
             old = state["created"][self.key]
+            # v1.69.0, BACKLOG 534: points written by SHAPE@XY read back
+            # as points - SHAPE@X and SHAPE@Y, and an OBJECTID - so a
+            # feature class tool 7b wrote can start its next run
+            if "SHAPE@XY" in new.columns:
+                new["SHAPE@X"] = [float(v[0]) for v in new["SHAPE@XY"]]
+                new["SHAPE@Y"] = [float(v[1]) for v in new["SHAPE@XY"]]
+                new.insert(0, "OBJECTID", np.arange(
+                    len(old) + 1, len(old) + len(new) + 1))
+                for c in new.columns:
+                    if c.startswith("SHAPE@") or c == "OBJECTID":
+                        continue
+                    kind = state["field_types"][self.key].get(c, ("",))[0]
+                    if kind in ("LONG", "DOUBLE"):
+                        new[c] = pd.to_numeric(new[c]).astype(
+                            "int64" if kind == "LONG" and
+                            new[c].notna().all() else float)
             state["created"][self.key] = (
                 new if not len(old) else
                 pd.concat([old, new], ignore_index=True))
@@ -725,6 +745,8 @@ def _install_fake_arcpy(table: pd.DataFrame):
         state.setdefault("created", {})[key] = pd.DataFrame()
         state.setdefault("field_types", {})[key] = {
             "SHAPE@": ("GEOMETRY", None)}
+        if str(geometry_type).upper() == "POINT":   # BACKLOG 534
+            state["field_types"][key]["SHAPE@XY"] = ("GEOMETRY", None)
         state.setdefault("geometry_types", {})[key] = str(geometry_type)
         state.setdefault("created_sr", {})[key] = spatial_reference
         return key

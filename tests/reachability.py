@@ -138,6 +138,18 @@ MATRIX = {
             "need it, after steps 2 and 3.", 515,
             absent=("stata/equipop.ado", "assign")),
     },
+    # BACKLOG 534, 3 December 2026: machine 7, step 2 - a day, one
+    # activity per run: tier 1, then stops in time slots. Both GIS
+    # doors, hidden with tool 7 until tool 0 shows it.
+    "machine 7 - a day: tier 1, then stops in time slots": {
+        "python": door("equipop/day.py", "def stop("),
+        "qgis": door("qgis/equipop_qgis/alg_day.py", "daydoor"),
+        "pro": door("arcgis/EquiPop.pyt", "class Day"),
+        "stata": not_yet(
+            "Not planned yet, as for tool 7: the board to decide whether "
+            "Stata users need machine 7, after step 3.", 534,
+            absent=("stata/equipop.ado", "tier1")),
+    },
     # BACKLOG 521, 27 November 2026: tool 1b - points summarised over
     # areas. Both GIS doors; Stata gets its own solution later (John,
     # "B5").
@@ -554,6 +566,9 @@ INTERNAL = {
     # v1.66.0, BACKLOG 515: machine 7's engine (its capability is the
     # matrix row above) and the half both GIS doors share
     "assign", "doors.assigndoor",
+    # v1.69.0, BACKLOG 534: machine 7, step 2 (the matrix row "machine
+    # 7 - a day")
+    "day", "doors.daydoor",
     # v1.67.0, BACKLOG 521: tool 1b's geometry (which area, which is
     # nearest) and the half both GIS doors share; its capability is the
     # matrix row above

@@ -48,9 +48,12 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **Release 1.69.0** (533, tool 1b's hexagons), when John wants it.
-2. **Machine 7, step 2** - tiers, time slots and the week
-   (PROPOSALS.md section 3).
+1. **Machine 7, step 2b** - activity spaces: the radius of gyration,
+   the ellipse, the directions and the prism (PROPOSALS.md section 3,
+   point 9), each run measured as a possible world (John, 3 December
+   2026). After 534 (step 2a, the day) is merged.
+2. **Release 1.69.0** (533, 534 and 2b), when John wants it - he asked
+   on 3 December for step 2 to be in it.
 3. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
@@ -3736,6 +3739,89 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 534 | BUILT 3 DECEMBER 2026, pull request, not released (ruling R-65;
+  PROPOSALS.md section 3, "AGREED 22-23 NOVEMBER 2026") | MACHINE 7,
+  STEP 2a: A DAY - TIER 1 FIRST, THEN STOPS IN TIME SLOTS - tool 7b in
+  QGIS and Pro. John, 3 December 2026: "Let us include step 2 in the new
+  release - so please go ahead with that". Step 2 is two pull requests,
+  each merged before the next starts: 2a, the day (this one), and 2b,
+  activity spaces - the radius of gyration, the ellipse, the directions,
+  the prism. JOHN'S FOUR ANSWERS, 3 December (R-65). Where a group is
+  outside its tier-1 hours: "Well 2 is more accurate - but it will be
+  difficult to specify sinec time varies between days and congestion - I
+  am inclined to go with your suggestion BUT we should then clearly
+  indicate that it doesn't include travel-time" - at the tier-1 place
+  from the start to the end of its hours, at home otherwise, and every
+  run, the help and the summary say that the way to and from the tier-1
+  place takes no time. What is left for a later activity: "A timetable".
+  Flows in the chain: "Not yet". What the runs are: "Possible worlds".
+  WHAT IT IS. equipop/day.py. The CHAIN: every point's people in groups
+  of m (10), each living a weekday and a weekend day in every run, at
+  home all day. Then one activity per run, in the order of priority.
+  TIER 1, tier1(): from home, as tool 7 does - its queue now also takes
+  parties formed earlier (assign.py's queue_parties; tool 7's numbers
+  are unchanged to the last bit, checked for all four methods) - for its
+  hours from a start time, with a break if given; the place becomes the
+  group's anchor; T1_Stat says none, met or unmet; a group has one
+  tier-1 place a day, and a second for the same people is refused. STOPS
+  of tier 2 or 3, stop(), in a slot: from where the group is when its
+  free time in the slot begins to where it must be when that ends - work
+  to home, home to home, work to work in the break - costing the detour;
+  the trip and the stay must fit in the free time; the place with room
+  and the smallest detour, or a decay draw by the detour, or the
+  smallest detours first; met, unmet (places fit but are full, or beyond
+  the farthest detour) or no time (no place fits the time at all). The
+  candidates are the places inside the ellipse whose foci are the two
+  anchors: every place that could fit, so none is missed. A group
+  finding less room than it has people splits, and Part numbers the
+  parts, which then live their own days. Each day has its own queue and
+  its own places; an activity on both is summarised as a week, 5:2. Run
+  r continues run r, on the streams (seed, run, day, activity). THE
+  DOORS. Tool 7b, "7b. A day: necessities first, then stops in time
+  slots", in F. Simulation, hidden with tool 7 until tool 0 shows it.
+  One activity per run: the first from the people layer - with Who, a
+  field naming each point's group - and every later one from the CHAIN
+  the run before wrote, a point layer with one row per group, run and
+  day. Hours and Speed take a number or a field. Four layers come back:
+  the people, one point per people point (Home, Taking, Sim_Placed,
+  Sim_Unmet, Sim_NoTime, Sim_Metres, Sim_Mins, Sim_Spread); the
+  destinations, copied, with their load; the trips of run 1 as lines
+  (tier 1 from home to the place, a stop through three points); and the
+  chain. A chain read back is read by each row's status, never by a
+  number a format may have turned into 0 - Pro writes an empty number in
+  a shapefile as 0, which would be a break at midnight. The boxes whose
+  meaning differs from tool 7's have their own names (daychoose,
+  dayhalf, dayfar, dayspeed, dayruns, daygroup, out_daytrips), so each
+  has its own help. The shared half is equipop/doors/daydoor.py. No
+  Stata door and no MCP tool, as for tool 7. FOUND WHILE BUILDING.
+  ARCGIS_GUIDE's list of the files that must sit together had left out
+  tool 1b's help file since 1.67.0; it now names it and 7b's - FOURTEEN
+  files. CHECKED. tests/test_day.py (22), tests/test_day_doors.py (20)
+  and one test in real QGIS 3.38, 3.44 and 4, which starts its stop from
+  the chain GeoPackage QGIS wrote: everyone placed, unmet or out of time
+  and no place over its capacity, in every run and on every day, for
+  each way of choosing; with room for all, tier 1 is every home's
+  nearest place and a stop every group's smallest detour, whatever the
+  seed; the same seed gives the same chain; the detour between the
+  anchors to the metre, on the way home and in the evening; the lunch
+  break fits only places near work; a slot opening when the hours end
+  holds the way home, one opening later starts at home; no free time
+  during the hours outside the break; the timetable moves a group home,
+  and a later stop uses what is left from there; no time told apart from
+  unmet; closest first has no blocking pair by the detour; a decay draw
+  approaches 2:1 a half-life apart; each day has its own places and a
+  week weighs 5:2; run r continues run r; one tier-1 place a day; hours
+  that do not fit the day are refused, and so are flows; the boxes read
+  as typed; every run says that the way to work takes no time; a chain
+  comes back from a shapefile as it went; Hours and Speed as fields;
+  both doors give the engine's numbers through the chain they wrote
+  themselves; a group code read as the number 2.0 is chosen by typing 2.
+  An empty text is written as an empty text, not NULL, which QGIS 3 can
+  read back as the word NULL. NOT YET: step 2b, activity spaces (next in
+  the queue); step 3, modes with friction and a tier 1 read from
+  observed home and work. The literature named in PROPOSALS 3 is still
+  to be checked against sources.
 
 - 533 | BUILT 3 DECEMBER 2026, pull request, not released (ruling
   R-64) | TOOL 1B MAKES ITS OWN AREAS AS HEXAGONS - EquiPop's own or
