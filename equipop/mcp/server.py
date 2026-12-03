@@ -461,13 +461,14 @@ def build_server(rows: bool = False, allow=None):
     @server.tool(name="equipop_summaries_by_area")
     @guarded
     def equipop_summaries_by_area(
-            points: str, areas: str, area_name_field: str = "",
+            points: str, areas: str = "", area_name_field: str = "",
             level_field: str = "", people: str = "",
             count_fields: str = "", value_fields: str = "",
             statistics: str = "mean median", hide_below: str = "",
             points_in_no_area: str = "nearest", snap_within: str = "",
             x_field: str = "", y_field: str = "", points_layer: str = "",
-            areas_layer: str = "", with_points: bool = False) -> dict[str, Any]:
+            areas_layer: str = "", with_points: bool = False,
+            hexagons: str = "") -> dict[str, Any]:
         """Tool 1b, Summaries by area: points summarised over polygons
         (wards, tracts, municipalities, counties, which may overlap).
         Per area: N people, Npts, T_ and R_ per count field, and the
@@ -480,10 +481,37 @@ def build_server(rows: bool = False, allow=None):
         areas with fewer people keep N and hide the rest. The areas
         file must be a layer (gpkg, shp, geojson) in the points'
         coordinate system. Results go to a new file next to the areas
-        file and, with `with_points`, next to the points file."""
+        file and, with `with_points`, next to the points file.
+        OR HEXAGONS instead of an areas file: `hexagons` = "h3:8" for H3
+        cells at resolution 8 (0 to 15; the id is the H3 index, which
+        joins to any H3 layer; needs the h3 package and the points'
+        coordinate system), or a width in metres across the flats for
+        EquiPop's own hexagons ("107.5" has about the area of a 100 m
+        square). A point counts in the one hexagon it lies in; only
+        hexagons holding a point are made; the hexagons and their
+        results go to a new GeoPackage next to the points file."""
         from ..doors import areasdoor as D
         from ..zones import Areas
         said: list = []
+        grid = D.hex_of(hexagons)
+        if grid is not None:
+            if (areas or "").strip():
+                raise BadNumber("Give an areas file OR hexagons, not "
+                                "both.")
+            if area_name_field or level_field or (snap_within or
+                                                  "").strip():
+                raise BadNumber("area_name_field, level_field and "
+                                "snap_within belong to an areas file; "
+                                "hexagons are named by their own ids and "
+                                "leave no point outside one.")
+            return _hexagon_summaries(
+                points, grid, people, count_fields, value_fields,
+                statistics, hide_below, x_field, y_field, points_layer,
+                with_points, said)
+        if not (areas or "").strip():
+            raise BadNumber("Give the areas file, or hexagons: h3:8 for "
+                            "H3 at resolution 8, or a width in metres "
+                            "such as 107.5 for EquiPop's own.")
         df, meta = F.read_points(points, points_layer or None,
                                  x_field or None, y_field or None,
                                  said=said)
@@ -664,6 +692,61 @@ def _tool_key(tool) -> str:
             return key
     raise BadNumber(f'"{tool}" is not an EquiPop tool. Call equipop_tools '
                     "for the list.")
+
+
+def _hexagon_summaries(points, grid, people, count_fields, value_fields,
+                       statistics, hide_below, x_field, y_field,
+                       points_layer, with_points, said):
+    """Tool 1b over hexagons (BACKLOG 533, R-64): the hexagons as a new
+    GeoPackage next to the points file - a csv of their centres when
+    geopandas is not there - and the points, if asked, beside it. What
+    returns to the assistant is R-63's: the path, the number of
+    hexagons and a summary of each new column, never a hexagon's id or
+    a row."""
+    from ..doors import areasdoor as D
+    df, meta = F.read_points(points, points_layer or None,
+                             x_field or None, y_field or None, said=said)
+    kw = D.parse_boxes(_words(statistics) or None, hide_below)
+    pop = (people or "").strip()
+    counts, values = _words(count_fields), _words(value_fields)
+    _columns_exist(df, ([pop] if pop else []) + counts + values,
+                   "a field", points)
+    _numeric(df, ([pop] if pop else []) + counts + values)
+    epsg = meta.get("crs_epsg")
+    buf, cap = _capture()
+    with cap:
+        table, hx, pts, _ = D.run_hexagons(
+            df, df["x"].to_numpy(float), df["y"].to_numpy(float), grid,
+            crs=f"EPSG:{int(epsg)}" if epsg else None, people=pop or None,
+            counts=counts, values=values, stats=kw["stats"],
+            min_people=kw["min_people"], want_points=bool(with_points),
+            say=said.append)
+    said.extend(_lines(buf))
+    texts = D.describe(counts, values, kw["stats"])
+    import pandas as pd
+    out = pd.DataFrame({"Hexagon": hx.ids})
+    for c in table.columns:
+        out[c] = table[c].to_numpy()
+    written = F.write_hexagons(out, hx, points, "hexagons", epsg=epsg)
+    result = {"written_hexagons": str(written), "hexagons": int(len(hx)),
+              "grid": grid.words(),
+              "hexagon_columns": F.result_summary(
+                  out, list(table.columns), texts),
+              "messages": said,
+              "note": ("Each hexagon's id is in the Hexagon column: the "
+                       "H3 index, which joins to any other H3 layer, or "
+                       "q|r for EquiPop's own hexagons. Open the file in "
+                       "a GIS to see them.")}
+    if pts is not None:
+        order = list(pts.columns)
+        joined, names, ptexts = _join(df, pts, order, said, texts)
+        wp = F.write_result(joined, points, "hexagon_points",
+                            epsg=meta.get("crs_epsg"))
+        result["written_points"] = str(wp)
+        result["point_columns"] = F.result_summary(
+            joined, [n for c, n in zip(order, names) if c != "Hexagon"],
+            ptexts)
+    return result
 
 
 def _read_areas(path, layer, name_field, level_field):

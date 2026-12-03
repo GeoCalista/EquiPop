@@ -44,6 +44,18 @@ _QGIS_DISTANCE_UNITS = {
 }
 
 
+def _missing(v):
+    """None, NaN or pandas' NA: a value that is not there, whatever
+    pandas made of it (BACKLOG 533)."""
+    if v is None or isinstance(v, str):
+        return v is None
+    import pandas as pd
+    try:
+        return bool(pd.isna(v))
+    except (TypeError, ValueError):
+        return False
+
+
 def _crs_unit_name(crs):
     """The working CRS's linear unit, readably."""
     try:
@@ -966,7 +978,10 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
             for name in order:
                 v = result[name][i]
                 if name in text_columns:
-                    vals.append(None if v is None else str(v))
+                    # a missing text is NULL, never the word "nan" or
+                    # "<NA>" (pandas 3 keeps a missing string as NaN,
+                    # and its "string" columns as NA; 533)
+                    vals.append(None if _missing(v) else str(v))
                     continue
                 vals.append(None if v is None or
                             (isinstance(v, float) and np.isnan(v))

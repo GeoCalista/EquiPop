@@ -30,12 +30,41 @@ HELP = {
         "municipalities AND counties, and each area gets its own "
         "results. In another coordinate system than the points, they "
         "are placed in the points' system for the run; the layer itself "
-        "is not changed.",
+        "is not changed. Leave it empty to have the tool make HEXAGONS "
+        "instead, in the next box.",
+    # -- tool 1b's hexagons (BACKLOG 533; R-64) ------------------------
+    "areahex":
+        "OR HEXAGONS, MADE BY THE TOOL where the points are, instead of "
+        "an areas layer - so that any result, a population grid or the "
+        "output of tool 1, 2 or 3b, can be put on a hexagon grid. "
+        "EquiPop's OWN hexagons are laid in metres from the points' own "
+        "coordinate system, pointed at the top - the hexagons the "
+        "Python engine lays: 107.5 m across has about the area of a "
+        "100 m square (10,008 square metres), and the larger ones match "
+        "250 m, 500 m and 1 km squares; or type a width. H3 hexagons are "
+        "Uber's global grid, which many others use: each hexagon's id "
+        "is its H3 index, so the results join to any H3 layer. "
+        "Resolution 8 has about the area of an 860 m square, and each "
+        "higher resolution is seven times smaller. H3 needs the h3 "
+        "package - if it is missing, the tool says how to install it on "
+        "this computer - and the points' coordinate system. A point counts "
+        "in the ONE hexagon it lies in, by its location - a grid cell's "
+        "people are never split - and only hexagons that hold a point "
+        "are made. Each reports what an area does: N, the counts, the "
+        "statistics, and the hide threshold.",
+    "areahexwidth":
+        "THE WIDTH OF OWN HEXAGONS, in metres across the flats - from "
+        "one flat side to the opposite one, which is also the distance "
+        "between the centres of two neighbouring hexagons. Read only "
+        "with 'Own hexagons, the width typed in the next box'. A "
+        "hexagon w across has the area of a square of 0.93 w: 214.9 m "
+        "across matches a 200 m square.",
     "areaname":
         "THE FIELD THAT NAMES EACH AREA - a code or a name. Optional: it "
         "names the area on the points output (without it the areas are "
         "numbered 1, 2, 3 in the layer's order); the areas output keeps "
-        "all its own fields anyway.",
+        "all its own fields anyway. Not used with hexagons, which are "
+        "named by their ids.",
     "arealevel":
         "THE LEVEL FIELD, for areas that overlap: which areas belong "
         "together, such as 'municipality' and 'county'. Within a level a "
@@ -47,7 +76,7 @@ HELP = {
         "areas' results in one column. It also matters on borders: a "
         "point on a border that a municipality shares with its county "
         "counts once in each level with it, and in one area only "
-        "without it.",
+        "without it. Not used with hexagons, which never overlap.",
     "areapeople":
         "PEOPLE PER POINT - a population field. Every result is then PER "
         "PERSON: a point of 40 people weighs 40 times one of 1, in the "
@@ -87,22 +116,27 @@ HELP = {
         "to the nearest area, at the same distance to the first in the "
         "file, and the run says how many went and how far the farthest "
         "was. Left out: they count nowhere, and the run says how many. "
-        "With a level field, this is done within each level.",
+        "With a level field, this is done within each level. Not used "
+        "with hexagons, which leave no point outside one.",
     "areasnap":
         "SNAP ONLY WITHIN ... METRES: a point farther than this from "
         "every area is left out instead, and counted in the messages. "
         "Empty: any distance. Not used when points in no area are left "
-        "out.",
+        "out, nor with hexagons.",
     "out_areas":
         "THE AREAS, WITH THEIR RESULTS: every area of the layer, also "
         "those with nobody in them (N = 0), with N people, Npts points, "
         "T_ and R_ for each count field, Nv_ (the people with a value) "
-        "and a column per statistic for each value field, and Hidden.",
+        "and a column per statistic for each value field, and Hidden. "
+        "With hexagons, a NEW polygon layer of the hexagons that hold a "
+        "point, each with Hexagon - its id: the H3 index, or q|r for "
+        "EquiPop's own - and the same results.",
     "out_points":
         "THE POINTS, WITH THEIR AREA'S RESULTS (optional): each point "
         "with the name and results of the area it counts in - one set "
         "of columns per level when a level field is given. A point in "
-        "no area keeps empty columns.",
+        "no area keeps empty columns. With hexagons, Hexagon names the "
+        "point's hexagon.",
     # -- machine 7, step 1: tool 7, who goes where (BACKLOG 515) ------
     "origins":
         "THE PEOPLE: a point layer, in a projected system in metres - "
@@ -1213,7 +1247,11 @@ SUMMARY = {
         "the first area; a point in no area is snapped to the nearest "
         "or left out, as you choose; areas with too few people can have "
         "their results hidden. The results come back on the areas, and "
-        "if you like on the points.",
+        "if you like on the points. Instead of a layer of areas, the "
+        "tool can make HEXAGONS where the points are - EquiPop's own, "
+        "about the area of a 100 m square or larger, or H3 cells at a "
+        "resolution from 5 to 11 - so that any result can be put on a "
+        "hexagon grid.",
     "Assignment":
         "Sends the people at each point to destinations that can fill "
         "up - schools, preschools, workplaces, clinics. People choose "
@@ -1361,7 +1399,11 @@ USAGE = {
         "borders. Read the messages: how many points sat on borders, "
         "how many were snapped and how far. Many points on borders "
         "usually means the points are the CORNERS of grid cells, not "
-        "their centres.",
+        "their centres. For HEXAGONS, leave the areas box empty and "
+        "choose a size: H3 when others work in H3 (its index joins your "
+        "results to theirs), EquiPop's own for a size like your grid's. "
+        "A hexagon smaller than your grid cells holds one cell or none, "
+        "which only redraws the grid.",
     "Assignment":
         "Start with your people and destinations in one projected "
         "system in metres, and a capacity field if places are limited. "

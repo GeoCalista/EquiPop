@@ -4718,15 +4718,18 @@ def _inventory_rows(got):
 
 class AreaSummaries:
     """TOOL 1b for Pro: points summarised over areas - wards, tracts,
-    municipalities, counties (BACKLOG 521; rulings R-61 and R-62). The
-    QGIS twin is qgis/equipop_qgis/alg_areas.py.
+    municipalities, counties (BACKLOG 521; rulings R-61 and R-62) - or
+    over hexagons the tool makes, EquiPop's own or H3 (BACKLOG 533,
+    R-64). The QGIS twin is qgis/equipop_qgis/alg_areas.py.
 
     Thin. Which area a point counts in is equipop.zones and
-    equipop.doors.areasdoor, which QGIS calls with the same boxes. What
-    is Pro's own: reading the points, reading the areas' rings in the
-    points' spatial reference (arcpy projects them on the way in), and
-    writing results onto COPIES of the areas and, if asked, the points,
-    matched on the copies' own identifiers (BACKLOG 164).
+    equipop.doors.areasdoor (equipop.hexareas for hexagons), which QGIS
+    calls with the same boxes. What is Pro's own: reading the points,
+    reading the areas' rings in the points' spatial reference (arcpy
+    projects them on the way in), and writing results onto COPIES of
+    the areas and, if asked, the points, matched on the copies' own
+    identifiers (BACKLOG 164) - or the hexagons as a new polygon
+    feature class.
     """
 
     def __init__(self):
@@ -4736,11 +4739,22 @@ class AreaSummaries:
         self.description = SUMMARY["AreaSummaries"]
 
     def getParameterInfo(self):
-        from equipop.doors.areasdoor import OUTSIDE_LABELS, STAT_LABELS
+        from equipop.doors.areasdoor import (HEX_LABELS, OUTSIDE_LABELS,
+                                             STAT_LABELS)
         num = ["Short", "Long", "Float", "Double"]
         areas = _p("areas", "The areas - wards, tracts, municipalities "
-                            "(may overlap)", "GPFeatureLayer")
+                            "(may overlap); or hexagons below",
+                   "GPFeatureLayer", required=False)
         areas.filter.list = ["Polygon"]
+        hexes = _p("areahex", "Or hexagons, made by the tool where the "
+                              "points are", "GPString")
+        hexes.filter.type = "ValueList"
+        hexes.filter.list = list(HEX_LABELS)
+        hexes.value = HEX_LABELS[0]
+        hexwidth = _p("areahexwidth", "Width of own hexagons, metres "
+                                      "across the flats (for the typed "
+                                      "line above)", "GPString",
+                      required=False)
         name = _p("areaname", "The field that names each area "
                               "(optional)", "Field", required=False)
         name.parameterDependencies = ["areas"]
@@ -4770,16 +4784,17 @@ class AreaSummaries:
         return [_p("areapoints", "The points - people, addresses, grid "
                                  "centres, or a tool's output",
                    "GPFeatureLayer"),
-                areas, name, level, people, counts, values, stats,
+                areas, hexes, hexwidth, name, level, people, counts,
+                values, stats,
                 _p("areahide", "Hide areas with fewer than ... people "
                                "(empty = hide none)", "GPString",
                    required=False),
                 outside,
                 _p("areasnap", "Snap only within ... metres (empty = any "
                                "distance)", "GPString", required=False),
-                _p("out_areas", "The areas, with their results (new "
-                                "feature class)", "DEFeatureClass",
-                   direction="Output"),
+                _p("out_areas", "The areas - or hexagons - with their "
+                                "results (new feature class)",
+                   "DEFeatureClass", direction="Output"),
                 _p("out_points", "The points, with their area's results "
                                  "(optional new feature class)",
                    "DEFeatureClass", direction="Output",
@@ -4803,7 +4818,8 @@ class AreaSummaries:
         the box that is wrong."""
         if _doors(strict=False) is None:
             return
-        from equipop.doors.areasdoor import parse_boxes
+        from equipop.doors.areasdoor import (areas_or_hexagons, hex_of,
+                                             parse_boxes)
         from equipop.doors.numbers import BadNumber
         pm = _byname(parameters)
         try:
@@ -4816,13 +4832,32 @@ class AreaSummaries:
                    "areastats")
             if pm.get(box) is not None:
                 pm[box].setErrorMessage(text)
+            return
+        try:
+            grid = hex_of(_txt(pm, "areahex"), _txt(pm, "areahexwidth"))
+        except BadNumber as bad:
+            box = ("areahex" if "not a hexagon choice" in str(bad)
+                   or "0 to 15" in str(bad) else "areahexwidth")
+            if pm.get(box) is not None:
+                pm[box].setErrorMessage(str(bad))
+            return
+        text = areas_or_hexagons(
+            bool(_txt(pm, "areas")), grid,
+            bool(_txt(pm, "areaname") or _txt(pm, "arealevel")),
+            _txt(pm, "areasnap"))
+        # "choose the areas" waits for the run: a fresh dialog has
+        # neither, and is not wrong yet
+        if text and grid is not None and pm.get("areahex") is not None:
+            pm["areahex"].setErrorMessage(text)
 
     def execute(self, parameters, messages):
         _announce_version(messages)
         _doors()
         import pandas as pd
 
-        from equipop.doors.areasdoor import describe, parse_boxes, run
+        from equipop.doors.areasdoor import (areas_or_hexagons, describe,
+                                             hex_of, parse_boxes, run,
+                                             run_hexagons)
         from equipop.doors.numbers import BadNumber
         from equipop.zones import Areas
 
@@ -4831,7 +4866,6 @@ class AreaSummaries:
         points, areas = _txt(pm, "areapoints"), _txt(pm, "areas")
         out_a, out_p = _txt(pm, "out_areas"), _txt(pm, "out_points")
         for value, box in ((points, "the points layer"),
-                           (areas, "the areas layer"),
                            (out_a, "a new feature class for the areas")):
             if not value:
                 raise arcpy.ExecuteError(f"Choose {box}.")
@@ -4840,8 +4874,17 @@ class AreaSummaries:
         counts, values = _multi(pm, "areacounts"), _multi(pm, "areavalues")
         try:
             kw = parse_boxes(**self._boxes(pm))
+            grid = hex_of(_txt(pm, "areahex"), _txt(pm, "areahexwidth"))
         except BadNumber as bad:
             raise arcpy.ExecuteError(str(bad))
+        text = areas_or_hexagons(bool(areas), grid,
+                                 bool(name_f or level_f),
+                                 _txt(pm, "areasnap"))
+        if text:
+            raise arcpy.ExecuteError(text)
+        if grid is not None:
+            return self._hexagons(points, out_a, out_p, grid, people_f,
+                                  counts, values, kw, messages, ch)
         desc_a = arcpy.Describe(areas)
         if _kind(desc_a) != "polygon":
             raise arcpy.ExecuteError(
@@ -4912,6 +4955,110 @@ class AreaSummaries:
                              text_columns=words)
         ch.info("The new columns: " + "; ".join(
             f"{c} = {texts[c]}" for c in table.columns if c in texts))
+
+    @staticmethod
+    def _hexagons(points, out_a, out_p, grid, people_f, counts, values,
+                  kw, messages, ch):
+        """Tool 1b over hexagons (BACKLOG 533, R-64): the hexagons the
+        points fall in, made in the points' own spatial reference and
+        written as a NEW polygon feature class; the points, if asked,
+        as a copy with their hexagon's id and results."""
+        import pandas as pd
+
+        from equipop.doors.areasdoor import describe, run_hexagons
+        from equipop.doors.numbers import BadNumber
+
+        _require_crs(arcpy.Describe(points), "The points layer")
+        with _stage(messages, "reading the points"):
+            _, data, _ = _read_input(
+                points, _COORD_GEOM, None, None,
+                [people_f] + counts + values, messages,
+                context="points layer", auto_project=True)
+            sr = _read_input.last_sr
+            unit = _read_input.last_unit
+        frame = pd.DataFrame(index=pd.RangeIndex(len(data["x"])))
+        for c in [people_f] + counts + values:
+            if c:
+                frame[c] = np.asarray(_numeric(data[c], c,
+                                               "The points layer"), float)
+        try:
+            with _stage(messages, "calculating"):
+                table, hx, pts, _ = run_hexagons(
+                    frame, data["x"], data["y"], grid, crs=_sr_text(sr),
+                    people=people_f or None, counts=counts, values=values,
+                    stats=kw["stats"], min_people=kw["min_people"],
+                    want_points=bool(out_p), say=ch.info,
+                    unit={"metres": "m", "feet": "ft",
+                          "US survey feet": "ft (US)"}.get(unit, unit))
+        except BadNumber as bad:
+            raise arcpy.ExecuteError(str(bad))
+        texts = describe(counts, values, kw["stats"])
+        with _stage(messages, "writing output"):
+            _write_hexagons(out_a, sr, hx, table, texts, messages)
+            if out_p and pts is not None:
+                arcpy.management.CopyFeatures(points, out_p)
+                oid = arcpy.Describe(out_p).OIDFieldName
+                with arcpy.da.SearchCursor(out_p, [oid]) as cur:
+                    ids = [int(r[0]) for r in cur]
+                if len(ids) != len(pts):
+                    raise arcpy.ExecuteError(
+                        f"The copy {out_p} holds {len(ids):,} rows and "
+                        f"the run made {len(pts):,}. Clear any selection "
+                        "or definition query that changed between "
+                        "reading and copying, and run again.")
+                _extend_copy(out_p, oid, ids, pts, messages,
+                             text_columns=["Hexagon"])
+        ch.info("The new columns: " + "; ".join(
+            f"{c} = {texts[c]}" for c in ["Hexagon"] + list(table.columns)
+            if c in texts))
+
+
+def _sr_text(sr):
+    """A spatial reference as pyproj reads it: its EPSG code, or for a
+    system without one, its definition."""
+    if sr is None:
+        return None
+    try:
+        code = int(getattr(sr, "factoryCode", 0) or 0)
+    except (TypeError, ValueError):
+        code = 0
+    if code > 0:
+        return f"EPSG:{code}"
+    try:
+        return sr.exportToString() or None
+    except Exception:
+        return None
+
+
+def _write_hexagons(out, sr, hx, table, texts, messages):
+    """The hexagons as a NEW polygon feature class (BACKLOG 533):
+    Hexagon - the id, H3's index or q|r - and then the results, written
+    row by row as tool 7's trips are."""
+    order = list(table.columns)
+    names = ["Hexagon"] + order
+    txt = _refuse_shp_overflow(str(out), names)
+    if txt:
+        raise arcpy.ExecuteError(txt)
+    ws, name = os.path.split(str(out).replace("\\", "/"))
+    arcpy.management.CreateFeatureclass(ws, name, "POLYGON",
+                                        spatial_reference=sr)
+    width = max([1] + [len(str(h)) for h in hx.ids])
+    arcpy.management.AddField(out, "Hexagon", "TEXT",
+                              field_length=max(16, width),
+                              field_alias=texts.get("Hexagon", "")[:255])
+    for c in order:
+        arcpy.management.AddField(out, c, "DOUBLE",
+                                  field_alias=texts.get(c, "")[:255])
+    cols = {c: table[c].to_numpy(float) for c in order}
+    with arcpy.da.InsertCursor(out, ["SHAPE@"] + names) as cur:
+        for j, (hid, ring) in enumerate(zip(hx.ids, hx.rings)):
+            poly = arcpy.Polygon(arcpy.Array(
+                [arcpy.Point(float(a), float(b)) for a, b in ring]), sr)
+            cur.insertRow([poly, str(hid)] + [
+                None if not np.isfinite(cols[c][j]) else float(cols[c][j])
+                for c in order])
+    messages.addMessage(f"Wrote {len(hx.ids):,} hexagons with their "
+                        f"results to {out}.")
 
 
 def _area_rings(layer, sr, name_field, level_field):

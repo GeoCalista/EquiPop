@@ -439,6 +439,30 @@ def write_result(df: pd.DataFrame, beside, tag: str, epsg=None,
     return out
 
 
+def write_hexagons(df: pd.DataFrame, hexagons, beside, tag,
+                   epsg=None) -> Path:
+    """Tool 1b's hexagons next to `beside`, never over anything
+    (BACKLOG 533): a GeoPackage of polygons when geopandas is there,
+    else a csv with each hexagon's centre as x and y."""
+    try:
+        import geopandas as gpd
+        from shapely.geometry import Polygon
+    except ImportError:
+        out = new_path(beside, tag, ".csv")
+        table = df.copy()
+        table["x"] = hexagons.centres[:, 0]
+        table["y"] = hexagons.centres[:, 1]
+        table.to_csv(out, index=False)
+        return out
+    out = new_path(beside, tag, ".gpkg")
+    g = gpd.GeoDataFrame(
+        df.reset_index(drop=True),
+        geometry=[Polygon(r) for r in hexagons.rings],
+        crs=f"EPSG:{int(epsg)}" if epsg else None)
+    g.to_file(out, layer=tag, driver="GPKG")
+    return out
+
+
 def result_summary(df: pd.DataFrame, new_columns, texts: dict) -> list:
     """Each new column: what it means and its summary - never a row."""
     out = []

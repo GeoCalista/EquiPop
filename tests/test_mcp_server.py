@@ -551,6 +551,59 @@ def test_summaries_by_area_refuses_mixed_systems(town, tmp_path):
     assert err and "EPSG:3006" in text and "EPSG:4326" in text
 
 
+def test_summaries_by_hexagons_through_the_server(town):
+    """BACKLOG 533, R-64: hexagons instead of an areas file. The
+    hexagons and their results go to a new GeoPackage next to the
+    points, with the shared half's numbers; what reaches the assistant
+    is R-63's - the path, how many, a summary of each column - and no
+    hexagon's id, which would say where the points are."""
+    pytest.importorskip("geopandas")
+    import json
+    import geopandas as gpd
+    from equipop import hexareas as H
+    from equipop.doors import areasdoor as D
+    s = build_server()
+    w = town["frame"]
+    grids = [("268.6", H.Grid.own(268.6))]
+    try:
+        import h3  # noqa: F401
+        grids.append(("h3:9", H.Grid.h3(9)))
+    except ImportError:
+        pass
+    for typed, grid in grids:
+        err, got = call(s, "equipop_summaries_by_area",
+                        {"points": str(town["gpkg"]), "hexagons": typed,
+                         "people": "Population",
+                         "value_fields": "Working_sum",
+                         "with_points": True})
+        assert not err, got
+        h = gpd.read_file(got["written_hexagons"])
+        assert got["hexagons"] == len(h) > 1
+        assert h.geom_type.eq("Polygon").all() and h.crs.to_epsg() == 3006
+        t, hx, _, _ = D.run_hexagons(
+            w, w.x.to_numpy(float), w.y.to_numpy(float), grid,
+            crs="EPSG:3006", people="Population", values=["Working_sum"],
+            say=lambda *a: None)
+        assert h.Hexagon.tolist() == hx.ids
+        np.testing.assert_allclose(h.N, t.N)
+        np.testing.assert_allclose(h.Mean_Working_sum, t.Mean_Working_sum)
+        told = json.dumps(got)
+        assert not [i for i in hx.ids if f'"{i}"' in told]
+        p = gpd.read_file(got["written_points"])
+        assert set(p.Hexagon) <= set(hx.ids)
+
+
+def test_summaries_by_area_wants_areas_or_hexagons(town):
+    s = build_server()
+    err, text = call(s, "equipop_summaries_by_area",
+                     {"points": str(town["csv"])})
+    assert err and "areas file, or hexagons" in text
+    err, text = call(s, "equipop_summaries_by_area",
+                     {"points": str(town["csv"]), "areas": "w.gpkg",
+                      "hexagons": "h3:8"})
+    assert err and "not both" in text
+
+
 # ------------------------------------------------------------ tool 3b
 def test_green_reach_through_the_server(town, tmp_path):
     rasterio = pytest.importorskip("rasterio")
@@ -693,6 +746,8 @@ def test_the_mcp_extra_brings_geopandas_and_rasterio():
     assert "geopandas" in names, extras["mcp"]
     assert "rasterio" in names, extras["mcp"]
     assert "mcp" in names, extras["mcp"]
+    # BACKLOG 533: and h3, for tool 1b's H3 hexagons from the assistant
+    assert "h3" in names, extras["mcp"]
     from tools.make_mcpb import pyproject
     assert 'dependencies = ["equipop[mcp]"]' in pyproject("1.68.0", "w.whl")
 

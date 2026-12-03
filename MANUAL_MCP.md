@@ -33,7 +33,8 @@ account, open the file in your GIS, and go on.
 - run **tool 1, Counts and Shares** (the k nearest people, counts and
   shares of a group), **tool 2, Value Statistics** (mean, median, Gini
   and more of a value among the k nearest), **tool 1b, Summaries by
-  area** (the same per ward or municipality), and **tool 3b, Green
+  area** (the same per ward or municipality, or per hexagon - EquiPop's
+  own or H3), and **tool 3b, Green
   reach** (from a land-cover map, with rasterio installed), on files
   you name;
 - explain what a result column means, such as `R_foreign_500`.
@@ -172,7 +173,9 @@ The assistant reads the same help you would. Help it by naming:
 - **what to count or summarise** — "count foreign", "mean and Gini of
   income";
 - **for tool 1b**, the areas file and, when wards and municipalities
-  are in one layer, the level field.
+  are in one layer, the level field - or hexagons instead: "H3 at
+  resolution 8", or "EquiPop's own hexagons, 107.5 m across" (about
+  the area of a 100 m square).
 
 Questions that work well:
 
@@ -185,7 +188,10 @@ Questions that work well:
   kommuner.gpkg.* — tool 1b on tool 1's output: neighbourhoods drawn
   by people beside areas drawn by borders;
 - *Why are 300 points reported as snapped?* — it reads the run's
-  messages, which the server returns with every result.
+  messages, which the server returns with every result;
+- *Put the result's R_foreign_500 on H3 hexagons at resolution 8.* —
+  tool 1b makes the hexagons where the points are and writes them,
+  with their H3 index, to a GeoPackage next to the points.
 
 ## 7. When something goes wrong
 
@@ -222,6 +228,11 @@ Questions that work well:
 - **"The areas are in EPSG:4326 and the points in EPSG:3006"**: save
   one of the layers in the other's system in your GIS. (The QGIS and
   Pro versions of tool 1b do this for you.)
+- **"H3 hexagons need the h3 package"**: the one-click install and
+  `pip install "equipop[mcp]"` include it; another Python needs the
+  line the message gives (`pip install "h3>=4"`, and `"h3>=4,<4.4"` on
+  an Intel Mac, for which later versions have no ready-built package).
+  EquiPop's own hexagons need nothing more.
 - **"Tool 3b needs rasterio"**: the one-click install does not include
   rasterio. Install the Python route (section 3) with
   `pip install "equipop[mcp]" rasterio`, or run tool 3b in QGIS or Pro.
