@@ -44,7 +44,9 @@ EXTENDED = ("ContinentalRasters", "PixelReach", "SpatialDemography",
             "WorldPopCatalogue", "OsmCatalogue", "FetchSelected",
             "SpatialDataFetch", "FolderInventory",
             # machine 7, step 1 (BACKLOG 515): new, so hidden too
-            "Assignment")
+            "Assignment",
+            # machine 7, step 2 (BACKLOG 534): tool 7b, hidden with 7
+            "Day")
 ENV = "EQUIPOP_SHOW_ALL_TOOLS"
 KEY = "show_all_tools"
 #: John's ruling: hidden unless chosen.
@@ -81,6 +83,7 @@ GROUPS = {
     "SpatialDataFetch": "E. Finding and fetching data",
     "FolderInventory": "E. Finding and fetching data",
     "Assignment": "F. Simulation",
+    "Day": "F. Simulation",
 }
 
 

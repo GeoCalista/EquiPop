@@ -4,6 +4,7 @@ from qgis.core import QgsProcessingProvider
 
 from .alg_areas import AreaSummaries
 from .alg_assign import Assignment
+from .alg_day import Day
 from .alg_catalogue import (FetchSelected, OsmCatalogue,
                             WorldPopCatalogue)
 from .alg_continental import ContinentalRasters
@@ -29,8 +30,9 @@ class EquipopProvider(QgsProcessingProvider):
                     WorldPopCatalogue(), OsmCatalogue(),
                     FetchSelected(), SpatialDataFetch(),
                     FolderInventory(),
-                    # v1.66.0, BACKLOG 515: machine 7, step 1
-                    Assignment()):
+                    # v1.66.0, BACKLOG 515: machine 7, step 1;
+                    # v1.69.0, BACKLOG 534: step 2, tool 7b
+                    Assignment(), Day()):
             self.addAlgorithm(alg)
 
     def id(self):

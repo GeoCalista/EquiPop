@@ -1274,6 +1274,16 @@ output question early, while answering it is still cheap.
          (flows mode, point 2 of "AGREED 22-23 NOVEMBER")
     [x]  Only then: a backlog entry - BACKLOG 515, step 1 BUILT 23
          November 2026 (John: "Please start"), in both GIS doors
+    [x]  Step 2a, the day - BACKLOG 534, ruling R-65, BUILT 3
+         December 2026 (John: "please go ahead with that"): tiers,
+         anchors, slots with the break, the timetable, days 5:2 - tool
+         7b in both GIS doors. John's four answers of 3 December: at
+         home outside the tier-1 hours, the way there taking no time
+         and said so; a timetable; flows "Not yet"; runs as possible
+         worlds
+    [ ]  Step 2b, activity spaces (point 9) - next, per run
+    [ ]  Step 3, modes with friction; tier 1 read from observed home
+         and work
 
 **Literature named from memory and NOT verified** — Huff on retail
 gravity, Fotheringham on competing destinations, Luo and Wang on

@@ -5346,6 +5346,321 @@ def _write_trips(out, sr, trips, o, d, texts, messages):
                         f"lines to {out}.")
 
 
+class Day:
+    """TOOL 7b for Pro: a day - necessities first, then stops in time
+    slots (machine 7, step 2; BACKLOG 534; ruling R-65). The QGIS twin
+    is qgis/equipop_qgis/alg_day.py.
+
+    Thin. Every number is made in equipop.day and
+    equipop.doors.daydoor, which QGIS calls with the same boxes. What is
+    Pro's own: reading two point layers and their fields, comparing
+    their spatial references, and writing four feature classes - the
+    people with this activity's results, the destinations COPIED and
+    given their load (matched on the copy's own identifiers, BACKLOG
+    164), the trips of the first run as lines, and the chain: every
+    group's day so far, which the next run starts from.
+    """
+
+    def __init__(self):
+        self.label = "7b. A day: necessities first, then stops in time slots"
+        self.category = "F. Simulation"  # BACKLOG 517
+        from equipop.doors.help import SUMMARY
+        self.description = SUMMARY["Day"]
+
+    def getParameterInfo(self):
+        from equipop.doors.daydoor import (DAY_LABELS, METHOD_LABELS,
+                                           TIER_LABELS)
+        people = _p("peoplefield", "How many live at each point (people "
+                                   "layer; empty = one each)", "Field",
+                    required=False)
+        people.parameterDependencies = ["start"]
+        people.filter.list = ["Short", "Long", "Float", "Double"]
+        who = _p("whofield", "Who: the field naming each point's group - "
+                             "workers, children... (people layer)",
+                 "Field", required=False)
+        who.parameterDependencies = ["start"]
+        cap = _p("capfield", "How many each destination takes a day "
+                             "(empty = no limit)", "Field",
+                 required=False)
+        cap.parameterDependencies = ["dests"]
+        cap.filter.list = ["Short", "Long", "Float", "Double"]
+        tier = _p("tier", "The activity", "GPString")
+        tier.filter.type = "ValueList"
+        tier.filter.list = list(TIER_LABELS)
+        tier.value = TIER_LABELS[0]
+        opens = _p("opens", "From, hh:mm - tier 1: when it starts; a "
+                            "stop: when its slot opens", "GPString")
+        opens.value = "08:00"
+        days = _p("days", "Days", "GPString")
+        days.filter.type = "ValueList"
+        days.filter.list = list(DAY_LABELS)
+        days.value = DAY_LABELS[0]
+        choose = _p("daychoose", "How people choose", "GPString")
+        choose.filter.type = "ValueList"
+        choose.filter.list = list(METHOD_LABELS)
+        choose.value = METHOD_LABELS[0]
+        runs = _p("dayruns", "Runs - possible worlds (when the chain "
+                          "starts)", "GPString", required=False,
+                  category="More settings")
+        runs.value = "20"
+        group = _p("daygroup", "Group size - people who move together "
+                                "(when the chain starts)", "GPString",
+                   required=False, category="More settings")
+        group.value = "10"
+        seed = _p("runseed", "Seed - the same seed gives the same "
+                             "numbers", "GPString", required=False,
+                  category="More settings")
+        seed.value = "1"
+        return [_p("start", "Start: the people - or the chain an earlier "
+                            "run of 7b wrote", "GPFeatureLayer"),
+                people, who,
+                _p("who", "Who takes part: values of Who, separated by "
+                          "commas (empty = everyone)", "GPString",
+                   required=False),
+                _p("dests", "The destinations - a point layer, same "
+                            "system", "GPFeatureLayer"),
+                cap, tier, opens,
+                _p("closes", "To, hh:mm - a stop: when its slot closes",
+                   "GPString", required=False),
+                _p("hours", "Hours - tier 1: hours there; a stop: how "
+                            "long it lasts (a number, or a field of the "
+                            "start layer)", "GPString", required=False),
+                _p("breakat", "Break at, hh:mm (tier 1 only; empty = no "
+                              "break)", "GPString", required=False),
+                _p("breakmin", "Break minutes (tier 1 only)", "GPString",
+                   required=False),
+                days, choose,
+                _p("dayhalf", "Half-life in metres (for distance "
+                                "decay)", "GPString", required=False),
+                _p("dayfar", "Farthest, in metres - tier 1: the trip; a "
+                               "stop: the detour (empty = no limit)",
+                   "GPString", required=False),
+                _p("dayspeed", "Speed in km/h - a number, or a field of the "
+                            "start layer (empty = 5, or the chain's own)",
+                   "GPString", required=False),
+                runs, group, seed,
+                _p("out_people", "The people, with this activity's "
+                                 "results (new feature class)",
+                   "DEFeatureClass", direction="Output"),
+                _p("out_dests", "The destinations, with their load (new "
+                                "feature class)", "DEFeatureClass",
+                   direction="Output"),
+                _p("out_daytrips", "The trips of the first run, as lines (new "
+                                "feature class)", "DEFeatureClass",
+                   direction="Output"),
+                _p("out_chain", "The chain - every group's day so far: "
+                                "start the next activity from it (new "
+                                "feature class)", "DEFeatureClass",
+                   direction="Output")]
+
+    def isLicensed(self):
+        return True
+
+    def updateParameters(self, parameters):
+        return
+
+    @staticmethod
+    def _boxes(pm):
+        return dict(tier=_txt(pm, "tier"), days=_txt(pm, "days"),
+                    method=_txt(pm, "daychoose"), who=_txt(pm, "who"),
+                    opens=_txt(pm, "opens"), closes=_txt(pm, "closes"),
+                    hours=_txt(pm, "hours"), break_at=_txt(pm, "breakat"),
+                    break_minutes=_txt(pm, "breakmin"),
+                    half_life=_txt(pm, "dayhalf"),
+                    farthest=_txt(pm, "dayfar"),
+                    speed=_txt(pm, "dayspeed"), runs=_txt(pm, "dayruns"),
+                    group_size=_txt(pm, "daygroup"),
+                    seed=_txt(pm, "runseed"))
+
+    def updateMessages(self, parameters):
+        """The typed boxes refused while the dialog is still open, on
+        the box that is wrong."""
+        if _doors(strict=False) is None:
+            return
+        from equipop.doors.daydoor import parse_boxes
+        from equipop.doors.numbers import BadNumber
+        pm = _byname(parameters)
+        try:
+            parse_boxes(**self._boxes(pm))
+        except BadNumber as bad:
+            text = str(bad)
+            box = ("dayhalf" if "half-life" in text else
+                   "dayfar" if "dayfar" in text else
+                   "daygroup" if "group size" in text else
+                   "dayruns" if text.startswith("Runs") else
+                   "runseed" if "seed" in text else
+                   "dayspeed" if "dayspeed" in text else
+                   "breakmin" if text.startswith("Break minutes") else
+                   "breakat" if "break" in text.lower() else
+                   "hours" if text.startswith("Hours") else
+                   "closes" if text.startswith("To") or "closes" in text
+                   else "opens" if text.startswith("From") else
+                   "days" if text.startswith("Days") else
+                   "tier" if "tier" in text.lower() else "daychoose")
+            if pm.get(box) is not None:
+                pm[box].setErrorMessage(text)
+
+    def execute(self, parameters, messages):
+        _announce_version(messages)
+        _doors()
+        import pandas as pd
+
+        from equipop.doors.daydoor import (describe, is_chain,
+                                           number_or_field, run, tables)
+        from equipop.doors.numbers import BadNumber
+
+        pm = _byname(parameters)
+        ch = _channel(messages)
+        start, dests = _txt(pm, "start"), _txt(pm, "dests")
+        outs = {k: _txt(pm, k) for k in ("out_people", "out_dests",
+                                          "out_daytrips", "out_chain")}
+        for value, box in ((start, "the start layer: the people, or a "
+                                   "chain"),
+                           (dests, "the destinations layer"),
+                           (outs["out_people"], "a new feature class "
+                                                "for the people"),
+                           (outs["out_dests"], "a new feature class "
+                                               "for the destinations"),
+                           (outs["out_daytrips"], "a new feature class "
+                                               "for the trips"),
+                           (outs["out_chain"], "a new feature class "
+                                               "for the chain")):
+            if not value:
+                raise arcpy.ExecuteError(f"Choose {box}.")
+        pf, wf = _txt(pm, "peoplefield"), _txt(pm, "whofield")
+        cf = _txt(pm, "capfield")
+        boxes = self._boxes(pm)
+
+        sr = _require_crs(arcpy.Describe(start), "The start layer")
+        srd = _require_crs(arcpy.Describe(dests),
+                           "The destinations layer")
+        metric = (str(getattr(sr, "type", "")) != "Geographic"
+                  and _crs_unit_name(getattr(sr, "linearUnitName",
+                                             None))
+                  in ("metres", "map units"))
+        same = _same_crs(sr, srd)
+        if not (metric and same):
+            try:
+                run(pd.DataFrame({"x": [0.0], "y": [0.0]}),
+                    pd.DataFrame({"x": [0.0], "y": [0.0]}),
+                    layer_is_metric=metric, same_crs=same, say=ch.info,
+                    **boxes)
+            except BadNumber as bad:
+                raise arcpy.ExecuteError(str(bad))
+
+        # which fields of the start layer to read: a chain's every
+        # field; a people layer's people and who fields, and Hours and
+        # Speed where they name a field
+        import re
+        have = [f.name for f in arcpy.ListFields(start)]
+        if is_chain(have):
+            from equipop.day import BASE, T1
+            want = [f for f in have if f in BASE or f in T1
+                    or re.match(r"^S\d+_", f)]
+        else:
+            want = [pf, wf]
+        for box in ("hours", "speed"):
+            try:
+                kind, v = number_or_field(boxes[box], box, default=1.0)
+            except BadNumber as bad:
+                raise arcpy.ExecuteError(str(bad))
+            if kind == "field" and v not in want:
+                want.append(v)
+        with _stage(messages, "reading the start layer"):
+            _, data_s, _ = _read_input(start, _COORD_GEOM, None, None,
+                                       [w for w in want if w], messages,
+                                       context="start layer")
+        with _stage(messages, "reading the destinations"):
+            _, data_d, _ = _read_input(dests, _COORD_GEOM, None, None,
+                                       [cf], messages,
+                                       context="destinations layer")
+        frame = pd.DataFrame({k: list(v) for k, v in data_s.items()})
+        try:
+            with _stage(messages, "calculating"):
+                a = run(frame, pd.DataFrame({"x": data_d["x"],
+                                             "y": data_d["y"]}),
+                        capacity=data_d[cf] if cf else None,
+                        people_field=pf, who_field=wf, say=ch.info,
+                        **boxes)
+        except BadNumber as bad:
+            raise arcpy.ExecuteError(str(bad))
+        t = tables(a, bool(cf))
+        texts = describe(a, bool(cf))
+        with _stage(messages, "writing output"):
+            arcpy.management.CopyFeatures(dests, outs["out_dests"])
+            _, back, oid_d = _read_input(outs["out_dests"], _COORD_GEOM,
+                                         None, None, [], messages,
+                                         context="destinations copy")
+            _extend_copy(outs["out_dests"], oid_d, back[oid_d],
+                         t["destinations"], messages)
+            _write_day_layer(outs["out_people"], sr, t["people"], "POINT",
+                             dict(texts["people"]), messages,
+                             "people points")
+            _write_day_layer(outs["out_daytrips"], sr, t["trips"],
+                             "POLYLINE", dict(texts["trips"]), messages,
+                             "trips (the first run) as lines")
+            _write_day_layer(outs["out_chain"], sr, t["chain"], "POINT",
+                             dict(texts["chain"]), messages,
+                             "rows of the chain")
+
+
+def _write_day_layer(out, sr, frame, shape, texts, messages, what):
+    """A NEW feature class for tool 7b (BACKLOG 534), written row by row:
+    POINT at x, y, or POLYLINE through x0 y0, x1 y1 and x2 y2 where
+    there is one. Whole numbers LONG, words TEXT, the rest DOUBLE, as
+    equipop.doors.daydoor.kind_of says."""
+    from equipop.doors.daydoor import kind_of
+    geo = ("x", "y") if shape == "POINT" else ("x0", "y0", "x1", "y1",
+                                               "x2", "y2")
+    names = [c for c in frame.columns if c not in geo]
+    txt = _refuse_shp_overflow(str(out), names)
+    if txt:
+        raise arcpy.ExecuteError(txt)
+    ws, name = os.path.split(str(out).replace("\\", "/"))
+    arcpy.management.CreateFeatureclass(ws, name, shape,
+                                        spatial_reference=sr)
+    kinds = {c: kind_of(c) for c in names}
+    for c in names:
+        if kinds[c] == "text":
+            width = max([16] + [len(str(v)) for v in frame[c]
+                                if v is not None])
+            arcpy.management.AddField(out, c, "TEXT", field_length=width,
+                                      field_alias=texts.get(c, "")[:255])
+        else:
+            arcpy.management.AddField(out, c, "LONG" if kinds[c] == "int"
+                                      else "DOUBLE",
+                                      field_alias=texts.get(c, "")[:255])
+
+    def value(v, kind):
+        # an empty text is "", not NULL, as in the QGIS door
+        missing = v is None or (isinstance(v, float) and v != v)
+        if kind == "text":
+            return "" if missing else str(v)
+        if missing:
+            return None
+        if kind == "int":
+            return int(v)
+        v = float(v)
+        return v if np.isfinite(v) else None
+
+    cols = [frame[c].to_numpy() for c in names]
+    pts = {c: frame[c].to_numpy(float) for c in geo}
+    field = "SHAPE@XY" if shape == "POINT" else "SHAPE@"
+    with arcpy.da.InsertCursor(out, [field] + names) as cur:
+        for i in range(len(frame)):
+            if shape == "POINT":
+                g = (float(pts["x"][i]), float(pts["y"][i]))
+            else:
+                line = [arcpy.Point(pts["x0"][i], pts["y0"][i]),
+                        arcpy.Point(pts["x1"][i], pts["y1"][i])]
+                if np.isfinite(pts["x2"][i]):
+                    line.append(arcpy.Point(pts["x2"][i], pts["y2"][i]))
+                g = arcpy.Polyline(arcpy.Array(line), sr)
+            cur.insertRow([g] + [value(col[i], kinds[c])
+                                 for col, c in zip(cols, names)])
+    messages.addMessage(f"Wrote {len(frame):,} {what} to {out}.")
+
+
 class ContinentalRasters:
     """BACKLOG 38. A folder of population rasters, at continental scale.
 
@@ -6308,6 +6623,7 @@ class Toolbox:
         # its '?' page and its tests. What Pro LISTS is `tools`: tool
         # 0 and tools 1 and 2, and 3 to 6 once tool 0 shows them.
         # v1.66.0, BACKLOG 515: machine 7, step 1 - Assignment, tool 7
+        # v1.69.0, BACKLOG 534: machine 7, step 2 - Day, tool 7b
         # v1.66.0, BACKLOG 517: each tool names its toolset in its own
         # self.category (equipop.doors.toolset.GROUPS is the table, a
         # test pins it). Tool 0 has none, so it stays at the top.
@@ -6316,7 +6632,7 @@ class Toolbox:
                           ContinentalRasters, PixelReach,
                           SpatialDemography,
                           WorldPopCatalogue, OsmCatalogue, FetchSelected,
-                          FolderInventory, Assignment]
+                          FolderInventory, Assignment, Day]
         self.tools = _shown_tools(self.all_tools)
         # two machines, one shared loader (v1.16). Friction/slope
         # stay DISTANCE INGREDIENTS on machine 1, not tools.

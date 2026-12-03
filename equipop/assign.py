@@ -177,6 +177,21 @@ def assign(origins: pd.DataFrame, destinations: pd.DataFrame, *,
     return Assignment(o, de, trips, runs, method)
 
 
+def split_groups(pop, m):
+    """Every origin's people as parties of m, the last one smaller:
+    (sizes, owner), in origin order. The one place this is done."""
+    sizes, owner = [], []
+    for i, p in enumerate(pop):
+        whole = int(p // m)
+        rest = p - whole * m
+        sizes.extend([m] * whole)
+        owner.extend([i] * whole)
+        if rest > EPS:
+            sizes.append(rest)
+            owner.append(i)
+    return np.asarray(sizes, float), np.asarray(owner, np.int64)
+
+
 def _check(v, what, row, allow_inf=False):
     bad = ~np.isfinite(v) if not allow_inf else np.isnan(v)
     if bad.any() or (v < 0).any():
@@ -319,16 +334,19 @@ class _Space:
 
     # -- the queue: "nearest" and "decay" ------------------------------
     def queue(self, pop, cap, m, method, rng_order, rng_choice):
+        sizes, owner = split_groups(pop, m)
+        (g, j, n, d), left = self.queue_parties(sizes, owner, cap, method,
+                                                rng_order, rng_choice)
+        return (owner[g], j, n, d), left
+
+    def queue_parties(self, sizes, owner, cap, method, rng_order,
+                      rng_choice):
+        """The queue over parties already formed: party g of `sizes`
+        people lives at origin owner[g]. Returns ((party, destination,
+        people, metres), room left). Tool 7 forms its parties here, in
+        queue(); tool 7b keeps them from one activity to the next
+        (BACKLOG 534)."""
         left = cap.astype(float).copy()
-        sizes, owner = [], []
-        for i, p in enumerate(pop):
-            whole = int(p // m)
-            rest = p - whole * m
-            sizes.extend([m] * whole)
-            owner.extend([i] * whole)
-            if rest > EPS:
-                sizes.append(rest)
-                owner.append(i)
         sizes = np.asarray(sizes, float)
         owner = np.asarray(owner, np.int64)
         out_i, out_j, out_n, out_d = [], [], [], []
@@ -362,7 +380,7 @@ class _Space:
                 take = min(need, left[j[k]])
                 left[j[k]] -= take
                 need -= take
-                out_i.append(i)
+                out_i.append(g)
                 out_j.append(j[k])
                 out_n.append(take)
                 out_d.append(d[k])

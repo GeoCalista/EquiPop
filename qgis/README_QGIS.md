@@ -77,7 +77,8 @@ a group by what it is for (since 1.66.0):
 
 **Tools 3 to 7 are hidden until you show them** (since 1.62.0): raster
 curation, spatial demography, the downloads from WorldPop and
-OpenStreetMap (5a to 5d), the folder inventory and tool 7. Run **0. Show or
+OpenStreetMap (5a to 5d), the folder inventory and tools 7 and 7b (7b, a
+day of activities, since 1.69.0). Run **0. Show or
 hide tools 3-7**, choose *All tools, 1 to 7*, and they appear at once
 (if not, restart QGIS). Run it again with *Only tools 1 and 2* to hide
 them. Hiding changes only the list: every tool stays installed, and a
