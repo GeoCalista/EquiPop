@@ -219,6 +219,16 @@ Manager, activate the clone, restart. Anything else -> the message
 window shows the package's own loud diagnostics; copy them to the
 maintainers (or to Claude) verbatim.
 
+**If Pro itself stops** ("Application has stopped working") while an
+EquiPop tool runs, the run's own messages are lost with it. From
+1.69.0 every run keeps a small note while it runs - which tool, each
+step it reaches, and the Python line Pro was on if it stops - in the
+folder `%APPDATA%\EquiPop`. Open Pro again and run any EquiPop tool:
+its messages begin with a warning that the last run did not finish,
+saying what it was doing, and the note is kept as
+`%APPDATA%\EquiPop\pro_stopped_run.txt`. Send that file with the
+report (BACKLOG 535).
+
 
 ## 6. Troubleshooting - the field-tested ladder (v1.14)
 

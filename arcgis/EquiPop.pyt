@@ -127,9 +127,200 @@ def _hms(sec):
 
 def _stage(messages, label, store=None):
     """Time one stage and report it, so a long run says WHERE the
-    time went instead of only how long it took in total."""
+    time went instead of only how long it took in total. The stage is
+    also the running note's next step (BACKLOG 535)."""
     from equipop.doors.report import stage
+    _note_step(label)
     return stage(_channel(messages), label, store)
+
+
+# ------------------------------------------------ the running note
+# BACKLOG 535. John, 3 December 2026: a second run of tool 1b, on
+# hexagons with two count fields, ended in Pro's own "Application has
+# stopped working" - "this should be made into a message not a crash".
+# Python cannot catch Pro dying: the run's own messages die with it,
+# and nothing said where. So every run keeps a small note while it
+# runs - what it is, each step it reaches, and (faulthandler) the
+# Python line Pro was on if Pro stops - and closes it with "finished".
+# A note without "finished" is a run Pro stopped, and the NEXT run
+# says so in its messages: the crash becomes a message one run late.
+# One note per Pro (its process number in the name), so two Pros open
+# at once never read each other's run as stopped.
+
+#: The last line of a note whose run ended - well, or with an error
+#: message, which is a message and not a crash.
+_FINISHED = "finished"
+
+#: The note of the run going on now: its open file, or None.
+_NOTE = {"file": None}
+
+
+def _note_dir():
+    """Where the notes are: EQUIPOP_PRO_NOTES if set, else beside
+    EquiPop's own settings - %APPDATA%\\EquiPop, where tool 0 keeps
+    settings.json - else in the temporary folder."""
+    d = os.environ.get("EQUIPOP_PRO_NOTES")
+    if d:
+        return d
+    base = os.environ.get("APPDATA")
+    if not base:
+        import tempfile
+        base = tempfile.gettempdir()
+    return os.path.join(base, "EquiPop")
+
+
+def _note_path():
+    """This Pro's note."""
+    return os.path.join(_note_dir(), f"pro_run_note_{os.getpid()}.txt")
+
+
+def _note_step(text):
+    """One line in the running note; the last one is where the run was
+    when Pro stopped. Never raises."""
+    f = _NOTE.get("file")
+    if f is None:
+        return
+    try:
+        f.write(f"{time.strftime('%H:%M:%S')} step: {text}\n")
+        f.flush()
+    except Exception:                                # pragma: no cover
+        pass
+
+
+def _say_stopped_runs(folder, messages):
+    """Each note a run left without "finished": Pro stopped during that
+    run. Say what it was doing, keep the note as pro_stopped_run.txt,
+    and go on - it is history, not this run. A finished note of an
+    earlier Pro is removed. A note still held open is a run going on in
+    another Pro, which Windows will not let anyone move: left alone."""
+    import glob
+    for path in sorted(glob.glob(os.path.join(folder,
+                                              "pro_run_note_*.txt"))):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()
+        except OSError:                              # pragma: no cover
+            continue
+        if any(ln.startswith(_FINISHED) for ln in lines):
+            try:
+                os.remove(path)
+            except OSError:                          # pragma: no cover
+                pass
+            continue
+        kept = os.path.join(folder, "pro_stopped_run.txt")
+        try:
+            os.replace(path, kept)
+        except OSError:
+            continue
+        if lines:
+            messages.addWarningMessage(_stopped_text(lines, kept))
+
+
+def _stopped_text(lines, kept):
+    """What a stopped run's note says, as one warning."""
+    what = lines[0].split("ArcGIS Pro: ", 1)[-1]
+    steps = [ln.split(" step: ", 1)[1] for ln in lines if " step: " in ln]
+    text = (f"The last EquiPop run in ArcGIS Pro did not finish: Pro "
+            f"itself stopped while it ran ({what}). Its last step: "
+            f"{steps[-1] if steps else 'none was reached'}.")
+    # faulthandler's own lines: "Fatal Python error: ..." or "Windows
+    # fatal exception: ...", then each thread, the one that failed
+    # headed "Current thread", its innermost call first
+    fatal = [i for i, ln in enumerate(lines) if i > 0
+             and " step: " not in ln and "fatal" in ln.lower()]
+    if fatal:
+        rest = lines[fatal[0]:]
+        cur = [i for i, ln in enumerate(rest)
+               if ln.startswith("Current thread")]
+        frames = []
+        for ln in rest[cur[0] + 1 if cur else 1:]:
+            if not ln.strip() or ln.startswith(("Thread ", "Extension")):
+                if frames:
+                    break
+                continue
+            if ln.strip().startswith('File "'):
+                frames.append(ln.strip())
+        ours = [ln for ln in frames
+                if "EquiPop.pyt" in ln or "equipop" in ln.lower()]
+        where = frames[:1] + [ln for ln in ours[:1] if ln not in frames[:1]]
+        text += (f" {lines[fatal[0]].strip()}"
+                 + (" at " + "; called from ".join(where) if where else "")
+                 + ".")
+    return (text + f" The note is kept as {kept} - send it with a "
+            "report. This run is not affected.")
+
+
+class _run_note:
+    """BACKLOG 535: the running note around one tool's run. Never stops
+    a run: a note that cannot be written is simply not kept."""
+
+    def __init__(self, label, messages):
+        self.label, self.messages = label, messages
+        self.file, self.armed, self.was = None, False, False
+
+    def __enter__(self):
+        if _NOTE.get("file") is not None:     # a tool run inside a run
+            return self
+        path = _note_path()
+        try:
+            _say_stopped_runs(os.path.dirname(path), self.messages)
+        except Exception:                            # pragma: no cover
+            pass
+        try:
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            f = open(path, "w", encoding="utf-8")
+            f.write(f"EquiPop toolbox {TOOLBOX_VERSION} in ArcGIS Pro: "
+                    f"{self.label}, started "
+                    f"{time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+            f.flush()
+        except Exception:
+            return self
+        self.file = _NOTE["file"] = f
+        try:
+            import faulthandler
+            self.was = faulthandler.is_enabled()
+            faulthandler.enable(file=f, all_threads=True)
+            self.armed = True
+        except Exception:                            # pragma: no cover
+            pass
+        return self
+
+    def __exit__(self, *exc):
+        if self.file is None:
+            return False
+        if self.armed:
+            try:
+                import faulthandler
+                import sys
+                faulthandler.disable()
+                if self.was and sys.__stderr__ is not None:
+                    faulthandler.enable(file=sys.__stderr__,
+                                        all_threads=True)
+            except Exception:                        # pragma: no cover
+                pass
+        try:
+            self.file.write(f"{_FINISHED} {time.strftime('%H:%M:%S')}\n")
+            self.file.close()
+        except Exception:                            # pragma: no cover
+            pass
+        _NOTE["file"] = None
+        return False
+
+
+def _noted(cls):
+    """Every tool's run inside its running note (BACKLOG 535). Wrapped
+    once, however often Pro builds the toolbox."""
+    run = cls.execute
+    if getattr(run, "_noted", False):
+        return cls
+
+    def execute(self, parameters, messages):
+        with _run_note(getattr(self, "label", cls.__name__), messages):
+            return run(self, parameters, messages)
+    execute._noted = True
+    execute.__doc__ = run.__doc__
+    cls.execute = execute
+    return cls
 
 
 _COORD_AUTO = "Auto (geometry if present)"
@@ -492,7 +683,11 @@ def _read_input(layer, coord_source, xf, yf, extra_fields, messages,
     desc = arcpy.Describe(layer)
     kind = _kind(desc)
     src = coord_source or _COORD_AUTO
-    extra = [f for f in extra_fields if f]
+    # BACKLOG 535: a field chosen in two boxes - tool 1b's count AND
+    # value field, say - is read once. Asked for twice, the fast reader
+    # refuses the repeated name and the row-by-row one returned the
+    # column twice its length.
+    extra = list(dict.fromkeys(f for f in extra_fields if f))
     _check_fields_exist(layer, extra, f"The {context}")
     _check_metric(desc, f"The {context}", auto_project)
 
@@ -514,7 +709,8 @@ def _read_input(layer, coord_source, xf, yf, extra_fields, messages,
         proj = (sr_used is not None
                 and str(getattr(desc.spatialReference, "type", ""))
                 == "Geographic")
-        data = _read_columns(layer, [oid, "SHAPE@X", "SHAPE@Y"] + extra,
+        data = _read_columns(layer, list(dict.fromkeys(
+                                 [oid, "SHAPE@X", "SHAPE@Y"] + extra)),
                              messages, sr=sr_used if proj else None,
                              context=context)
         if proj:
@@ -550,8 +746,7 @@ def _read_input(layer, coord_source, xf, yf, extra_fields, messages,
     xf, yf, how = _resolve_xy_fields(layer, xf, yf,
                                      f"The {context}")
     oid = desc.OIDFieldName if kind != "table" else None
-    read = [xf, yf] + extra + ([oid] if oid and oid not in
-                               ([xf, yf] + extra) else [])
+    read = list(dict.fromkeys([xf, yf] + extra + ([oid] if oid else [])))
     data = _read_columns(layer, read, messages, table=True,
                          context=context)
     data["x"] = _numeric(data[xf], xf, f"The {context}")
@@ -1691,12 +1886,8 @@ def _set_aliases(where, names, kw, messages):
     same rule as the run record, BACKLOG 348). And it may never fail a
     run: the results are written and verified before this starts.
     """
-    if not _in_container(where, (".gdb", ".sde")):
-        messages.addMessage(
-            "Field aliases - a description on each new field - need a "
-            "geodatabase target; this one cannot keep them. What each "
-            "column holds is in the [columns] lines above and in the "
-            "run manifest.")
+    where_said = "in the [columns] lines above and in the run manifest"
+    if not _keeps_aliases(where, messages, where_said):
         return
     try:
         from equipop.describe import describe_all
@@ -1706,9 +1897,29 @@ def _set_aliases(where, names, kw, messages):
             f"Field descriptions could not be prepared ({exc}); the "
             "results are complete.")
         return
+    _alias_each(where, {field: said.get(key)
+                        for key, field in names.items()}, messages,
+                where_said)
+
+
+def _keeps_aliases(where, messages, where_said=None):
+    """A geodatabase keeps aliases; any other target is told so once
+    (BACKLOG 410)."""
+    if _in_container(where, (".gdb", ".sde")):
+        return True
+    messages.addMessage(
+        "Field aliases - a description on each new field - need a "
+        "geodatabase target; this one cannot keep them."
+        + (f" What each column holds is {where_said}." if where_said
+           else ""))
+    return False
+
+
+def _alias_each(where, texts, messages, where_said=None):
+    """Each field's alias set after the results are written, the first
+    refusal ending the aliases and never the run (BACKLOG 410)."""
     done = 0
-    for key, field in names.items():
-        text = said.get(key)
+    for field, text in texts.items():
         if not text:
             continue
         if len(text) > 255:                      # a geodatabase's limit
@@ -1721,13 +1932,53 @@ def _set_aliases(where, names, kw, messages):
             messages.addWarningMessage(
                 f"Field aliases could not be set ({exc}) - the results "
                 "are complete and verified; only the descriptions in "
-                "the table header are missing. They are in the "
-                "[columns] lines above and in the run manifest.")
+                "the table header are missing."
+                + (f" They are {where_said}." if where_said else ""))
             return
     if done:
         messages.addMessage(
             f"{done} field(s) carry a description as their alias - "
             "Pro shows it in the table header.")
+
+
+def _new_feature_class(out, shape, sr, messages):
+    """A NEW feature class that a tool then writes row by row - 1b's
+    hexagons, tool 7's trips, tool 7b's layers (BACKLOG 535).
+
+    An output of that name is DELETED FIRST, as the older tools'
+    outputs are, and the run says so; one that cannot be deleted - open
+    in a map, or held by another program - stops the run with a
+    message. The first 1.69.0 builds called CreateFeatureclass over it
+    instead; John's second run of 1b went to the first one's output,
+    open in the map, and Pro itself stopped (3 December 2026). Whether
+    that was the cause is not known - 535 says what was and was not
+    found."""
+    if _target_exists(out):
+        _note_step(f"deleting the old {out}")
+        try:
+            arcpy.management.Delete(out)
+        except Exception as exc:
+            first = (str(exc).strip().splitlines()
+                     or [exc.__class__.__name__])[0]
+            raise arcpy.ExecuteError(
+                f"{out} already exists and could not be replaced "
+                f"({first}). It may be open in a map or in another "
+                "program: remove it from the map, or give the output a "
+                "new name, and run again.")
+        messages.addMessage(f"{out} existed and was replaced.")
+    _note_step(f"creating {out}")
+    ws, name = os.path.split(str(out).replace("\\", "/"))
+    arcpy.management.CreateFeatureclass(ws, name, shape,
+                                        spatial_reference=sr)
+
+
+def _aliases_after(out, texts, names, messages):
+    """The new writers' aliases, after their rows: AddField gets none,
+    and only a geodatabase gets any (BACKLOG 410's rule, which 1.69.0's
+    writers broke by giving every AddField an alias on any target)."""
+    _note_step(f"field aliases on {out}")
+    if _keeps_aliases(out, messages):
+        _alias_each(out, {c: texts.get(c) for c in names}, messages)
 
 
 def _add_columns(layer, oid, sub, fresh, messages):
@@ -5033,22 +5284,21 @@ def _sr_text(sr):
 def _write_hexagons(out, sr, hx, table, texts, messages):
     """The hexagons as a NEW polygon feature class (BACKLOG 533):
     Hexagon - the id, H3's index or q|r - and then the results, written
-    row by row as tool 7's trips are."""
+    row by row as tool 7's trips are; an old output of the name deleted
+    first, and the aliases set last (BACKLOG 535)."""
     order = list(table.columns)
     names = ["Hexagon"] + order
     txt = _refuse_shp_overflow(str(out), names)
     if txt:
         raise arcpy.ExecuteError(txt)
-    ws, name = os.path.split(str(out).replace("\\", "/"))
-    arcpy.management.CreateFeatureclass(ws, name, "POLYGON",
-                                        spatial_reference=sr)
+    _new_feature_class(out, "POLYGON", sr, messages)
+    _note_step(f"adding {len(names)} fields to {out}")
     width = max([1] + [len(str(h)) for h in hx.ids])
     arcpy.management.AddField(out, "Hexagon", "TEXT",
-                              field_length=max(16, width),
-                              field_alias=texts.get("Hexagon", "")[:255])
+                              field_length=max(16, width))
     for c in order:
-        arcpy.management.AddField(out, c, "DOUBLE",
-                                  field_alias=texts.get(c, "")[:255])
+        arcpy.management.AddField(out, c, "DOUBLE")
+    _note_step(f"writing {len(hx.ids):,} hexagons to {out}")
     cols = {c: table[c].to_numpy(float) for c in order}
     with arcpy.da.InsertCursor(out, ["SHAPE@"] + names) as cur:
         for j, (hid, ring) in enumerate(zip(hx.ids, hx.rings)):
@@ -5059,6 +5309,7 @@ def _write_hexagons(out, sr, hx, table, texts, messages):
                 for c in order])
     messages.addMessage(f"Wrote {len(hx.ids):,} hexagons with their "
                         f"results to {out}.")
+    _aliases_after(out, texts, names, messages)
 
 
 def _area_rings(layer, sr, name_field, level_field):
@@ -5320,15 +5571,16 @@ def _extend_copy(out, oid, ids, frame, messages, text_columns=()):
 
 def _write_trips(out, sr, trips, o, d, texts, messages):
     """The trips of the first run, as straight lines from the people
-    point to the destination, written row by row (BACKLOG 515)."""
-    ws, name = os.path.split(str(out).replace("\\", "/"))
-    arcpy.management.CreateFeatureclass(ws, name, "POLYLINE",
-                                        spatial_reference=sr)
-    for f, kind in (("Origin", "LONG"), ("Dest", "LONG"),
-                    ("People", "DOUBLE"), ("Metres", "DOUBLE"),
-                    ("Minutes", "DOUBLE")):
-        arcpy.management.AddField(out, f, kind,
-                                  field_alias=texts.get(f, "")[:255])
+    point to the destination, written row by row (BACKLOG 515); an old
+    output of the name deleted first, and the aliases set last (BACKLOG
+    535)."""
+    fields = (("Origin", "LONG"), ("Dest", "LONG"), ("People", "DOUBLE"),
+              ("Metres", "DOUBLE"), ("Minutes", "DOUBLE"))
+    _new_feature_class(out, "POLYLINE", sr, messages)
+    _note_step(f"adding {len(fields)} fields to {out}")
+    for f, kind in fields:
+        arcpy.management.AddField(out, f, kind)
+    _note_step(f"writing {len(trips):,} trips to {out}")
     ox, oy = np.asarray(o["x"], float), np.asarray(o["y"], float)
     dx, dy = np.asarray(d["x"], float), np.asarray(d["y"], float)
     with arcpy.da.InsertCursor(out, ["SHAPE@", "Origin", "Dest",
@@ -5344,6 +5596,7 @@ def _write_trips(out, sr, trips, o, d, texts, messages):
                            float(row.Minutes)])
     messages.addMessage(f"Wrote {len(trips):,} trips (the first run) as "
                         f"lines to {out}.")
+    _aliases_after(out, texts, [f for f, _ in fields], messages)
 
 
 class Day:
@@ -5608,7 +5861,8 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
     """A NEW feature class for tool 7b (BACKLOG 534), written row by row:
     POINT at x, y, or POLYLINE through x0 y0, x1 y1 and x2 y2 where
     there is one. Whole numbers LONG, words TEXT, the rest DOUBLE, as
-    equipop.doors.daydoor.kind_of says."""
+    equipop.doors.daydoor.kind_of says. An old output of the name is
+    deleted first, and the aliases set last (BACKLOG 535)."""
     from equipop.doors.daydoor import kind_of
     geo = ("x", "y") if shape == "POINT" else ("x0", "y0", "x1", "y1",
                                                "x2", "y2")
@@ -5616,20 +5870,18 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
     txt = _refuse_shp_overflow(str(out), names)
     if txt:
         raise arcpy.ExecuteError(txt)
-    ws, name = os.path.split(str(out).replace("\\", "/"))
-    arcpy.management.CreateFeatureclass(ws, name, shape,
-                                        spatial_reference=sr)
+    _new_feature_class(out, shape, sr, messages)
+    _note_step(f"adding {len(names)} fields to {out}")
     kinds = {c: kind_of(c) for c in names}
     for c in names:
         if kinds[c] == "text":
             width = max([16] + [len(str(v)) for v in frame[c]
                                 if v is not None])
-            arcpy.management.AddField(out, c, "TEXT", field_length=width,
-                                      field_alias=texts.get(c, "")[:255])
+            arcpy.management.AddField(out, c, "TEXT", field_length=width)
         else:
             arcpy.management.AddField(out, c, "LONG" if kinds[c] == "int"
-                                      else "DOUBLE",
-                                      field_alias=texts.get(c, "")[:255])
+                                      else "DOUBLE")
+    _note_step(f"writing {len(frame):,} {what} to {out}")
 
     def value(v, kind):
         # an empty text is "", not NULL, as in the QGIS door
@@ -5659,6 +5911,7 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
             cur.insertRow([g] + [value(col[i], kinds[c])
                                  for col, c in zip(cols, names)])
     messages.addMessage(f"Wrote {len(frame):,} {what} to {out}.")
+    _aliases_after(out, texts, names, messages)
 
 
 class ContinentalRasters:
@@ -7355,3 +7608,8 @@ class ValueStatistics:
                   auto_project=_flag(pm, "autoproj"),
                   table_crs=_sr_of(pm.get("tablecrs")),   # 329
                   short_names=_flag(pm, "shortnames"))
+
+
+# BACKLOG 535: every tool runs inside its running note - see _run_note.
+for _tool in Toolbox().all_tools:
+    _noted(_tool)

@@ -1,0 +1,313 @@
+# -*- coding: utf-8 -*-
+"""BACKLOG 535: Pro's new feature classes, and the running note.
+
+John, 3 December 2026, the 1.69.0 try build in ArcGIS Pro: tool 1b on
+hexagons ran; run again to the same output - open in the map - with two
+count fields, Pro itself stopped ("Application has stopped working"),
+and "this should be made into a message not a crash".
+
+What was found, with no Pro here to reproduce it: the count and value
+fields change nothing in what Python does but the number of fields
+Pro writes - the same calculation these tests run - so the stop was
+inside Pro's writing. The three writers new in 1.69.0 (1b's hexagons,
+tool 7's trips, tool 7b's layers) wrote differently from every older
+tool in two ways, and both are now the older tools' way:
+
+  * an output of the name was not deleted first: CreateFeatureclass
+    was called over it, where the older tools delete it and say so;
+  * every AddField carried an alias, on any target, before the rows -
+    where BACKLOG 410's rule is: after the rows, on a geodatabase
+    only, and never failing the run.
+
+And because a crash cannot be caught, every run keeps a note while it
+runs; one Pro stopped is reported by the next run.
+"""
+import os
+import subprocess
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from test_arcgis_stub import _install_fake_arcpy, _load_pyt, _Messages
+from test_areas_doors import _pro_hex, _pro_run
+
+from equipop.doors import areasdoor as D
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GDB = r"C:\Data\town.gdb\hex"
+KEY = "C:/Data/town.gdb/hex"
+
+
+def _first_run(out=GDB):
+    """1b on own hexagons with no count or value field - John's first
+    run, which worked."""
+    tool, state, msg, vals = _pro_hex(D.HEX_LABELS[1], out_areas=out,
+                                      areapeople=None, areacounts=None,
+                                      areavalues=None)
+    _pro_run(tool, msg, **vals)
+    return tool, state, msg, vals
+
+
+# ------------------------------------------- an output of the same name
+def test_a_second_run_to_the_same_name_replaces_the_first_and_says_so():
+    """The second run - two count fields now - writes over the first
+    one's output, as the older tools do: deleted first, and said.
+
+    BROKEN WITH: _new_feature_class without its Delete. The simulator,
+    stricter than Pro, refuses a feature class made over another."""
+    tool, state, msg, vals = _first_run()
+    first = state["created"][KEY]
+    assert "T_old" not in first.columns
+    again = _Messages()
+    vals.update(areacounts="old;inc", areavalues="inc")
+    _pro_run(tool, again, **vals)
+    got = state["created"][KEY]
+    assert {"T_old", "R_old", "T_inc", "Mean_inc"} <= set(got.columns)
+    assert len(got) == len(first)
+    assert any(f"{GDB} existed and was replaced" in m for m in again.log)
+
+
+def test_an_output_that_cannot_be_replaced_stops_with_a_message():
+    """Open in a map, or held by another program: Delete is refused,
+    and the run stops with a message that says what to do - not
+    inside Pro.
+
+    BROKEN WITH: the try around Delete removed (the refusal then
+    arrives as arcpy's own error, with no advice)."""
+    tool, state, msg, vals = _first_run()
+    state["delete_refused"] = {KEY}
+    with pytest.raises(Exception, match="could not be replaced") as e:
+        _pro_run(tool, _Messages(), **vals)
+    assert "remove it from the map" in str(e.value)
+    assert "new name" in str(e.value)
+
+
+# ------------------------------------------------------------- aliases
+def test_1b_s_aliases_come_after_the_rows_and_only_on_a_geodatabase():
+    """BACKLOG 410's rule for the new writers: AddField gets no alias;
+    after the rows, a geodatabase gets each field's description; any
+    other target is told once that it cannot keep them.
+
+    BROKEN WITH: field_alias given to AddField again (alias_at_add)."""
+    tool, state, msg, vals = _first_run()
+    assert not state.get("alias_at_add")
+    al = state["aliases_of"][KEY]
+    words = D.describe((), (), D.DEFAULT_STATS)
+    assert al["Hexagon"] == words["Hexagon"] and al["N"] == words["N"]
+    assert any("carry a description as their alias" in m for m in msg.log)
+
+    tool, state, msg, vals = _first_run(out="memory/h")
+    assert not state.get("alias_at_add")
+    assert not state.get("aliases_of")
+    assert any("need a geodatabase target" in m for m in msg.log)
+
+
+def test_a_refused_alias_costs_the_description_never_the_run():
+    """BROKEN WITH: the try around AlterField removed."""
+    tool, state, msg, vals = _pro_hex(D.HEX_LABELS[1], out_areas=GDB,
+                                      areapeople=None)
+    state["alias_refused"] = True
+    _pro_run(tool, msg, **vals)
+    assert len(state["created"][KEY]) > 0
+    assert any("aliases could not be set" in m.lower() for m in msg.log)
+
+
+def _writers(pyt):
+    """Tool 7's trips and tool 7b's layers, written directly."""
+    sr = pyt.arcpy.SpatialReference(3006)
+    trips = pd.DataFrame({"Origin": [1], "Dest": [1], "People": [2.0],
+                          "Metres": [100.0], "Minutes": [1.2]})
+    o, d = {"x": [0.0], "y": [0.0]}, {"x": [100.0], "y": [0.0]}
+    day = pd.DataFrame({"x": [0.0], "y": [0.0], "Home": [1],
+                        "Who": ["workers"], "People": [2.0]})
+    return {
+        "trips": lambda out, msg: pyt._write_trips(
+            out, sr, trips, o, d, {"Origin": "the people point",
+                                   "Minutes": "minutes there"}, msg),
+        "day": lambda out, msg: pyt._write_day_layer(
+            out, sr, day, "POINT", {"Home": "the people point",
+                                    "Who": "the group"}, msg,
+            "people points")}
+
+
+@pytest.mark.parametrize("which", ["trips", "day"])
+def test_tool_7_and_7b_write_their_layers_the_same_way(which):
+    """The same two rules for the other new writers: an old output of
+    the name deleted first and said, a refused delete a message, and
+    the aliases after the rows on a geodatabase only.
+
+    BROKEN WITH: either writer calling CreateFeatureclass itself, or
+    giving AddField an alias."""
+    state = _install_fake_arcpy(pd.DataFrame({"OBJECTID": [1],
+                                              "SHAPE@X": [0.0],
+                                              "SHAPE@Y": [0.0]}))
+    pyt = _load_pyt()
+    write = _writers(pyt)[which]
+    msg = _Messages()
+    write(GDB, msg)
+    write(GDB, msg)
+    assert any(f"{GDB} existed and was replaced" in m for m in msg.log)
+    assert not state.get("alias_at_add")
+    assert state["aliases_of"][KEY]
+    assert len(state["created"][KEY]) == 1
+    state["delete_refused"] = {KEY}
+    with pytest.raises(Exception, match="could not be replaced"):
+        write(GDB, _Messages())
+    write("C:/Data/town.gpkg/main.out", msg)
+    assert "C:/Data/town.gpkg/main.out" not in state["aliases_of"]
+
+
+# ------------------------------------------------------ the running note
+def _note(tmp_path, monkeypatch):
+    """This Pro's note, in a folder of the test's own."""
+    folder = tmp_path / "EquiPop"
+    monkeypatch.setenv("EQUIPOP_PRO_NOTES", str(folder))
+    return folder / f"pro_run_note_{os.getpid()}.txt"
+
+
+def test_every_tool_runs_inside_the_note():
+    """BROKEN WITH: the loop at the end of the toolbox removed."""
+    _install_fake_arcpy(pd.DataFrame({"OBJECTID": [1]}))
+    pyt = _load_pyt()
+    every = pyt.Toolbox().all_tools
+    assert len(every) >= 13
+    assert all(getattr(t.execute, "_noted", False) for t in every)
+
+
+def test_a_run_leaves_a_finished_note_with_its_steps(tmp_path,
+                                                     monkeypatch):
+    """What ran, each step it reached, and "finished" at the end - and
+    faulthandler as it was before the run.
+
+    BROKEN WITH: the finished line not written."""
+    import faulthandler
+    before = faulthandler.is_enabled()
+    path = _note(tmp_path, monkeypatch)
+    _first_run()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert "1b. Summaries by area" in lines[0]
+    assert any("step: writing output" in ln for ln in lines)
+    assert any(f"step: writing" in ln and "hexagons" in ln for ln in lines)
+    assert lines[-1].startswith("finished")
+    assert faulthandler.is_enabled() == before
+
+
+def test_a_run_that_stops_with_a_message_still_finishes_its_note(
+        tmp_path, monkeypatch):
+    """An error message is a message, not a crash."""
+    path = _note(tmp_path, monkeypatch)
+    tool, state, msg, vals = _pro_hex(D.HEX_LABELS[0])
+    with pytest.raises(Exception, match="Choose the areas layer"):
+        _pro_run(tool, msg, **vals)
+    assert path.read_text(encoding="utf-8").splitlines()[-1] \
+        .startswith("finished")
+
+
+_CRASH = r"""
+import faulthandler, sys
+sys.path.insert(0, sys.argv[1])
+import pandas as pd
+from test_arcgis_stub import _install_fake_arcpy, _load_pyt, _Messages
+_install_fake_arcpy(pd.DataFrame({"OBJECTID": [1]}))
+pyt = _load_pyt()
+
+def _write_hexagons_stand_in():
+    pyt._note_step("writing 3 hexagons to C:/Data/town.gdb/hex")
+    faulthandler._sigsegv()
+
+with pyt._run_note("1b. Summaries by area", _Messages()):
+    _write_hexagons_stand_in()
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason=(
+    "crashing a process on a Windows runner can wait on an error "
+    "dialog; the note's Windows half is CPython's own faulthandler"))
+def test_a_run_pro_stopped_is_reported_by_the_next_run(tmp_path,
+                                                       monkeypatch):
+    """A process that dies inside a run - as Pro did - leaves a note
+    with no "finished": the step it reached and, from faulthandler,
+    the Python line. The next run says so in its messages, keeps the
+    note as pro_stopped_run.txt, and runs.
+
+    BROKEN WITH: faulthandler not pointed at the note (no line), or
+    _say_stopped_run not called (no message)."""
+    path = _note(tmp_path, monkeypatch)
+    r = subprocess.run([sys.executable, "-c", _CRASH, HERE],
+                       env=dict(os.environ,
+                                EQUIPOP_PRO_NOTES=str(path.parent)),
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode != 0
+    [child] = [p for p in path.parent.glob("pro_run_note_*.txt")
+               if p != path]                        # the child's own
+    left = child.read_text(encoding="utf-8")
+    assert "finished" not in left and "_write_hexagons_stand_in" in left
+
+    tool, state, msg, vals = _first_run()
+    said = [m for m in msg.log if "did not finish" in m]
+    assert len(said) == 1
+    s = said[0]
+    assert "1b. Summaries by area" in s
+    assert "writing 3 hexagons to C:/Data/town.gdb/hex" in s
+    assert "Segmentation fault" in s and "_write_hexagons_stand_in" in s
+    kept = path.parent / "pro_stopped_run.txt"
+    assert kept.exists() and str(kept) in s and not child.exists()
+    assert path.read_text(encoding="utf-8").splitlines()[-1] \
+        .startswith("finished")
+    # said once: the run after that one has nothing to report
+    tool, state, msg, vals = _first_run()
+    assert not [m for m in msg.log if "did not finish" in m]
+
+
+def test_a_note_that_cannot_be_written_never_stops_a_run(tmp_path,
+                                                         monkeypatch):
+    """BROKEN WITH: the try around opening the note removed."""
+    blocker = tmp_path / "not_a_folder"
+    blocker.write_text("x")
+    monkeypatch.setenv("EQUIPOP_PRO_NOTES", str(blocker))
+    tool, state, msg, vals = _first_run()
+    assert len(state["created"][KEY]) > 0
+
+
+# ------------------------------------------- one field in two boxes
+def test_a_field_chosen_as_a_count_and_as_a_value_is_read_once():
+    """inc as a count field AND a value field: its sum and its mean.
+    Read twice, the fast reader refused the repeated name and the
+    row-by-row reader returned the column at twice its length - a
+    Python error in the run, about lengths, that said nothing useful.
+
+    BROKEN WITH: the read list not de-duplicated in _read_input."""
+    tool, state, msg, vals = _pro_hex(D.HEX_LABELS[1], out_areas=GDB,
+                                      areacounts="inc", areavalues="inc")
+    _pro_run(tool, msg, **vals)
+    got = state["created"][KEY]
+    assert {"T_inc", "R_inc", "Mean_inc", "Med_inc"} <= set(got.columns)
+    assert not any("fast reader refused" in m for m in msg.log)
+
+
+def test_a_note_another_pro_still_holds_is_left_alone(tmp_path,
+                                                      monkeypatch):
+    """Two Pros open at once: the other's run is going on, its note has
+    no "finished" yet, and Windows will not let it be moved. It is not
+    reported as stopped, and it stays where it is.
+
+    BROKEN WITH: a refused move reported anyway."""
+    path = _note(tmp_path, monkeypatch)
+    path.parent.mkdir(parents=True)
+    other = path.parent / "pro_run_note_999999.txt"
+    other.write_text("EquiPop toolbox 1.69.0 in ArcGIS Pro: 7b. A day, "
+                     "started 2026-12-03 22:40:00\n22:40:01 step: "
+                     "calculating\n", encoding="utf-8")
+    real = os.replace
+
+    def held(src, dst):
+        if str(src) == str(other):
+            raise PermissionError(32, "being used by another process")
+        return real(src, dst)
+    monkeypatch.setattr(os, "replace", held)
+    tool, state, msg, vals = _first_run()
+    assert not [m for m in msg.log if "did not finish" in m]
+    assert other.exists()
+    assert not (path.parent / "pro_stopped_run.txt").exists()
