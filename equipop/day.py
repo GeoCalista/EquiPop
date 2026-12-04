@@ -5,51 +5,59 @@ ruling R-65; PROPOSALS.md section 3, "AGREED 22-23 NOVEMBER 2026").
 Tool 7 sends people to ONE kind of place. Tool 7b gives them a DAY, built
 one activity per run, in the order of priority:
 
-  TIER 1, a necessity - work, school. From home, as tool 7 does: groups
+  TIER 1, a necessity - work, school. From home, as tool 7 does: agents
       in one random queue (or the closest pairs first), each taking the
       nearest place with room or drawing by distance decay. It has hours,
-      from a start time, and may have a break; it becomes the group's
-      ANCHOR for the day. T1_Stat says none (not in a tier-1 group: at
+      from a start time, and may have a break; it becomes the agent's
+      ANCHOR for the day. T1_Stat says none (not in a tier-1 activity: at
       home all day), met, or unmet - sought a place and found every one
-      within reach full, which is the shortage. A group has at most one
-      tier-1 place a day.
+      within reach full, which is the shortage. An agent has at most one
+      tier-1 place a day, and tier 1 comes before any stop (John, 4
+      December 2026: "yes, refuse!").
   TIERS 2 AND 3, a service and recreation - a STOP inserted between two
-      anchors, in a time slot. It goes from where the group is when its
+      anchors, in a time slot. It goes from where the agent is when its
       free time in the slot begins to where it must be when it ends -
       home to home in the evening, work to home on the way home, work to
       work in the lunch break - and costs the DETOUR:
           extra metres = |previous X| + |X next| - |previous next|.
-      The whole trip and the stay must fit in that free time. A group
+      The whole trip and the stay must fit in that free time. An agent
       takes the place with room and the smallest detour, or draws by the
       detour's decay, or the closest pairs go first. A stop that is met,
       unmet (every place that fits is full) or out of time (no place fits
       in the time there is) is said so.
 
 THE TIMETABLE (John, 3 December 2026: "A timetable"). Each stop is made as
-early as the group's free time in its slot allows, and leaves the group
+early as the agent's free time in its slot allows, and leaves the agent
 where its trip ends; a later activity uses the free time that is left,
 from there. One stop per trip between two anchors: the longest chain of
 a day is home - tier-1 place - one stop - home.
 
-WHERE A GROUP IS (John, 3 December 2026): at its tier-1 place from the
+WHERE AN AGENT IS (John, 3 December 2026): at its tier-1 place from the
 start to the end of its hours, the break included, and at home at any
 other time. THE WAY TO AND FROM THE TIER-1 PLACE TAKES NO TIME here - it
 varies between days and with congestion - so a slot that starts when the
 hours end holds the way home (work - stop - home), and a slot that
 starts later starts at home. Travel time is counted only inside a slot.
 
-DAYS. Every group lives a weekday and a weekend day. Each activity names
+AGENTS (John, 4 December 2026: "Agent is my favourite"). The people of
+a point travel in AGENTS of a given size, 10 by default; Agent numbers
+them from 1 at each point. An agent that finds room for only some of
+its people splits in two: both keep the agent's number, and Part tells
+them apart. Who is something else - the kind of people a point holds,
+children or workers - and an activity names the kinds that take part.
+
+DAYS. Every agent lives a weekday and a weekend day. Each activity names
 the days it happens on; each day has its own queue and its own places (a
 capacity is per day), and the summaries of an activity on both weigh
 them 5:2, as a week.
 
 RUNS are possible worlds (John, 3 December 2026): run r of an activity
 continues run r of the activity before, with its own seed stream, so a
-group's day holds together within a run and the runs show how much the
+agent's day holds together within a run and the runs show how much the
 outcome depends on chance. Flows are not offered here (John: "Not yet").
 
 Distances are straight lines in metres, as in tool 7; minutes are metres
-at each group's speed. Every number drawn is simulated, and labelled so.
+at each agent's speed. Every number drawn is simulated, and labelled so.
 """
 
 from __future__ import annotations
@@ -62,11 +70,11 @@ import pandas as pd
 
 from .assign import EPS, _Space, _nanmean, _nanspread, split_groups
 
-#: the two days every group lives
+#: the two days every agent lives
 DAYS = ("weekday", "weekend")
 #: a week: five weekdays and two weekend days
 WEIGHT = {"weekday": 5.0, "weekend": 2.0}
-#: how a group chooses; flows are not offered in a day (John: "Not yet")
+#: how an agent chooses; flows are not offered in a day (John: "Not yet")
 METHODS = ("nearest", "decay", "closest")
 #: the two anchors
 HOME, TIER1 = "home", "tier 1"
@@ -77,7 +85,7 @@ DAY_END = 24 * 60.0
 
 #: the chain's own columns, named once (shapefiles keep 10 characters);
 #: x and y are the home, which a door writes as the point
-BASE = ("Home", "Group", "Part", "Run", "Day", "People", "Who", "Speed",
+BASE = ("Home", "Agent", "Part", "Run", "Day", "People", "Who", "Speed",
         "Acts")
 T1 = ("T1_Stat", "T1_X", "T1_Y", "T1_From", "T1_To", "T1_BrkAt",
       "T1_BrkLen", "T1_Metres")
@@ -93,7 +101,7 @@ def stop_columns(k: int) -> tuple:
 
 
 def name_of(v) -> str:
-    """A group's name as text: a code read as the number 2.0 is "2", as
+    """A Who value as text: a code read as the number 2.0 is "2", as
     typed in "who takes part"; nothing is ""."""
     if v is None:
         return ""
@@ -150,14 +158,14 @@ class Activity:
 def start(people: pd.DataFrame, *, population=None, who=None,
           group_size: float = 10.0, runs: int = 20, speed_kmh=5.0,
           x: str = "x", y: str = "y") -> pd.DataFrame:
-    """The chain before any activity: every point's people in groups of
-    `group_size` (the last one smaller), each living a weekday and a
-    weekend day in every run, at home all day.
+    """The chain before any activity: every point's people as AGENTS of
+    `group_size` people (the last one smaller), each living a weekday
+    and a weekend day in every run, at home all day.
 
     `population` and `who` are column names of `people`, arrays, or
-    None (one person per point; no groups named). `speed_kmh` is one
+    None (one person per point; no kinds of people named). `speed_kmh` is one
     speed or one per point. Home counts the points from 1, as a GIS
-    table shows them; a point with no people has no group.
+    table shows them; a point with no people has no agent.
     """
     n = len(people)
     hx = people[x].to_numpy(float)
@@ -175,7 +183,7 @@ def start(people: pd.DataFrame, *, population=None, who=None,
     if (~np.isfinite(speed)).any() or (speed <= 0).any():
         raise ValueError("the speed is in km/h, above 0")
     if not group_size > 0:
-        raise ValueError("a group is above 0 people")
+        raise ValueError("an agent is above 0 people")
     runs = int(runs)
     if runs < 1:
         raise ValueError("at least one run")
@@ -190,7 +198,7 @@ def start(people: pd.DataFrame, *, population=None, who=None,
     for r in range(1, runs + 1):
         for d in DAYS:
             blocks.append(pd.DataFrame({
-                "Home": owner + 1, "Group": count + 1, "Part": 1,
+                "Home": owner + 1, "Agent": count + 1, "Part": 1,
                 "Run": r, "Day": d, "People": sizes,
                 "Who": names[owner], "Speed": speed[owner], "Acts": 0,
                 "x": hx[owner], "y": hy[owner]}, index=range(g)))
@@ -208,13 +216,14 @@ def takes_part(chain: pd.DataFrame, values=()) -> np.ndarray:
     if not values:
         return np.ones(len(chain), bool)
     if not chain["Who"].astype(str).str.strip().ne("").any():
-        raise ValueError("no group was named when the chain started, so "
-                         "there is nobody to choose by name")
+        raise ValueError("no kind of people (Who) was named when the chain "
+                         "started, so there is nobody to choose by "
+                         "name")
     mask = chain["Who"].astype(str).str.strip().isin(values).to_numpy()
     if not mask.any():
         known = sorted(set(chain["Who"].astype(str)) - {""})
         raise ValueError("nobody is in " + ", ".join(values)
-                         + "; the groups are " + ", ".join(known[:12]))
+                         + "; the Who values are " + ", ".join(known[:12]))
     return mask
 
 
@@ -241,8 +250,23 @@ def tier1(chain: pd.DataFrame, destinations: pd.DataFrame, *,
     if clash.any():
         raise ValueError(
             f"{_people(chain, clash)} people taking part already have a "
-            "tier-1 place on these days - a group has one tier-1 place a "
+            "tier-1 place on these days - an agent has one tier-1 place a "
             "day; run this for the others only")
+    stopped = np.zeros(len(chain), bool)
+    for s in range(1, stops_done(chain) + 1):
+        stat = chain[f"S{s}_Stat"].fillna("none").astype(str).str.strip()
+        stopped |= ~stat.isin(["none", ""]).to_numpy()
+    late = part & stopped
+    if late.any():
+        # BACKLOG 536, the review of 3 December (a); John, 4 December
+        # 2026: "yes, refuse!". A stop is placed in the day its anchors
+        # make; a tier-1 place added after it would leave it inside the
+        # hours, and both "met".
+        raise ValueError(
+            f"{_people(chain, late)} people taking part have already "
+            "taken part in a stop on these days - tier 1 comes first: "
+            "run every tier-1 activity before any stop, from the people "
+            "layer or from the chain written before the first stop")
     if not 0 <= begin < DAY_END:
         raise ValueError("tier 1 starts between 00:00 and 24:00")
     if (hours[part] <= 0).any():
@@ -298,7 +322,7 @@ def tier1(chain: pd.DataFrame, destinations: pd.DataFrame, *,
     met = jj >= 0
     at = np.maximum(jj, 0)
     none = np.full(len(src), np.nan)
-    chain2 = _merge(chain, src, {
+    chain2, made = _merge(chain, src, {
         "People": np.array([o[2] for o in out], float),
         "T1_Stat": np.where(met, "met", "unmet").astype(object),
         "T1_X": np.where(met, dx[at], np.nan),
@@ -310,7 +334,8 @@ def tier1(chain: pd.DataFrame, destinations: pd.DataFrame, *,
                              np.nan),
         "T1_BrkLen": np.where(met & (break_at is not None), brk, np.nan),
         "T1_Metres": np.where(met, [o[3] for o in out] or none, np.nan)})
-    return Activity(chain2, *rec.tables(cap), _trips(chain2, 0, days),
+    return Activity(chain2, *rec.tables(cap),
+                    _trips(chain2, 0, days, made),
                     tier=1, stop=0, days=days, runs=len(rec.runs),
                     method=method)
 
@@ -448,14 +473,15 @@ def stop(chain: pd.DataFrame, destinations: pd.DataFrame, *,
     upd.update(vals)
     upd[cols[7]], upd[cols[8]] = frm, to
     del met
-    chain2 = _merge(base, src, upd)
-    return Activity(chain2, *rec.tables(cap), _trips(chain2, k, days),
+    chain2, made = _merge(base, src, upd)
+    return Activity(chain2, *rec.tables(cap),
+                    _trips(chain2, k, days, made),
                     tier=tier, stop=k, days=days, runs=len(rec.runs),
                     method=method)
 
 
 class _Options:
-    """What one group can do in a slot: each destination it can reach
+    """What one agent can do in a slot: each destination it can reach
     in its free time, once, by its smallest detour - sorted by detour,
     then by destination. `fits` says whether any place fits in the time
     at all, before the farthest detour is applied."""
@@ -467,7 +493,7 @@ class _Options:
 
 
 class _Looks:
-    """Every group's free time in the slot and the places that fit in
+    """Every agent's free time in the slot and the places that fit in
     it, worked out once per kind of day (the same home, anchors,
     timetable and speed give the same answer)."""
 
@@ -584,7 +610,7 @@ def free_time(a, b, t1, stops):
 
 
 def where(t, t1, stops):
-    """Where a group is at minute t: at its tier-1 place from the start
+    """Where an agent is at minute t: at its tier-1 place from the start
     to the end of its hours (both included), at home otherwise - unless
     a stop's trip ended later than the last of those changes, which
     leaves it where that trip ended. The way to and from the tier-1
@@ -603,9 +629,9 @@ def where(t, t1, stops):
 
 
 def _queue_stops(rows, opts, chain, cap, decay, rng_order, rng_choice):
-    """The random queue over the groups taking part: each takes the
+    """The random queue over the agents taking part: each takes the
     place with room and the smallest detour, or draws among those with
-    room by the detour's decay; a group finding less room fills it and
+    room by the detour's decay; an agent finding less room fills it and
     the rest go on."""
     left = cap.astype(float).copy()
     people = chain["People"].to_numpy(float)
@@ -642,8 +668,8 @@ def _queue_stops(rows, opts, chain, cap, decay, rng_order, rng_choice):
 
 
 def _closest_stops(rows, opts, chain, cap):
-    """The pairs of a group and a place with the smallest detour first,
-    over every group taking part; ties by the group's row, then the
+    """The pairs of an agent and a place with the smallest detour first,
+    over every agent taking part; ties by the agent's row, then the
     place."""
     left = cap.astype(float).copy()
     need = chain["People"].to_numpy(float)[rows].copy()
@@ -717,7 +743,7 @@ def _per_row(value, n, what):
     v = (np.full(n, float(value)) if np.ndim(value) == 0
          else np.asarray(value, float))
     if len(v) != n or (~np.isfinite(v)).any():
-        raise ValueError(f"{what}: one number per group, or one for all")
+        raise ValueError(f"{what}: one number per agent, or one for all")
     return v
 
 
@@ -767,9 +793,12 @@ def _mpm(chain, rows):
 def _merge(chain, src, upd):
     """The chain with each touched row replaced by the rows it became -
     row src[t] became a copy with the values upd[column][t] - in the
-    chain's order, the parts numbered again from 1."""
+    chain's order, the parts numbered again from 1; and which rows of it
+    this activity made (BACKLOG 536: a second tier-1 activity's trips
+    are its own, not every tier-1 place met so far)."""
     if len(src) == 0:
         out = chain.copy()
+        took = np.zeros(len(out), bool)
     else:
         keep = np.ones(len(chain), bool)
         keep[src] = False
@@ -781,13 +810,15 @@ def _merge(chain, src, upd):
         add["_at"], add["_n"] = src, np.arange(len(src))
         out = pd.concat([old, add], ignore_index=True)
         out = out.sort_values(["_at", "_n"], kind="mergesort") \
-            .drop(columns=["_at", "_n"]).reset_index(drop=True)
-    out["Part"] = out.groupby(["Run", "Day", "Home", "Group"],
+            .reset_index(drop=True)
+        took = out["_n"].to_numpy() >= 0
+        out = out.drop(columns=["_at", "_n"])
+    out["Part"] = out.groupby(["Run", "Day", "Home", "Agent"],
                               sort=False).cumcount() + 1
     out["Acts"] = out["Acts"].astype(np.int64) + 1
-    for c in ("Home", "Group", "Part", "Run"):
+    for c in ("Home", "Agent", "Part", "Run"):
         out[c] = out[c].astype(np.int64)
-    return in_order(out)
+    return in_order(out), took
 
 
 class _Record:
@@ -875,18 +906,22 @@ class _Record:
         return o, de
 
 
-def _trips(chain, k, days):
+def _trips(chain, k, days, took=None):
     """The trips of run 1 of activity k (0: tier 1), with the points
     each passes: x0 y0 (from), x1 y1 (the place), x2 y2 (on to; a stop
-    only)."""
+    only). `took` - the rows this activity made - keeps an earlier
+    tier-1 activity's places out of this one's trips."""
     first = chain["Run"].to_numpy() == chain["Run"].min()
-    c = chain[first & chain["Day"].isin(days).to_numpy()]
+    mask = first & chain["Day"].isin(days).to_numpy()
+    if took is not None:
+        mask &= np.asarray(took, bool)
+    c = chain[mask]
     if k == 0:
         c = c[c["T1_Stat"] == "met"]
         t = pd.DataFrame({
-            "Home": c["Home"], "Group": c["Group"], "Part": c["Part"],
+            "Home": c["Home"], "Agent": c["Agent"], "Part": c["Part"],
             "Day": c["Day"], "People": c["People"], "Tier": 1,
-            "From": HOME, "To": TIER1, "Start": c["T1_From"],
+            "FromPlace": HOME, "ToPlace": TIER1, "Start": c["T1_From"],
             "End": c["T1_To"], "Metres": c["T1_Metres"],
             "Extra": np.nan,
             "Minutes": c["T1_Metres"] / (c["Speed"] * 1000.0 / 60.0),
@@ -900,9 +935,10 @@ def _trips(chain, k, days):
     qx = np.where(c[s[8]] == HOME, c["x"], c["T1_X"])
     qy = np.where(c[s[8]] == HOME, c["y"], c["T1_Y"])
     t = pd.DataFrame({
-        "Home": c["Home"], "Group": c["Group"], "Part": c["Part"],
+        "Home": c["Home"], "Agent": c["Agent"], "Part": c["Part"],
         "Day": c["Day"], "People": c["People"], "Tier": c[s[0]],
-        "From": c[s[7]], "To": c[s[8]], "Start": c[s[4]], "End": c[s[5]],
+        "FromPlace": c[s[7]], "ToPlace": c[s[8]], "Start": c[s[4]],
+        "End": c[s[5]],
         "Metres": c[s[9]], "Extra": c[s[10]],
         "Minutes": c[s[9]] / (c["Speed"] * 1000.0 / 60.0),
         "x0": px, "y0": py, "x1": c[s[2]], "y1": c[s[3]],

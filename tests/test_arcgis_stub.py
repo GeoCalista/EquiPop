@@ -679,9 +679,30 @@ def _install_fake_arcpy(table: pd.DataFrame):
 
     _add_field_to_layer = AddField
 
+    # BACKLOG 536: the words a file geodatabase reserves, as Pro's own
+    # list gives them (tool message 002589; DATE is not among them). Pro gives a field of such a name a
+    # trailing underscore when it is added to a geodatabase - tool 7b's
+    # Group became Group_ and the run stopped at its first row with
+    # "Cannot find field 'Group'" (John, 4 December 2026) - and
+    # ValidateFieldName says what a name becomes in a workspace.
+    _RESERVED_GDB = {
+        "ADD", "ALTER", "AND", "BETWEEN", "BY", "COLUMN", "CREATE",
+        "DELETE", "DROP", "EXISTS", "FOR", "FROM", "GROUP", "HAVING",
+        "IN", "INSERT", "INTO", "IS", "LIKE", "NOT", "NULL", "OR",
+        "ORDER", "SELECT", "SET", "TABLE", "UPDATE", "VALUES", "WHERE"}
+
+    def ValidateFieldName(name, workspace=None):
+        state.setdefault("validated", []).append(str(name))
+        if (".gdb" in str(workspace).replace("\\", "/").lower()
+                and str(name).upper() in _RESERVED_GDB):
+            return f"{name}_"
+        return str(name)
+
     def AddFieldAnywhere(layer, name, ftype, *a, **kw):
         k = table_key(layer)
         if k in state.get("created", {}):
+            name = ValidateFieldName(name, os.path.dirname(
+                str(layer).replace("\\", "/")))
             state["created"][k][name] = pd.Series(dtype=object)
             state["field_types"][k][name] = (ftype, kw.get("field_length"))
             # BACKLOG 535: an alias given at AddField, which the writers
@@ -821,6 +842,7 @@ def _install_fake_arcpy(table: pd.DataFrame):
     mgmt.CreateFeatureclass = CreateFeatureclass
     mgmt.CreateTable = CreateTable
     mgmt.AddField = AddFieldAnywhere
+    arcpy.ValidateFieldName = ValidateFieldName
     mgmt.Delete = DeleteAnything
     da.InsertCursor = InsertCursor
     arcpy.Exists = ExistsAnywhere

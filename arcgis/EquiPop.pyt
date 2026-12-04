@@ -1972,6 +1972,31 @@ def _new_feature_class(out, shape, sr, messages):
                                         spatial_reference=sr)
 
 
+def _names_for(out, names, messages):
+    """The names `names` take in `out`'s workspace (BACKLOG 536). A file
+    geodatabase reserves SQL words - GROUP, FROM, ORDER, WHERE... - and
+    Pro gives such a field a trailing underscore when it is added: tool
+    7b's Group became Group_, and the run stopped at its first row with
+    "Cannot find field 'Group'" (John, 4 December 2026). Each name is
+    asked of arcpy.ValidateFieldName first and written as it answers;
+    the run says which changed."""
+    ws = os.path.dirname(str(out).replace("\\", "/"))
+    fields = []
+    for c in names:
+        try:
+            v = arcpy.ValidateFieldName(c, ws)
+        except Exception:
+            v = c
+        fields.append(str(v) if v else c)
+    changed = [(c, f) for c, f in zip(names, fields) if f != c]
+    if changed:
+        messages.addWarningMessage(
+            f"{ws} does not take these field names - they are reserved "
+            "words there - so they are written as "
+            + ", ".join(f"{c} -> {f}" for c, f in changed) + ".")
+    return fields
+
+
 def _aliases_after(out, texts, names, messages):
     """The new writers' aliases, after their rows: AddField gets none,
     and only a geodatabase gets any (BACKLOG 410's rule, which 1.69.0's
@@ -5292,15 +5317,16 @@ def _write_hexagons(out, sr, hx, table, texts, messages):
     if txt:
         raise arcpy.ExecuteError(txt)
     _new_feature_class(out, "POLYGON", sr, messages)
+    fields = _names_for(out, names, messages)
     _note_step(f"adding {len(names)} fields to {out}")
     width = max([1] + [len(str(h)) for h in hx.ids])
-    arcpy.management.AddField(out, "Hexagon", "TEXT",
+    arcpy.management.AddField(out, fields[0], "TEXT",
                               field_length=max(16, width))
-    for c in order:
-        arcpy.management.AddField(out, c, "DOUBLE")
+    for f in fields[1:]:
+        arcpy.management.AddField(out, f, "DOUBLE")
     _note_step(f"writing {len(hx.ids):,} hexagons to {out}")
     cols = {c: table[c].to_numpy(float) for c in order}
-    with arcpy.da.InsertCursor(out, ["SHAPE@"] + names) as cur:
+    with arcpy.da.InsertCursor(out, ["SHAPE@"] + fields) as cur:
         for j, (hid, ring) in enumerate(zip(hx.ids, hx.rings)):
             poly = arcpy.Polygon(arcpy.Array(
                 [arcpy.Point(float(a), float(b)) for a, b in ring]), sr)
@@ -5309,7 +5335,8 @@ def _write_hexagons(out, sr, hx, table, texts, messages):
                 for c in order])
     messages.addMessage(f"Wrote {len(hx.ids):,} hexagons with their "
                         f"results to {out}.")
-    _aliases_after(out, texts, names, messages)
+    _aliases_after(out, {f: texts.get(c) for c, f in zip(names, fields)},
+                   fields, messages)
 
 
 def _area_rings(layer, sr, name_field, level_field):
@@ -5381,8 +5408,8 @@ class Assignment:
         speed = _p("speed", "Speed in km/h, for minutes (5 walking, 15 "
                             "cycling)", "GPString", required=False)
         speed.value = "5"
-        group = _p("groupsize", "Group size - people who move together "
-                                "in the queue", "GPString",
+        group = _p("groupsize", "Agent size - people who move together "
+                                "in the queue, as one agent", "GPString",
                    required=False, category="More settings")
         group.value = "10"
         seed = _p("runseed", "Seed - the same seed gives the same "
@@ -5439,7 +5466,7 @@ class Assignment:
             text = str(bad)
             box = ("decayhalf" if "half-life" in text else
                    "farthest" if "farthest" in text else
-                   "groupsize" if "group size" in text else
+                   "groupsize" if "agent size" in text else
                    "runs" if text.startswith("Runs") else
                    "runseed" if "seed" in text else
                    "speed" if "speed" in text else "choose")
@@ -5611,7 +5638,7 @@ class Day:
     people with this activity's results, the destinations COPIED and
     given their load (matched on the copy's own identifiers, BACKLOG
     164), the trips of the first run as lines, and the chain: every
-    group's day so far, which the next run starts from.
+    agent's day so far, which the next run starts from.
     """
 
     def __init__(self):
@@ -5628,8 +5655,9 @@ class Day:
                     required=False)
         people.parameterDependencies = ["start"]
         people.filter.list = ["Short", "Long", "Float", "Double"]
-        who = _p("whofield", "Who: the field naming each point's group - "
-                             "workers, children... (people layer)",
+        who = _p("whofield", "Who: a field saying what kind of people each "
+                             "point holds - children, workers... (people "
+                             "layer; empty = everyone alike)",
                  "Field", required=False)
         who.parameterDependencies = ["start"]
         cap = _p("capfield", "How many each destination takes a day "
@@ -5656,8 +5684,9 @@ class Day:
                           "starts)", "GPString", required=False,
                   category="More settings")
         runs.value = "20"
-        group = _p("daygroup", "Group size - people who move together "
-                                "(when the chain starts)", "GPString",
+        group = _p("daygroup", "Agent size - people who travel together "
+                                "as one agent (when the chain starts)",
+                   "GPString",
                    required=False, category="More settings")
         group.value = "10"
         seed = _p("runseed", "Seed - the same seed gives the same "
@@ -5667,8 +5696,10 @@ class Day:
         return [_p("start", "Start: the people - or the chain an earlier "
                             "run of 7b wrote", "GPFeatureLayer"),
                 people, who,
-                _p("who", "Who takes part: values of Who, separated by "
-                          "commas (empty = everyone)", "GPString",
+                _p("who", "Who takes part: the Who values that do this "
+                          "activity, separated by commas - children for "
+                          "school, workers for work (empty = everyone)",
+                   "GPString",
                    required=False),
                 _p("dests", "The destinations - a point layer, same "
                             "system", "GPFeatureLayer"),
@@ -5701,7 +5732,7 @@ class Day:
                 _p("out_daytrips", "The trips of the first run, as lines (new "
                                 "feature class)", "DEFeatureClass",
                    direction="Output"),
-                _p("out_chain", "The chain - every group's day so far: "
+                _p("out_chain", "The chain - every agent's day so far: "
                                 "start the next activity from it (new "
                                 "feature class)", "DEFeatureClass",
                    direction="Output")]
@@ -5739,7 +5770,7 @@ class Day:
             text = str(bad)
             box = ("dayhalf" if "half-life" in text else
                    "dayfar" if "dayfar" in text else
-                   "daygroup" if "group size" in text else
+                   "daygroup" if "agent size" in text else
                    "dayruns" if text.startswith("Runs") else
                    "runseed" if "seed" in text else
                    "dayspeed" if "dayspeed" in text else
@@ -5806,7 +5837,11 @@ class Day:
         # Speed where they name a field
         import re
         have = [f.name for f in arcpy.ListFields(start)]
-        if is_chain(have):
+        try:
+            chained = is_chain(have)
+        except BadNumber as bad:
+            raise arcpy.ExecuteError(str(bad))
+        if chained:
             from equipop.day import BASE, T1
             want = [f for f in have if f in BASE or f in T1
                     or re.match(r"^S\d+_", f)]
@@ -5871,15 +5906,16 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
     if txt:
         raise arcpy.ExecuteError(txt)
     _new_feature_class(out, shape, sr, messages)
+    fields = _names_for(out, names, messages)
     _note_step(f"adding {len(names)} fields to {out}")
     kinds = {c: kind_of(c) for c in names}
-    for c in names:
+    for c, f in zip(names, fields):
         if kinds[c] == "text":
             width = max([16] + [len(str(v)) for v in frame[c]
                                 if v is not None])
-            arcpy.management.AddField(out, c, "TEXT", field_length=width)
+            arcpy.management.AddField(out, f, "TEXT", field_length=width)
         else:
-            arcpy.management.AddField(out, c, "LONG" if kinds[c] == "int"
+            arcpy.management.AddField(out, f, "LONG" if kinds[c] == "int"
                                       else "DOUBLE")
     _note_step(f"writing {len(frame):,} {what} to {out}")
 
@@ -5898,7 +5934,7 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
     cols = [frame[c].to_numpy() for c in names]
     pts = {c: frame[c].to_numpy(float) for c in geo}
     field = "SHAPE@XY" if shape == "POINT" else "SHAPE@"
-    with arcpy.da.InsertCursor(out, [field] + names) as cur:
+    with arcpy.da.InsertCursor(out, [field] + fields) as cur:
         for i in range(len(frame)):
             if shape == "POINT":
                 g = (float(pts["x"][i]), float(pts["y"][i]))
@@ -5911,7 +5947,8 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
             cur.insertRow([g] + [value(col[i], kinds[c])
                                  for col, c in zip(cols, names)])
     messages.addMessage(f"Wrote {len(frame):,} {what} to {out}.")
-    _aliases_after(out, texts, names, messages)
+    _aliases_after(out, {f: texts.get(c) for c, f in zip(names, fields)},
+                   fields, messages)
 
 
 class ContinentalRasters:

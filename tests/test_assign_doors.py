@@ -53,7 +53,7 @@ def test_the_boxes_are_read_as_people_type_them():
     (dict(method=METHOD_LABELS[1]), "half-life is needed"),
     (dict(method="walk"), "How people choose is one of"),
     (dict(farthest="-1"), "farthest distance"),
-    (dict(group_size="0"), "group size"),
+    (dict(group_size="0"), "agent size"),
     (dict(runs="0"), "Runs is a whole number"),
     (dict(seed="-2"), "seed"),
     (dict(speed="0"), "speed is in km/h"),

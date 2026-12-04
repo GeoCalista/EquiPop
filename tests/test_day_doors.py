@@ -336,6 +336,46 @@ def test_pro_runs_a_day_and_the_chain_carries_it():
                                               (t.x2, t.y2)]
 
 
+def test_pro_writes_a_day_into_a_file_geodatabase():
+    """BACKLOG 536: John, 4 December 2026 - tool 7b into the project's
+    geodatabase stopped at "Cannot find field 'Group'": GROUP and FROM
+    are words a file geodatabase reserves, and Pro had named the fields
+    Group_ and From_. With Agent, FromPlace and ToPlace both runs go
+    through the geodatabase, the stop starting from the chain there,
+    and no name is changed. BROKEN WITH: the old names, whose chain
+    comes back as Group_ and is no chain."""
+    people, work, shop = _town()
+    a, b = _engine(people, work, shop)
+    pyt, state, msg = _pro(people, work, "jobs")
+    gdb = "C:/Data/town.gdb/"
+    _pro_run(pyt.Day(), msg, "people", "jobs",
+             dict(WORK, extra={"peoplefield": "pop", "whofield": "kind"}),
+             out=gdb)
+    trips = state["created"][gdb + "t"]
+    assert {"Agent", "FromPlace", "ToPlace"} <= set(trips.columns)
+    assert "Agent" in state["created"][gdb + "c"].columns
+    state["layers"]["places"] = shop.rename(
+        columns={"x": "SHAPE@X", "y": "SHAPE@Y"}).assign(
+            OBJECTID=np.arange(1, len(shop) + 1))
+    _pro_run(pyt.Day(), msg, gdb + "c", "room", SHOP, out=gdb + "s")
+    got = state["created"][gdb + "sp"]
+    np.testing.assert_allclose(got.Sim_Placed.astype(float),
+                               b.origins.Sim_Placed)
+    assert not any("reserved words" in m for m in msg.log)
+
+
+def test_a_chain_of_the_try_builds_is_refused_by_name():
+    """BACKLOG 536: a chain written before the agents were named -
+    Group, From, To - is no chain now; it is refused with a sentence,
+    not taken for a people layer."""
+    people, work, shop = _town()
+    a, _ = _engine(people, work, shop)
+    old = a.chain.rename(columns={"Agent": "Group"})
+    with pytest.raises(BadNumber, match="try build"):
+        DD.is_chain(old.columns)
+    assert not DD.is_chain(people.columns)
+
+
 def test_pro_puts_a_box_it_cannot_read_on_that_box():
     people, work, _ = _town()
     pyt, state, msg = _pro(people, work, "jobs")

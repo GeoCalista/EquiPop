@@ -49,20 +49,15 @@ queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
 1. **The review of the 1.69.0 try build** (John passed it on, 3
-   December 2026). Six findings, all six reproduced: (a) tool 7b takes
-   tier 1 after a stop, and both stay met - work 08:00-16:00 with a
-   stop at 12:00 inside it; the tier-1 check looks only for an earlier
-   tier 1; (b) a second tier-1 run's trips layer repeats the first
-   run's trips (cohort A then B: 10 people's trips where B is 6);
+   December 2026). Six findings, all six reproduced; (a) and (b) are
+   built in 536, with tool 7b's names. Left:
    (c) the MCP server refuses points in degrees for 1b and names
    `project=true`, which 1b does not take - and H3 needs no metres;
    (d) H3 outlines across the 180 degree meridian (a 40,075 km polygon
    in EPSG:3857) or round a pole do not cover their points - the ids
    are right; (e) a test fixture that assumes pandas 3 (Pro has
    2.3); (f) a try build's citations.json is not regenerated after
-   stamping. (a) needs John's choice - refuse tier 1 where a stop is
-   already made (recommended), or rebuild those stops. (a) and (b)
-   before 2b; (c) before the release.
+   stamping. (c) before the release.
 2. **Machine 7, step 2b** - activity spaces: the radius of gyration,
    the ellipse, the directions and the prism (PROPOSALS.md section 3,
    point 9), each run measured as a possible world (John, 3 December
@@ -3755,6 +3750,53 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 536 | BUILT 4 DECEMBER 2026, pull request, not released (ruling R-65,
+  amended) | TOOL 7b: AGENTS, NAMES EVERY FORMAT TAKES, TIER 1 BEFORE ANY
+  STOP, AND A RUN'S OWN TRIPS. John in ArcGIS Pro, 4 December 2026, the
+  build of #50: tool 7b into the project's geodatabase stopped at the
+  trips, "RuntimeError: Cannot find field 'Group'". GROUP and FROM are
+  words a file geodatabase reserves (Pro's tool message 002589): Pro
+  added the fields as Group_ and From_, and the cursor naming Group
+  found nothing. The fake arcpy knew no reserved words and a GeoPackage
+  takes both, so neither the suite nor the QGIS checks saw it.
+  THE NAMES, John the same evening. "Group" meant two things in the
+  dialog - the kind of people in Who, and the people who travel
+  together - and John asked what GroupNo would mean. The second is now
+  an AGENT (John: "Agent is my favourite - although I agree, splitting
+  is odd"): Group -> Agent in the chain and the trips, "Group size" ->
+  "Agent size" in tools 7 and 7b, and the trips' From and To ->
+  FromPlace and ToPlace. An agent that finds room for only some of its
+  people splits in two; both keep the agent's number, Part tells them
+  apart. Who now says what kind of people a point holds, and Who takes
+  part gives the example: children to school in one run, workers to
+  work in the next, from its chain (John: option (a), "let us give it a
+  go"). A chain of the try builds, with Group, is refused by name
+  rather than taken for a people layer.
+  THE REVIEW OF 3 DECEMBER, (a) and (b) (the queue's item 1). (a) Tier
+  1 after a stop: a stop at 12:00, then work 08:00-16:00 over it, left
+  both "met". An agent that has taken part in a stop on those days -
+  met, unmet or out of time - now gets no tier-1 place after it; others
+  still may. John: "yes, refuse!"; R-65 amended. (b) A second tier-1
+  activity's trips held the first one's too (kind A then B: 10 people's
+  trips where B had 6): _merge now says which rows the activity made,
+  and _trips keeps to them.
+  PRO, EVERY NEW WRITER. 7b's four layers and 1b's hexagons ask
+  arcpy.ValidateFieldName for each name, write what it answers and say
+  so ("... written as Group -> Group_") - 1b's columns come from the
+  person's own fields, and one named Order or Where would have stopped
+  the same way. Tool 7's trips have fixed names that need none. Tools
+  5a and 5b write a field named date: DATE is not on Pro's current list
+  (it was on the 2010 list), so they are left as they are.
+  CHECKED. tests/test_day.py (25: tier 1 after a stop refused for
+  those who stopped, and allowed for the others; a second tier-1
+  activity's trips its own; every chain and trip column a name no
+  format refuses), tests/test_day_doors.py (22: both runs through a
+  file geodatabase, the stop starting from the chain there; a try
+  build's chain refused), tests/test_pro_writers.py (14: a reserved
+  word written as the workspace takes it, by 7b's and 1b's writers, and
+  as it is in a shapefile). The fake arcpy learnt Pro's list: with the
+  old names and no check it gives John's message word for word. Broken
+  on purpose: each fix, each test red.
 - 535 | BUILT 3 DECEMBER 2026, pull request, not released | PRO STOPPED
   IN TOOL 1b - THE NEW WRITERS NOW WRITE AS THE OLDER TOOLS DO, AND A
   RUN PRO STOPS IS REPORTED BY THE NEXT ONE. John, the 1.69.0 try build
