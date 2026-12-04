@@ -8,7 +8,7 @@ equipop/doors/daydoor.py. What is QGIS's own here: reading two point
 layers and their fields, checking they share one system in metres, and
 writing four layers back - the people with this activity's results, the
 destinations with their load, the trips of the first run as lines, and
-the CHAIN: every group's day so far, which the next run starts from.
+the CHAIN: every agent's day so far, which the next run starts from.
 """
 from qgis.core import (Qgis, QgsFeature, QgsField, QgsFields,
                        QgsGeometry, QgsPointXY, QgsProcessingException,
@@ -71,12 +71,14 @@ class Day(EquipopAlgorithm):
                            "empty = one each)",
             parentLayerParameterName="start", type=num, optional=True))
         self.add(QgsProcessingParameterField(
-            "whofield", "3. Who: the field naming each point's group - "
-                        "workers, children... (people layer)",
+            "whofield", "3. Who: a field saying what kind of people each "
+                        "point holds - children, workers... (people layer; "
+                        "empty = everyone alike)",
             parentLayerParameterName="start", optional=True))
         self.add(QgsProcessingParameterString(
-            "who", "4. Who takes part: values of Who, separated by commas "
-                   "(empty = everyone)", optional=True))
+            "who", "4. Who takes part: the Who values that do this "
+                   "activity, separated by commas - children for school, "
+                   "workers for work (empty = everyone)", optional=True))
         self.add(QgsProcessingParameterFeatureSource(
             "dests", "5. The destinations - a point layer, same system",
             [Qgis.ProcessingSourceType.VectorPoint]))
@@ -122,8 +124,9 @@ class Day(EquipopAlgorithm):
             "dayruns", "Runs - possible worlds (when the chain starts)",
             defaultValue="20", optional=True), advanced=True)
         self.add(QgsProcessingParameterString(
-            "daygroup", "Group size - people who move together (when the "
-                         "chain starts)", defaultValue="10", optional=True),
+            "daygroup", "Agent size - people who travel together as one "
+                         "agent (when the chain starts)", defaultValue="10",
+            optional=True),
             advanced=True)
         self.add(QgsProcessingParameterString(
             "runseed", "Seed - the same seed gives the same numbers",
@@ -135,7 +138,7 @@ class Day(EquipopAlgorithm):
         self.add(QgsProcessingParameterFeatureSink(
             "out_daytrips", "The trips of the first run (lines)"))
         self.add(QgsProcessingParameterFeatureSink(
-            "out_chain", "The chain - every group's day so far: start "
+            "out_chain", "The chain - every agent's day so far: start "
                          "the next activity from it"))
 
     def _boxes(self, parameters, context):

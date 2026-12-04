@@ -159,6 +159,47 @@ def test_tool_7_and_7b_write_their_layers_the_same_way(which):
     assert "C:/Data/town.gpkg/main.out" not in state["aliases_of"]
 
 
+# --------------------------------- names a geodatabase does not take
+def test_a_reserved_word_is_written_as_the_workspace_takes_it():
+    """BACKLOG 536: John, 4 December 2026, tool 7b into the project's
+    geodatabase: "RuntimeError: Cannot find field 'Group'". A file
+    geodatabase reserves SQL words - GROUP, FROM, ORDER... - and Pro
+    adds such a field as Group_, so the cursor naming Group found
+    nothing. The new writers ask each name of ValidateFieldName first,
+    write what it answers and say so; a shapefile or a GeoPackage
+    takes the names as they are. BROKEN WITH: AddField and the cursor
+    given the names as they came."""
+    state = _install_fake_arcpy(pd.DataFrame({"OBJECTID": [1],
+                                              "SHAPE@X": [0.0],
+                                              "SHAPE@Y": [0.0]}))
+    pyt = _load_pyt()
+    sr = pyt.arcpy.SpatialReference(3006)
+    day = pd.DataFrame({"x": [0.0], "y": [0.0], "Home": [1],
+                        "Group": [2], "Order": [3.0]})
+    msg = _Messages()
+    pyt._write_day_layer(GDB, sr, day, "POINT", {"Group": "the group"},
+                         msg, "people points")
+    got = state["created"][KEY]
+    assert {"Home", "Group_", "Order_"} <= set(got.columns)
+    assert got["Group_"].tolist() == [2]
+    assert any("reserved words" in m and "Group -> Group_" in m
+               for m in msg.log)
+    assert state["aliases_of"][KEY].get("Group_") == "the group"
+    # 1b's hexagons, whose columns come from the person's own fields
+    import types
+    hx = types.SimpleNamespace(ids=["0|0"], rings=[[(0.0, 0.0), (1.0, 0.0),
+                                                    (1.0, 1.0),
+                                                    (0.0, 0.0)]])
+    table = pd.DataFrame({"N": [3.0], "Where": [1.0]})
+    pyt._write_hexagons(GDB, sr, hx, table, {}, msg)
+    assert {"Hexagon", "N", "Where_"} <= set(state["created"][KEY].columns)
+    # elsewhere the names stay as they are
+    shp = "C:/Data/out/day.shp"
+    pyt._write_day_layer(shp, sr, day, "POINT", {}, _Messages(),
+                         "people points")
+    assert {"Group", "Order"} <= set(state["created"][shp].columns)
+
+
 # ------------------------------------------------------ the running note
 def _note(tmp_path, monkeypatch):
     """This Pro's note, in a folder of the test's own."""

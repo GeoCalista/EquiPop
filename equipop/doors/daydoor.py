@@ -10,16 +10,18 @@ for itself: reading two point layers and writing four layers back.
 
 One activity per run, run in the order of priority (PROPOSALS 3, point
 4). The first run starts from the people; every later run starts from
-the CHAIN the run before wrote, which carries each group's day.
+the CHAIN the run before wrote, which carries each agent's day.
 
 The boxes, as a person types them:
     Start            a point layer: the people, or the chain an earlier
                      run of 7b wrote
     People           a field of how many live at each point (people
                      layer only; empty = one each)
-    Who              a field naming each point's group: workers,
-                     children... (people layer only; the chain keeps it)
-    Who takes part   values of Who, separated by commas (empty = all)
+    Who              a field saying what kind of people each point
+                     holds: children, workers... (people layer only;
+                     the chain keeps it)
+    Who takes part   the Who values that do this activity, separated
+                     by commas (empty = everyone)
     Destinations     a point layer; a field of how many each takes
     Tier             one of TIER_LABELS
     From             hh:mm - tier 1: when it starts; a stop: when its
@@ -31,7 +33,7 @@ The boxes, as a person types them:
     Break minutes    tier 1 only
     Days             one of DAY_LABELS
     How people choose, Half-life, Farthest: as in tool 7 (no flows)
-    Group size, Runs: when the chain starts (a chain keeps its own)
+    Agent size, Runs: when the chain starts (a chain keeps its own)
     Seed             the same seed gives the same numbers
     Speed            km/h, a number or a field (empty = 5, or the
                      chain's own)
@@ -68,7 +70,7 @@ METHOD_KEYS = ("nearest", "decay", "closest")
 #: The line every run says (John, 3 December 2026: "we should then
 #: clearly indicate that it doesn't include travel-time").
 NO_TRAVEL_TIME = (
-    "The way to and from the tier-1 place takes NO TIME here: a group is "
+    "The way to and from the tier-1 place takes NO TIME here: an agent is "
     "at its tier-1 place from the start to the end of its hours and at "
     "home at any other time. Travel time counts only inside a stop's "
     "slot - a slot opening when the hours end holds the way home.")
@@ -215,7 +217,7 @@ def parse_boxes(tier="", opens="", closes="", hours="", break_at="",
                                             "lasts -", default=0.5)
     g = 10.0 if is_blank(group_size) else to_float(group_size)
     if g is None or not g > 0:
-        raise BadNumber("The group size is a number of people above 0, "
+        raise BadNumber("The agent size is a number of people above 0, "
                         "such as 10 (1 = one person at a time).")
     n = 20 if is_blank(runs) else to_int(runs)
     if n is None or not 1 <= n <= 10_000:
@@ -233,10 +235,18 @@ def parse_boxes(tier="", opens="", closes="", hours="", break_at="",
 
 # ------------------------------------------------------------ the chain
 def is_chain(columns) -> bool:
-    """Does a layer with these fields hold a chain written by 7b?"""
+    """Does a layer with these fields hold a chain written by 7b? A
+    chain of the 1.69.0 try builds, whose agents were called Group, is
+    refused by name (BACKLOG 536) rather than taken for people."""
     from ..day import BASE, T1
     have = set(columns)
-    return set(BASE) <= have and set(T1) <= have
+    if set(BASE) <= have and set(T1) <= have:
+        return True
+    if ({"Group"} | (set(BASE) - {"Agent"}) | set(T1)) <= have:
+        raise BadNumber(
+            "This chain was written by a 1.69.0 try build, which called "
+            "the agents Group. Run 7b again from the people layer.")
+    return False
 
 
 def read_chain(frame: pd.DataFrame) -> pd.DataFrame:
@@ -247,14 +257,14 @@ def read_chain(frame: pd.DataFrame) -> pd.DataFrame:
     from .. import day as D
     from ..day import BASE, DAYS, T1, is_text, stop_columns, stops_done
     c = frame.copy()
-    for col in ("Home", "Group", "Part", "Run", "Acts"):
+    for col in ("Home", "Agent", "Part", "Run", "Acts"):
         v = pd.to_numeric(c[col], errors="coerce")
         if v.isna().any():
             raise BadNumber(f"The chain's {col} field has empty rows: "
                             "start from the chain as 7b wrote it.")
         c[col] = v.astype(np.int64)
     for col in c.columns:
-        if col in ("x", "y") or col in ("Home", "Group", "Part", "Run",
+        if col in ("x", "y") or col in ("Home", "Agent", "Part", "Run",
                                          "Acts"):
             continue
         if col in BASE or col in T1 or col.startswith("S"):
@@ -335,10 +345,10 @@ def run(start: pd.DataFrame, destinations: pd.DataFrame, *,
         for box, value in (("People", people_field), ("Who", who_field)):
             if value and value not in ("People", "Who"):
                 say(f"[day] the start is a chain: the {box} box is not "
-                    "read - the chain keeps each group's own")
+                    "read - the chain keeps each agent's own")
         say(f"[day] continuing a chain of {int(chain['Acts'].max())} "
             f"activit{'y' if chain['Acts'].max() == 1 else 'ies'}: "
-            f"{chain['Run'].nunique()} runs, groups as they were")
+            f"{chain['Run'].nunique()} runs, agents as they were")
         speed_rows = _field_or_number(s["speed"], start, None, "Speed")
     else:
         pop = (None if not people_field
@@ -360,7 +370,7 @@ def run(start: pd.DataFrame, destinations: pd.DataFrame, *,
             raise BadNumber(str(e)) from None
         first = chain.Run.eq(1) & chain.Day.eq("weekday")
         say(f"[day] a new chain: {chain[first]['People'].sum():,.0f} "
-            f"people at {len(start):,} points in groups of "
+            f"people at {len(start):,} points as agents of "
             f"{s['group_size']:g}, {s['runs']} runs, a weekday and a "
             "weekend day each")
         speed_rows = None
@@ -427,7 +437,7 @@ def run(start: pd.DataFrame, destinations: pd.DataFrame, *,
     say("[day] The new columns:")
     for layer, cols in describe(a, capacity is not None).items():
         if layer == "chain":
-            say(f"[day]   the chain: the day so far, one row per group, "
+            say(f"[day]   the chain: the day so far, one row per agent, "
                 f"run and day - start the next activity from it")
             continue
         for col, text in cols:
@@ -517,7 +527,7 @@ def describe(a, has_capacity=True) -> dict:
                                      f"slot{tag}"))
     people += [
         ("Sim_Metres", f"{what}, the average of those placed{tag}"),
-        ("Sim_Mins", "the same in minutes at the group's speed"
+        ("Sim_Mins", "the same in minutes at the agent's speed"
                      + ("" if stop else " - shown, not counted")),
         ("Sim_Spread", "how much Sim_Metres differs from run to run "
                        "(standard deviation; 0 when nothing is drawn)"),
@@ -536,17 +546,18 @@ def describe(a, has_capacity=True) -> dict:
         dests = [c for c in dests if c[0] not in ("Sim_Ratio",
                                                   "Sim_Full")]
     trips = [
-        ("Home", "the people point the group lives at (from 1)"),
-        ("Group", "the group of that point (from 1)"),
-        ("Part", "the part of the group, when places ran out and it "
-                 "split (from 1)"),
+        ("Home", "the people point the agent lives at (from 1)"),
+        ("Agent", "the agent of that point (from 1): people who travel "
+                  "together"),
+        ("Part", "the part of the agent (from 1): an agent that found "
+                 "room for only some of its people split in two"),
         ("Day", "weekday or weekend"),
         ("People", "how many make this trip in run 1 - one run, not an "
                    "average" if sim else "how many make this trip"),
         ("Tier", "1, 2 or 3"),
-        ("From", "where the trip starts: home or tier 1 (the tier-1 "
-                 "place)"),
-        ("To", "where it ends"),
+        ("FromPlace", "where the trip starts: home or tier 1 (the "
+                      "tier-1 place)"),
+        ("ToPlace", "where it ends"),
         ("Start", "when it leaves, hh:mm" + ("" if stop else
                                              " - tier 1's hours begin")),
         ("End", "when it is back at an anchor, hh:mm" if stop else
@@ -558,7 +569,7 @@ def describe(a, has_capacity=True) -> dict:
     if stop:
         trips.append(("Extra", "the detour: metres beyond going straight "
                                "between the two anchors"))
-    trips.append(("Minutes", "the trip at the group's speed"
+    trips.append(("Minutes", "the trip at the agent's speed"
                   + ("" if stop else " - shown, not counted")))
     chain = [(c, "") for c in BASE + T1]
     for k in range(1, a.stop + 1):
@@ -589,7 +600,7 @@ def tables(a, has_capacity=True) -> dict:
 
 #: integer columns of the chain and the trips; the rest are text or
 #: numbers with decimals (kind_of)
-INTEGER = ("Home", "Group", "Part", "Run", "Acts", "Tier")
+INTEGER = ("Home", "Agent", "Part", "Run", "Acts", "Tier")
 
 
 def kind_of(name: str) -> str:
@@ -597,6 +608,7 @@ def kind_of(name: str) -> str:
     from ..day import is_text
     if name in INTEGER:
         return "int"
-    if is_text(name) or name in ("From", "To", "Start", "End"):
+    if is_text(name) or name in ("FromPlace", "ToPlace", "Start",
+                                 "End"):
         return "text"
     return "float"

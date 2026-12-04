@@ -346,12 +346,12 @@ def test_a_run_continues_its_own_run():
                   & (b.chain.S1_From == "tier 1")]
     assert len(met) and (met.T1_Stat == "met").all()
     # every trip of run 1 from a tier-1 place starts where its row works
-    trips = b.trips[b.trips.From == "tier 1"]
+    trips = b.trips[b.trips.FromPlace == "tier 1"]
     assert len(trips)
     rows = b.chain[(b.chain.Run == 1)].set_index(
-        ["Home", "Group", "Part", "Day"])
+        ["Home", "Agent", "Part", "Day"])
     for _, t in trips.iterrows():
-        r = rows.loc[(t.Home, t.Group, t.Part, t.Day)]
+        r = rows.loc[(t.Home, t.Agent, t.Part, t.Day)]
         assert (t.x0, t.y0) == (r.T1_X, r.T1_Y)
 
 
@@ -367,6 +367,71 @@ def test_a_group_has_one_tier1_place_a_day():
                 begin=hm("09:00"), hours=3)
     assert (b.chain[b.chain.Who == "worker"].T1_From.dropna()
             == hm("08:00")).all()
+
+
+def test_tier1_after_a_stop_is_refused_for_those_who_stopped():
+    """BACKLOG 536, the review of 3 December (a); John, 4 December 2026:
+    "yes, refuse!". A stop at 12:00, then work from 08:00 to 16:00 over
+    it, left both "met". Tier 1 comes first: an agent that has taken
+    part in a stop gets no tier-1 place after it - others still may.
+    BROKEN WITH: the tier-1 check looking only for an earlier tier 1."""
+    people, work, shop = _town()
+    ch = D.start(people, population="pop", who="who", runs=2)
+    b = D.stop(ch, shop, capacity="cap", opens=hm("11:00"),
+               closes=hm("13:00"), stay=0.5)
+    assert (b.chain.S1_Stat == "met").any()
+    with pytest.raises(ValueError, match="tier 1 comes first"):
+        D.tier1(b.chain, work, capacity="cap", begin=hm("08:00"), hours=8)
+    # a stop for the retired only: the workers may still go to work
+    c = D.stop(ch, shop, part=D.takes_part(ch, ["retired"]),
+               capacity="cap", opens=hm("11:00"), closes=hm("13:00"),
+               stay=0.5)
+    w = D.tier1(c.chain, work, part=D.takes_part(c.chain, ["worker"]),
+                capacity="cap", begin=hm("08:00"), hours=8)
+    wd = w.chain[(w.chain.Who == "worker") & (w.chain.Day == "weekday")]
+    assert (wd.T1_Stat != "none").all()
+    with pytest.raises(ValueError, match="taken part in a stop"):
+        D.tier1(c.chain, work, part=D.takes_part(c.chain, ["retired"]),
+                begin=hm("08:00"), hours=8)
+
+
+def test_a_second_tier1_activity_s_trips_are_its_own():
+    """BACKLOG 536, the review of 3 December (b): kind A to work, then
+    kind B to school - the second run's trips held A's as well (10
+    people's trips where B is 6). They are the run's own.
+    BROKEN WITH: _trips taking every tier-1 place met so far."""
+    people = pd.DataFrame({"x": [0.0, 900.0], "y": [0.0, 0.0],
+                           "pop": [4.0, 6.0], "who": ["A", "B"]})
+    places = pd.DataFrame({"x": [300.0, 1200.0], "y": [0.0, 0.0]})
+    ch = D.start(people, population="pop", who="who", runs=1)
+    a = D.tier1(ch, places, part=D.takes_part(ch, ["A"]),
+                begin=hm("08:00"), hours=8)
+    b = D.tier1(a.chain, places, part=D.takes_part(a.chain, ["B"]),
+                begin=hm("09:00"), hours=6)
+    assert a.trips.People.sum() == 4
+    assert b.trips.People.sum() == 6
+    assert set(b.trips.Home) == {2}
+    assert (b.trips.Start == hm("09:00")).all()
+
+
+def test_the_columns_are_named_for_every_format():
+    """BACKLOG 536: the chain's and the trips' fields are names a file
+    geodatabase, a shapefile and a GeoPackage all take - no SQL word
+    such as GROUP or FROM (Pro renamed Group to Group_ and stopped,
+    John, 4 December 2026), and at most 10 characters. John: Agent,
+    FromPlace, ToPlace."""
+    reserved = {"ADD", "ALTER", "AND", "BETWEEN", "BY", "COLUMN",
+                "CREATE", "DELETE", "DROP", "EXISTS", "FOR", "FROM",
+                "GROUP", "HAVING", "IN", "INSERT", "INTO", "IS", "LIKE",
+                "NOT", "NULL", "OR", "ORDER", "SELECT", "SET", "TABLE",
+                "UPDATE", "VALUES", "WHERE"}
+    _, work, shop, a = _worked(runs=1)
+    b = D.stop(a.chain, shop, capacity="cap", opens=hm("16:45"),
+               closes=hm("19:00"), stay=0.5)
+    names = list(b.chain.columns) + list(b.trips.columns)
+    assert "Agent" in names and "FromPlace" in names and "ToPlace" in names
+    bad = [c for c in names if c.upper() in reserved or len(c) > 10]
+    assert not bad, bad
 
 
 @pytest.mark.parametrize("kw, words", [

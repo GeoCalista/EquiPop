@@ -156,11 +156,12 @@ HELP = {
         "a destination that is closed. A destination with no value is "
         "refused rather than read as 0.",
     "choose":
-        "HOW PEOPLE CHOOSE. Random order, the nearest with room: groups "
-        "of people from every point join one queue in a random order, "
+        "HOW PEOPLE CHOOSE. Random order, the nearest with room: agents "
+        "- people who move together - from every point join one queue "
+        "in a random order, "
         "and each takes the nearest destination that still has room - "
         "first come, first served, as at a clinic or a shop. Random "
-        "order, drawn by distance decay: the same queue, but each group "
+        "order, drawn by distance decay: the same queue, but each agent "
         "draws among the destinations with room, a nearer one more "
         "often (set the half-life). Closest first: no randomness - the "
         "closest person-destination pairs are matched first, as when "
@@ -182,11 +183,11 @@ HELP = {
         "as unmet. Empty: no limit, so people are unmet only when every "
         "destination is full.",
     "groupsize":
-        "PEOPLE WHO MOVE TOGETHER in the random queue - 10 by default, "
-        "1 for one person at a time. Groups of equal size keep a big "
-        "point from taking all its luck at once. A group that finds "
-        "less room than it has people fills it, and the rest go on to "
-        "the next choice.",
+        "AGENT SIZE: the people who move together in the random queue, "
+        "as one agent - 10 by default, 1 for one person at a time. "
+        "Agents of equal size keep a big point from taking all its luck "
+        "at once. An agent that finds less room than it has people "
+        "fills it, and the rest go on to the next choice.",
     "runs":
         "HOW MANY TIMES the random queue is drawn. The Sim_ columns are "
         "averages over the runs, and Sim_Spread and Sim_LoadSd say how "
@@ -218,24 +219,27 @@ HELP = {
     "start":
         "WHERE THE DAY STARTS. The first time, the people: a point layer "
         "in metres, as in tool 7. Every time after that, the CHAIN the "
-        "run before wrote - it carries every group's day so far: its "
+        "run before wrote - it carries every agent's day so far: its "
         "tier-1 place and hours, the stops it has made and when. Run "
         "the activities in the order of priority: tier 1 first (work, "
         "school), then services, then recreation.",
     "whofield":
-        "WHO: a field of the people layer naming each point's group - "
-        "workers, children, retired. Give the people layer one point "
-        "per place and group (the same place twice, for workers and for "
-        "children, is fine). The chain keeps it, as Who. Empty: one "
-        "group, everyone.",
+        "WHO: a field of the people layer saying what KIND of people "
+        "each point holds - children, workers, retired. Give the people "
+        "layer one point per place and kind: the same place twice, once "
+        "for its children and once for its workers, is fine. The chain "
+        "keeps it, as Who. Empty: everyone is alike.",
     "who":
-        "WHO TAKES PART in this activity: values of Who, separated by "
-        "commas - workers for work, children for school. Empty: "
-        "everyone. A group has one tier-1 place a day: a second tier-1 "
-        "activity for the same people is refused.",
+        "WHO TAKES PART in this activity: the Who values that do it, "
+        "separated by commas, written as they are in the Who field. "
+        "Empty: everyone. To send children to school and workers to "
+        "work, run 7b twice: first with children here and the schools "
+        "as destinations; then, starting from the chain that run wrote, "
+        "with workers here and the workplaces. Tier 1 comes first: an "
+        "agent has one tier-1 place a day, and none after a stop.",
     "tier":
         "THE ACTIVITY. Tier 1, a necessity - work, school: from home, "
-        "for its hours; it becomes the group's ANCHOR for the day. "
+        "for its hours; it becomes the agent's ANCHOR for the day. "
         "Tiers 2 and 3, a service or recreation: a STOP between two "
         "anchors in a time slot - home and back in the evening, work "
         "and home on the way home, work and back in the lunch break - "
@@ -246,12 +250,12 @@ HELP = {
         "FROM, hh:mm. For tier 1: when it starts (08:00). For a stop: "
         "when its slot opens - 16:45 for on the way home, when the "
         "tier-1 hours end; 12:00 for the lunch break. The way to and "
-        "from the tier-1 place takes NO TIME here: a group is at home "
+        "from the tier-1 place takes NO TIME here: an agent is at home "
         "the moment its hours end, unless a slot opening then holds the "
         "way home.",
     "closes":
         "TO, hh:mm - a stop's slot closes. The stop must be made and the "
-        "group be where the slot leaves it (home, or back at work) by "
+        "agent be where the slot leaves it (home, or back at work) by "
         "then. Not used by tier 1, whose end is its start, its hours "
         "and its break.",
     "hours":
@@ -266,16 +270,16 @@ HELP = {
         "BREAK MINUTES - the break's length (45). Tier 1 only; its end "
         "is the start, the hours and the break.",
     "days":
-        "DAYS. Every group lives a weekday and a weekend day. Each day "
+        "DAYS. Every agent lives a weekday and a weekend day. Each day "
         "has its own queue and its own places - a capacity is per day. "
         "Weekdays for work and school; a week for a shop, whose results "
         "then weigh a weekday 5 and a weekend day 2.",
     "daychoose":
         "HOW PEOPLE CHOOSE, as in tool 7 but without flows. Random "
         "order, the nearest with room: one queue in a random order, "
-        "each group taking the place with room - for a stop, the one "
+        "each agent taking the place with room - for a stop, the one "
         "least out of its way. Drawn by decay: the same queue, each "
-        "group drawing among places with room, one a half-life further "
+        "agent drawing among places with room, one a half-life further "
         "out of its way half as often. Closest first: no randomness, "
         "the closest pairs - for a stop, the smallest detours - first.",
     "dayhalf":
@@ -293,14 +297,15 @@ HELP = {
         "speeds the chain already has. Distances are straight lines.",
     "dayruns":
         "RUNS - possible worlds. Run 2 of every activity continues run 2 "
-        "of the one before, so a group's day holds together, and the "
+        "of the one before, so an agent's day holds together, and the "
         "runs show how much the outcome depends on chance. Set when the "
         "chain starts; a chain keeps its own.",
     "daygroup":
-        "PEOPLE WHO MOVE TOGETHER - 10 by default, 1 for one person at a "
-        "time. Set when the chain starts. A group that finds less room "
-        "than it has people splits: the parts then live their own "
-        "days.",
+        "AGENT SIZE: the people who travel together as one AGENT - 10 "
+        "by default, 1 for one person at a time. Set when the chain "
+        "starts. An agent that finds room for only some of its people "
+        "splits in two: both keep the agent's number, Part tells them "
+        "apart, and each part then lives its own day.",
     "out_people":
         "THE PEOPLE, WITH THIS ACTIVITY'S RESULTS: one point per people "
         "point, Home being its row - how many took part, got a place, "
@@ -309,11 +314,13 @@ HELP = {
     "out_daytrips":
         "THE TRIPS of the first run as lines: tier 1 from home to its "
         "place; a stop from one anchor through the place to the next, "
-        "with when it left and when it was back.",
+        "with when it left and when it was back. Agent and Part say "
+        "whose trip it is; FromPlace and ToPlace where it starts and "
+        "ends.",
     "out_chain":
-        "THE CHAIN: every group's day so far, one point at home per "
-        "group, run and day. Start the next activity from it. It is the "
-        "simulation's own record: what each group did, where and when.",
+        "THE CHAIN: every agent's day so far, one point at home per "
+        "agent, run and day. Start the next activity from it. It is the "
+        "simulation's own record: what each agent did, where and when.",
     # v1.62.0, BACKLOG 438: tool 0's one box.
     "show":
         "WHICH TOOLS THE TOOLBOX SHOWS. Tools 1 and 2 - counts and "
@@ -1378,7 +1385,7 @@ SUMMARY = {
         "week weighs weekdays 5 and weekends 2. Four layers come back: "
         "the people with this activity's results, the destinations with "
         "their load, the trips of the first run, and the chain - every "
-        "group's day so far - which the next run starts from. Machine "
+        "agent's day so far - which the next run starts from. Machine "
         "7, step 2: the way to and from work or school takes no time, "
         "and distances are straight lines.",
     "PixelReach":
@@ -1536,9 +1543,11 @@ USAGE = {
         "travel modes follow. "
         "MORE TOOLS: 3 to 7 are hidden until shown; {showtools}",
     "Day":
-        "Run tier 1 first, from the people layer, with Who naming the "
-        "groups: workers to work from 08:00 for 8 hours with a break at "
-        "12:00 of 45 minutes, say. Then start every next run from the "
+        "Run tier 1 first, from the people layer, with Who saying what "
+        "kind of people each point holds: workers to work from 08:00 "
+        "for 8 hours with a break at 12:00 of 45 minutes, say - and, in "
+        "a run of its own, children to school. Then start every next "
+        "run from the "
         "chain it wrote: a shop on the way home (16:45 to 19:00, half "
         "an hour, a week), sports in the evening. Keep the seed when "
         "you compare two situations. Sim_Unmet is the shortage of "

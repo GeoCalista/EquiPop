@@ -85,8 +85,9 @@ class Assignment(EquipopAlgorithm):
             "speed", "9. Speed in km/h, for minutes (5 walking, 15 "
                      "cycling)", defaultValue="5", optional=True))
         self.add(QgsProcessingParameterString(
-            "groupsize", "Group size - people who move together in the "
-                         "queue", defaultValue="10", optional=True),
+            "groupsize", "Agent size - people who move together in the "
+                         "queue, as one agent", defaultValue="10",
+            optional=True),
             advanced=True)
         self.add(QgsProcessingParameterString(
             "runseed", "Seed - the same seed gives the same numbers",

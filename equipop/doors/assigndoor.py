@@ -16,7 +16,8 @@ The boxes, as a person types them:
     Half-life            metres - for "chosen by distance decay" and
                          "flows": a place this far off weighs half
     Farthest             metres anyone goes (empty = no limit)
-    Group size           10        people who move together in the queue
+    Agent size           10        people who move together in the queue,
+                                   as one agent
     Runs                 20        repeated draws, averaged
     Seed                 1         the same seed gives the same numbers
     Speed                5         km/h, for minutes
@@ -82,7 +83,7 @@ def parse_boxes(method="", half_life="", farthest="", group_size="",
     far = _metres(farthest, "The farthest distance")
     g = 10.0 if is_blank(group_size) else to_float(group_size)
     if g is None or not g > 0:
-        raise BadNumber("The group size is a number of people above 0, "
+        raise BadNumber("The agent size is a number of people above 0, "
                         "such as 10 (1 = one person at a time).")
     n = 20 if is_blank(runs) else to_int(runs)
     if n is None or not 1 <= n <= 10_000:

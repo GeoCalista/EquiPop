@@ -1284,6 +1284,17 @@ output question early, while answering it is still cheap.
     [ ]  Step 2b, activity spaces (point 9) - next, per run
     [ ]  Step 3, modes with friction; tier 1 read from observed home
          and work
+    [ ]  Several tier-1 activities a day - John, 4 December 2026,
+         "eventually (not now)": school in the morning and work in
+         the afternoon, never at the same time. A table like tool
+         1's Groups - one row per tier-1 activity: the destination
+         type, who takes part, From and Hours - so one run sets up
+         the day's skeleton, and the rule becomes "no overlapping
+         tier-1 hours for the same people"; tier 1 still comes before
+         any stop. DECIDED (John): every trip starts from the agent's
+         LAST KNOWN PLACE - at noon, school to work. Open: an agent
+         doing both needs a kind of people that does both. With step
+         3, after 2b - both change how tier 1 is defined.
 
 **Literature named from memory and NOT verified** — Huff on retail
 gravity, Fotheringham on competing destinations, Luo and Wang on
