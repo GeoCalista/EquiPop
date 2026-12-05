@@ -48,17 +48,12 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **The review of 1.69.0.dev7, before the release** (5 December
-   2026; John: "OK" to the order and to the speed rule): (a) the
-   assistant's coordinate systems and its folder list - built in 539;
-   (b) tool 7b's speed: a run's speed applies only to the people
-   taking part, on the run's days, and stays theirs for their later
-   activities (finding F02) - next.
-2. **Release 1.69.0** (533 to 537, 539 and (b)). It goes out before
+1. **Release 1.69.0** (533 to 537, 539 and 540; the review of
+   1.69.0.dev7's two fixes before it are built). It goes out before
    the day table (John, 5 December 2026: "your call"): 1b on hexagons
    is ready and in use, and 7b goes out as a first version, one
    activity a run, in the hidden set behind tool 0.
-3. **The rest of the review of 1.69.0.dev7**, after the release, in
+2. **The rest of the review of 1.69.0.dev7**, after the release, in
    three pull requests: output writing and names (F01 Pro's "was
    replaced" said before the new output exists, and a write staged;
    F06 Pro's copies matched by position; F07 Stata's replace with
@@ -72,7 +67,7 @@ their story is in the detail below.*
    December's (d) H3 outlines across the 180 degree meridian or round
    a pole, (e) the fixture that assumes pandas 3, (f) a try build's
    derived files not regenerated after stamping.
-4. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
+3. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
    of the output question ("if we do tier by tier why do we have so
    much output?"): a table with one row per activity - Tier,
    Destinations, How many each takes a day, Who takes part, From, To,
@@ -84,28 +79,28 @@ their story is in the detail below.*
    with an example row to edit and matches the typed names without
    regard to case, in any language - the merged layer if that fails
    (John, 5 December 2026). PROPOSALS.md section 3.
-5. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
+4. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
    section 3): tier 1 timed by arrival; a margin as a share of the
    trip, default 5%; all on time, or trip times that vary; a late
    agent starts late and ends at the planned time, its minutes late
    counted. With it: From from a field, and one limit for every
    place. R-65 is amended when it is built.
-6. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
+5. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
    tool 1's Barriers and terrain; trip times for each chosen pair.
    Two ways of travel, with a car and without; car access as one
    optional share field; an agent keeps its way all day; public
    transport left out (John, 5 December 2026; PROPOSALS.md section 3).
-7. **Activity spaces and times** (step 2b): the radius of gyration,
+6. **Activity spaces and times** (step 2b): the radius of gyration,
    the ellipse, the directions and the prism, each run a possible
    world - in the day's results, on a day with real times in it.
-8. **Several tier-1 activities a day** (John, 4 December 2026; every
+7. **Several tier-1 activities a day** (John, 4 December 2026; every
    trip from the agent's last known place).
-9. **After the board of 9 December 2026:** the hosted server and the
+8. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
    if John wants one (522). John orders these after the meeting.
-10. **UCDP's georeferenced events in machine 5** (538) - the download
+9. **UCDP's georeferenced events in machine 5** (538) - the download
    files, the GED only, precise places only by default. No rush
    (John, 5 December 2026: "we can return to this later").
 
@@ -3788,6 +3783,36 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 540 | BUILT 5 DECEMBER 2026, pull request, not released | TOOL 7b: A
+  RUN'S SPEED IS THE SPEED OF THE PEOPLE TAKING PART, ON ITS DAYS. The
+  external review of 1.69.0.dev7, finding F02, its example word for
+  word: a speed given in one run was written into EVERY row of the
+  chain (day._speeds), so a speed given for one kind of people became
+  everyone's, on every day - B's 20 km/h was A's and the weekend's -
+  and a later stop of A's found a place it could not reach at its own
+  5 km/h. Reproduced. John, 5 December 2026: "OK" to the rule proposed:
+  a run's speed is the speed of the agents taking part, on the run's
+  days, and it stays theirs for their later activities - an agent
+  keeps its way of travel - while every other row keeps its own. Now
+  tier 1 and a stop write the speed into those rows only, and check it
+  is above 0 there only, so a speed field holding 0 for those who do
+  not take part is no longer an error. R-65 amended; the help of 7b's
+  speed box says it.
+  NUMBERS THAT CHANGE: on a chain run that is given a speed, the
+  minutes and the time-fitting of later activities for the people who
+  did not take part, and for those who did on the run's other days -
+  they keep their own speed now. A chain started from the people
+  layer, or a run with the speed box empty: nothing.
+  RUNS THAT NOW STOP: none; a run with a speed of 0 outside those
+  taking part, refused before, now runs.
+  CHECKED. tests/test_day.py: the review's example - A and the weekend
+  keep 5 km/h, B's weekdays take 20 - with A's later stop out of time
+  at its own speed (met before) and B's later stop met at B's; a
+  stop's own speed by the same rule; a per-row speed of 0 outside B
+  accepted. Broken on purpose three ways - every row given the speed
+  again, the speed checked on every row, a stop's speed for everyone -
+  and each time the test went red.
 
 - 539 | BUILT 5 DECEMBER 2026, pull request, not released | THE
   ASSISTANT'S SERVER: EACH LAYER'S OWN COORDINATE SYSTEM, AND A FOLDER

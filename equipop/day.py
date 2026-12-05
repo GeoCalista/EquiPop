@@ -239,13 +239,14 @@ def tier1(chain: pd.DataFrame, destinations: pd.DataFrame, *,
     for `hours` from `begin` (minutes after midnight), with a break of
     `break_minutes` at `break_at` if given. `part` says which rows take
     part (None: all); `hours` is one number or one per chain row.
-    `speed_kmh` replaces the chain's speeds (one number or one per
-    row); tier 1's trip is shown in minutes but takes no time."""
+    `speed_kmh` is the speed of the rows taking part, on these days,
+    from now on - theirs only (one number or one per row; BACKLOG 540);
+    tier 1's trip is shown in minutes but takes no time."""
     method, days = _settings(method, half_life, farthest, days)
     dx, dy, cap = _destinations(destinations, capacity, x, y)
     hours = _per_row(hours, len(chain), "hours")
-    chain = _speeds(chain, speed_kmh)
     part = _part(chain, part, days)
+    chain = _speeds(chain, speed_kmh, part)
     clash = part & chain["T1_Stat"].ne("none").to_numpy()
     if clash.any():
         raise ValueError(
@@ -379,7 +380,8 @@ def stop(chain: pd.DataFrame, destinations: pd.DataFrame, *,
     """A stop of tier 2 or 3 in the slot from `opens` to `closes`
     (minutes after midnight), staying `stay` hours (one number or one per
     chain row). `farthest` is the longest detour in metres. `speed_kmh`
-    replaces the chain's speeds (one number or one per row)."""
+    is the speed of the rows taking part, on these days, from now on -
+    theirs only (one number or one per row; BACKLOG 540)."""
     if tier not in (2, 3):
         raise ValueError("a stop is of tier 2 or 3")
     method, days = _settings(method, half_life, farthest, days)
@@ -391,7 +393,7 @@ def stop(chain: pd.DataFrame, destinations: pd.DataFrame, *,
     part = _part(chain, part, days)
     if (stay[part] <= 0).any():
         raise ValueError("the stay is above 0 hours")
-    chain = _speeds(chain, speed_kmh)
+    chain = _speeds(chain, speed_kmh, part)
     k = stops_done(chain) + 1
     act = int(chain["Acts"].max()) + 1
     homes, home_of, _, _ = _homes(chain)
@@ -775,13 +777,26 @@ def _homes(chain):
             chain["y"].to_numpy(float)[first])
 
 
-def _speeds(chain, speed_kmh):
+def _speeds(chain, speed_kmh, part):
+    """The run's speed, for the rows taking part on its days only.
+
+    BACKLOG 540, the external review of 1.69.0.dev7 (F02): this wrote
+    the speed into EVERY row of the chain, so a speed given for one
+    kind of people became everyone's, on every day, and a later stop of
+    someone else's found places it could not reach at its own speed.
+    John, 5 December 2026 ("OK"): a run's speed is the speed of the
+    people taking part, on the run's days, and it stays theirs for
+    their later activities - an agent keeps its way of travel; every
+    other row keeps its own."""
     if speed_kmh is None:
         return chain
-    chain = chain.copy()
-    chain["Speed"] = _per_row(speed_kmh, len(chain), "the speed")
-    if (chain["Speed"] <= 0).any():
+    new = _per_row(speed_kmh, len(chain), "the speed")
+    if (new[part] <= 0).any():
         raise ValueError("the speed is in km/h, above 0")
+    chain = chain.copy()
+    speed = chain["Speed"].to_numpy(float).copy()
+    speed[part] = new[part]
+    chain["Speed"] = speed
     return chain
 
 

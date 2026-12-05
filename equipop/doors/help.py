@@ -294,7 +294,10 @@ HELP = {
         "THE SPEED in km/h - a number, or a field of the start layer (4 "
         "for the elderly walking, say). It turns a stop's metres into "
         "minutes, which must fit in the free time. Empty: 5, or the "
-        "speeds the chain already has. Distances are straight lines.",
+        "speeds the chain already has. On a chain, a speed given here "
+        "is the speed of the people taking part, on this run's days, "
+        "from now on; everyone else keeps their own. Distances are "
+        "straight lines.",
     "dayruns":
         "RUNS - possible worlds. Run 2 of every activity continues run 2 "
         "of the one before, so an agent's day holds together, and the "

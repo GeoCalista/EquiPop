@@ -310,6 +310,57 @@ def test_a_decay_draw_follows_the_detour():
     assert near / far == pytest.approx(2.0, rel=0.1)
 
 
+# --------------------------------------- a run's speed (BACKLOG 540)
+def test_a_runs_speed_is_only_for_those_taking_part_on_its_days():
+    """BACKLOG 540, the review of 1.69.0.dev7 (F02, its example word for
+    word): a speed given in one run replaced the speed of EVERY row of
+    the chain - B's 20 km/h became A's, and the weekend's - so a later
+    stop of A's found a place it could not reach at its own 5 km/h.
+    Now a run's speed is the speed of the people taking part, on the
+    run's days, and it stays theirs for their later activities (John,
+    5 December 2026: "OK"); everyone else keeps their own.
+    BROKEN WITH: 1.69.0.dev7 (A at 20 km/h, A's stop met)."""
+    people = pd.DataFrame({"x": [0.0, 1000.0], "y": [0.0, 0.0],
+                           "who": ["A", "B"], "population": [4, 6]})
+    place_a = pd.DataFrame({"x": [100.0], "y": [0.0]})
+    place_b = pd.DataFrame({"x": [1100.0], "y": [0.0]})
+    chain = D.start(people, population="population", who="who", runs=1)
+    a = D.tier1(chain, place_a, part=D.takes_part(chain, ["A"]),
+                break_at=720, break_minutes=30)
+    b = D.tier1(a.chain, place_b, part=D.takes_part(a.chain, ["B"]),
+                speed_kmh=20.0)
+    assert b.trips.People.sum() == 6.0      # old trips do not leak (536)
+    untouched = b.chain.Who.eq("A") | b.chain.Day.eq("weekend")
+    assert b.chain.loc[untouched, "Speed"].eq(5.0).all()
+    taking = b.chain.Who.eq("B") & b.chain.Day.eq("weekday")
+    assert b.chain.loc[taking, "Speed"].eq(20.0).all()
+    # A's stop after work: 1,805 m in 15 minutes is out of time at 5 km/h
+    # (21.7 minutes) - and was met at the 20 km/h that leaked from B
+    shop_a = pd.DataFrame({"x": [100.0], "y": [900.0]})
+    s1 = D.stop(b.chain, shop_a, part=D.takes_part(b.chain, ["A"]),
+                opens=hm("16:30"), closes=hm("17:00"), stay=0.25)
+    ra = _wd(s1.chain).set_index("Who").loc["A"]
+    assert ra.S1_Stat == "no time"
+    # B's speed stays B's: the same trip after B's work fits at 20 km/h
+    shop_b = pd.DataFrame({"x": [1100.0], "y": [900.0]})
+    s2 = D.stop(s1.chain, shop_b, part=D.takes_part(s1.chain, ["B"]),
+                opens=hm("16:00"), closes=hm("16:30"), stay=0.25)
+    rb = _wd(s2.chain).set_index("Who").loc["B"]
+    assert rb.S2_Stat == "met"
+    # a stop's own speed is the same rule: B's weekday rows, nobody else
+    s3 = D.stop(s1.chain, shop_b, part=D.takes_part(s1.chain, ["B"]),
+                opens=hm("16:00"), closes=hm("16:30"), stay=0.25,
+                speed_kmh=30.0)
+    assert s3.chain.loc[untouched, "Speed"].eq(5.0).all()
+    assert s3.chain.loc[taking, "Speed"].eq(30.0).all()
+    # a speed per row is read only where people take part: a 0 for those
+    # who do not is not an error, and changes nothing for them
+    per_row = np.where(a.chain.Who.eq("B"), 20.0, 0.0)
+    c = D.tier1(a.chain, place_b, part=D.takes_part(a.chain, ["B"]),
+                speed_kmh=per_row)
+    assert c.chain.loc[untouched, "Speed"].eq(5.0).all()
+
+
 # ---------------------------------------------------------- days, runs
 def test_days_have_their_own_places_and_weigh_five_to_two():
     """Each day has its own queue and its own places; a summary over a
