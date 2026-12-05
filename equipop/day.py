@@ -244,8 +244,9 @@ def tier1(chain: pd.DataFrame, destinations: pd.DataFrame, *,
     tier 1's trip is shown in minutes but takes no time."""
     method, days = _settings(method, half_life, farthest, days)
     dx, dy, cap = _destinations(destinations, capacity, x, y)
-    hours = _per_row(hours, len(chain), "hours")
     part = _part(chain, part, days)
+    hours = _per_row_part(hours, len(chain), part, "the hours",
+                          "the hours are above 0")
     chain = _speeds(chain, speed_kmh, part)
     clash = part & chain["T1_Stat"].ne("none").to_numpy()
     if clash.any():
@@ -270,8 +271,6 @@ def tier1(chain: pd.DataFrame, destinations: pd.DataFrame, *,
             "layer or from the chain written before the first stop")
     if not 0 <= begin < DAY_END:
         raise ValueError("tier 1 starts between 00:00 and 24:00")
-    if (hours[part] <= 0).any():
-        raise ValueError("the hours are above 0")
     brk = 0.0 if break_at is None else float(break_minutes)
     if not brk >= 0:
         raise ValueError("a break lasts 0 minutes or more")
@@ -389,10 +388,9 @@ def stop(chain: pd.DataFrame, destinations: pd.DataFrame, *,
     if not (0 <= opens < closes <= DAY_END):
         raise ValueError("the slot opens before it closes, both between "
                          "00:00 and 24:00")
-    stay = _per_row(stay, len(chain), "the stay") * 60.0
     part = _part(chain, part, days)
-    if (stay[part] <= 0).any():
-        raise ValueError("the stay is above 0 hours")
+    stay = _per_row_part(stay, len(chain), part, "the stay",
+                         "the stay is above 0 hours") * 60.0
     chain = _speeds(chain, speed_kmh, part)
     k = stops_done(chain) + 1
     act = int(chain["Acts"].max()) + 1
@@ -749,6 +747,22 @@ def _per_row(value, n, what):
     return v
 
 
+def _per_row_part(value, n, part, what, rule):
+    """One number for all, or one per chain row, read only where people
+    take part (BACKLOG 543): there each must be a number above 0 -
+    `rule` says so - and elsewhere it is not read, so a field holding
+    0, or nothing, for those who do not take part is no error."""
+    v = (np.full(n, float(value)) if np.ndim(value) == 0
+         else np.asarray(value, float))
+    if len(v) != n:
+        raise ValueError(f"{what}: one number per agent, or one for all")
+    bad = part & ~(np.isfinite(v) & (v > 0))
+    if bad.any():
+        raise ValueError(f"{rule} for everyone taking part - "
+                         f"{int(bad.sum()):,} of their rows have none")
+    return v
+
+
 def _part(chain, part, days):
     mask = (np.ones(len(chain), bool) if part is None
             else np.asarray(part, bool))
@@ -790,9 +804,8 @@ def _speeds(chain, speed_kmh, part):
     other row keeps its own."""
     if speed_kmh is None:
         return chain
-    new = _per_row(speed_kmh, len(chain), "the speed")
-    if (new[part] <= 0).any():
-        raise ValueError("the speed is in km/h, above 0")
+    new = _per_row_part(speed_kmh, len(chain), part, "the speed",
+                        "the speed is in km/h, above 0")
     chain = chain.copy()
     speed = chain["Speed"].to_numpy(float).copy()
     speed[part] = new[part]

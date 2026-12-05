@@ -118,6 +118,43 @@ def test_the_shared_run_is_the_engine_and_names_every_column():
     np.testing.assert_allclose(got2.origins.Sim_Placed, b.origins.Sim_Placed)
 
 
+def test_a_chains_fields_are_read_only_where_people_take_part():
+    """BACKLOG 543, the external review of 1.69.0.dev9 (F02's GIS
+    half): on a chain, a Speed field holding 20 for the people taking
+    part and 0 - or nothing - for everyone else was refused in both
+    GIS doors ("rows of the field have no number above 0"), though 540
+    gives a run's speed to those taking part only; the Hours field had
+    the same check. Now a chain's fields are read only where people
+    take part: there they must hold a number above 0, elsewhere they
+    are not read. A NEW chain's speed still seeds every row, so there
+    every row is checked. BROKEN WITH: 1.69.0.dev9 (refused)."""
+    people, work, shop = _town()
+    a = DD.run(people, work, capacity=work.jobs, people_field="pop",
+               who_field="kind", **WORK, **QUIET)
+    chain = DD.tables(a)["chain"].copy()
+    taking = chain.Who.eq("worker") & chain.Day.eq("weekday")
+    chain["NewSpeed"] = np.where(taking, 20.0, 0.0)
+    chain.loc[chain.Who.eq("retired"), "NewSpeed"] = np.nan
+    chain["Stay"] = np.where(taking, 0.5, 0.0)
+    boxes = dict(SHOP, who="worker", days=0, speed="NewSpeed",
+                 hours="Stay")
+    got = DD.run(chain, shop, capacity=shop.room, **boxes, **QUIET)
+    out = got.chain                 # agents that split have more rows
+    was = out.Who.eq("worker") & out.Day.eq("weekday")
+    assert out.loc[was, "Speed"].eq(20.0).all()
+    assert out.loc[~was, "Speed"].eq(5.0).all()
+    # inside, a speed of 0 is refused, with a sentence
+    bad = chain.copy()
+    bad.loc[taking[taking].index[0], "NewSpeed"] = 0.0
+    with pytest.raises(BadNumber, match="speed is in km/h, above 0"):
+        DD.run(bad, shop, capacity=shop.room, **boxes, **QUIET)
+    # a new chain: the speed seeds every row, so every row is checked
+    p = people.assign(sp=np.where(people.kind.eq("worker"), 20.0, 0.0))
+    with pytest.raises(BadNumber, match="Speed: .* have no number above 0"):
+        DD.run(p, work, capacity=work.jobs, people_field="pop",
+               who_field="kind", **dict(WORK, speed="sp"), **QUIET)
+
+
 def test_every_run_says_the_way_to_work_takes_no_time():
     """John, 3 December 2026: "we should then clearly indicate that it
     doesn't include travel-time". Every run says so, and so do the help

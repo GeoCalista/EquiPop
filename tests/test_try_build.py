@@ -164,6 +164,43 @@ def test_the_try_build_is_named_before_anything_is_installed():
     assert "fetch-depth: 0" in bundle[:name]
 
 
+def test_the_try_build_makes_its_derived_files_again_after_the_stamp():
+    """BACKLOG 545, the external reviews of 1.69.0.dev7 and dev9 (F15):
+    a try build stamped its version and left the Stata help files and
+    the citation table saying the last release. The bundle job now
+    makes them again after the stamp and the install - before anything
+    is built - and checks them. BROKEN WITH: 1.69.0.dev9's workflow."""
+    yml = (ROOT / ".github" / "workflows" / "tests.yml").read_text(
+        encoding="utf-8")
+    bundle = yml[yml.index("  bundle:"):]
+    stamp = bundle.index("tools/bump_version.py")
+    installed = bundle.index("pip install -e .")
+    built = bundle.index("tools/make_bundle.sh")
+    for step in ("tools/make_sthlp.py", "tools/make_citations.py",
+                 "tools/check_derived_version.py"):
+        at = bundle.index(step)
+        assert stamp < at and installed < at < built, step
+
+
+def test_the_derived_files_check_names_what_says_another_version(
+        tmp_path):
+    """BACKLOG 545: the check names each file made from the version
+    that does not say it; the committed files say the committed
+    version."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import check_derived_version as C
+    from equipop import __version__
+    assert C.stale(__version__) == []
+    (tmp_path / "stata").mkdir()
+    (tmp_path / "stata" / "a.sthlp").write_text("{* *! version 1.68.1}")
+    (tmp_path / "stata" / "b.sthlp").write_text("{* *! version 9.9.9}")
+    (tmp_path / "equipop" / "tables").mkdir(parents=True)
+    (tmp_path / "equipop" / "tables" / "citations.json").write_text(
+        '{"version": "1.68.1"}')
+    assert C.stale("9.9.9", tmp_path) == ["a.sthlp", "citations.json"]
+    assert C.main(["9.9.9"]) == 1          # this checkout says another
+
+
 @pytest.mark.skipif(not (ROOT / ".git").exists(), reason="needs git")
 def test_try_version_runs_on_this_checkout():
     import subprocess

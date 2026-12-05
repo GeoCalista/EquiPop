@@ -296,8 +296,9 @@ HELP = {
         "minutes, which must fit in the free time. Empty: 5, or the "
         "speeds the chain already has. On a chain, a speed given here "
         "is the speed of the people taking part, on this run's days, "
-        "from now on; everyone else keeps their own. Distances are "
-        "straight lines.",
+        "from now on; everyone else keeps their own - and a field is "
+        "read only where people take part, so it may hold 0 or nothing "
+        "for the rest. Distances are straight lines.",
     "dayruns":
         "RUNS - possible worlds. Run 2 of every activity continues run 2 "
         "of the one before, so an agent's day holds together, and the "

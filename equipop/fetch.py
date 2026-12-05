@@ -128,9 +128,23 @@ def fetch(url: str, workdir: str, unzip: bool = False,
     name = filename or Path(urlparse(url).path).name or "download.bin"
     dest = wd / name
 
+    # BACKLOG 542, the external review of 1.69.0.dev7 (F04): the cache
+    # was keyed by the file NAME alone, so a second URL whose file had
+    # the same name got the first one's file back as "cached". Each
+    # file now remembers its URL beside it; a file cached before that
+    # (no note) is reused as before, and said so.
+    note = dest.with_name(dest.name + ".source")
     if dest.exists():
-        print(f"[fetch] cached: {dest} ({dest.stat().st_size:,} bytes) - "
-              f"delete the file to force a re-download.")
+        was = (note.read_text(encoding="utf-8").strip()
+               if note.exists() else None)
+        if was is not None and was != url:
+            raise FileExistsError(
+                f"{dest} is already cached from {was}, not from {url}. "
+                "Give this download another filename, or delete the "
+                "cached file, and run again.")
+        print(f"[fetch] cached: {dest} ({dest.stat().st_size:,} bytes)"
+              + ("" if was else ", kept before its URL was noted")
+              + " - delete the file to force a re-download.")
     else:
         print(f"[fetch] downloading {url}")
         req = Request(url, headers={"User-Agent": "equipop-pangea"})
@@ -142,6 +156,7 @@ def fetch(url: str, workdir: str, unzip: bool = False,
             if dest.exists():
                 dest.unlink()
             raise ConnectionError(f"Could not fetch {url}: {e}") from e
+        note.write_text(url, encoding="utf-8")
         print(f"[fetch] saved {dest} ({dest.stat().st_size:,} bytes)")
 
     if unzip and dest.suffix.lower() == ".zip":

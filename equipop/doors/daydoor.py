@@ -350,7 +350,11 @@ def run(start: pd.DataFrame, destinations: pd.DataFrame, *,
         say(f"[day] continuing a chain of {int(chain['Acts'].max())} "
             f"activit{'y' if chain['Acts'].max() == 1 else 'ies'}: "
             f"{chain['Run'].nunique()} runs, agents as they were")
-        speed_rows = _field_or_number(s["speed"], start, None, "Speed")
+        # BACKLOG 543: a chain's speed is read only where people take
+        # part (540) - the engine checks it there; a 0, or nothing, for
+        # everyone else is not an error
+        speed_rows = _field_or_number(s["speed"], start, None, "Speed",
+                                      check=False)
     else:
         pop = (None if not people_field
                else _values(_field(start, people_field, "People"),
@@ -380,7 +384,10 @@ def run(start: pd.DataFrame, destinations: pd.DataFrame, *,
     except ValueError as e:
         raise BadNumber(f"Who takes part: {e}.") from None
     per_row = _rows_of(start, chain, chained)
-    hours = _field_or_number(s["hours"], start, per_row, "Hours")
+    # BACKLOG 543: hours and stays are read only where people take
+    # part - the engine checks them there
+    hours = _field_or_number(s["hours"], start, per_row, "Hours",
+                             check=False)
     say(f"[day] {NO_TRAVEL_TIME}")
     days = s["days"]
     which = " and ".join(days) if len(days) == 1 else \
@@ -466,9 +473,12 @@ def _rows_of(start, chain, chained):
     return chain["Home"].to_numpy(np.int64) - 1
 
 
-def _field_or_number(spec, frame, rows, box):
+def _field_or_number(spec, frame, rows, box, check=True):
     """A number, or a field's values - per start row, or per chain row
-    when `rows` maps chain rows to start rows."""
+    when `rows` maps chain rows to start rows. `check`: every row must
+    hold a number above 0 - so for a new chain's speed, which seeds
+    every row; a value read only where people take part is checked by
+    the engine, there (BACKLOG 543)."""
     if spec is None:
         return None
     kind, v = spec
@@ -478,6 +488,8 @@ def _field_or_number(spec, frame, rows, box):
                                     errors="coerce"), float)
     if rows is not None:
         vals = vals[rows]
+    if not check:
+        return vals
     bad = ~np.isfinite(vals) | (vals <= 0)
     if bad.any():
         raise BadNumber(f"{box}: {int(bad.sum()):,} rows of the field {v} "

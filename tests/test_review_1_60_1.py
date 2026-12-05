@@ -394,6 +394,26 @@ def test_the_older_download_path_refuses_a_redirect_elsewhere(
     assert os.listdir(tmp_path) == []          # nothing kept, no .part
 
 
+def test_fetch_keeps_its_cache_by_url_not_only_by_name(web, tmp_path):
+    """BACKLOG 542, the external review of 1.69.0.dev7 (F04): fetch()
+    kept a download under its URL's file name alone, so a second URL
+    whose file had the same name got the first one's file back, said
+    to be "cached". Now each file remembers its URL: the same URL is
+    reused, another is refused with the way out. BROKEN WITH:
+    1.69.0.dev9 (the first URL's file returned for the second)."""
+    other = "https://data.worldpop.org/GIS/elsewhere/x.tif"
+    web({WP: "FIRST", other: "SECOND"})
+    with redirect_stdout(io.StringIO()):
+        got = F.fetch(WP, str(tmp_path))
+        assert Path(got).read_text() == "FIRST"
+        assert F.fetch(WP, str(tmp_path)) == got         # the same URL
+        with pytest.raises(FileExistsError, match="already cached from"):
+            F.fetch(other, str(tmp_path))
+        third = F.fetch(other, str(tmp_path), filename="x_elsewhere.tif")
+    assert Path(third).read_text() == "SECOND"
+    assert Path(got).read_text() == "FIRST"
+
+
 def test_the_older_path_follows_a_redirect_within_the_provider(web,
                                                                tmp_path):
     """BROKEN WITH: every redirect refused."""

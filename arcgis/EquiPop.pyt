@@ -41,6 +41,7 @@ row-aligned double fields (Null where coordinates are missing);
 table inputs write a NEW output table.
 """
 
+import contextlib
 import os
 import re
 import time
@@ -949,7 +950,7 @@ def _ref(value):
 #: The manifest has always recorded the PACKAGE version and never the
 #: TOOLBOX version, and this whole episode is the gap between those
 #: two. Now every run says both, and says so loudly when they differ.
-TOOLBOX_VERSION = "1.68.1"
+TOOLBOX_VERSION = "1.69.0"
 
 
 def _vtuple(v):
@@ -1941,35 +1942,81 @@ def _alias_each(where, texts, messages, where_said=None):
             "Pro shows it in the table header.")
 
 
-def _new_feature_class(out, shape, sr, messages):
+@contextlib.contextmanager
+def _staged_feature_class(out, shape, sr, messages):
     """A NEW feature class that a tool then writes row by row - 1b's
-    hexagons, tool 7's trips, tool 7b's layers (BACKLOG 535).
+    hexagons, tool 7's trips, tool 7b's layers (BACKLOG 535) - yielding
+    the path to write to.
 
-    An output of that name is DELETED FIRST, as the older tools'
-    outputs are, and the run says so; one that cannot be deleted - open
-    in a map, or held by another program - stops the run with a
-    message. The first 1.69.0 builds called CreateFeatureclass over it
-    instead; John's second run of 1b went to the first one's output,
-    open in the map, and Pro itself stopped (3 December 2026). Whether
-    that was the cause is not known - 535 says what was and was not
-    found."""
+    BACKLOG 541, the external reviews of 1.69.0.dev7 and dev9 (F01): an
+    output of the name was DELETED FIRST, so a rerun that failed while
+    writing left an empty feature class where the last good one had
+    been. Now, when `out` exists, the new one is written BESIDE it -
+    the same place, its name with _eqp_new - and takes `out`'s name
+    only when it is complete: the old one is deleted, the new one
+    renamed, and only then is "replaced" said. A run that fails before
+    that leaves the old one as it was and removes its own half; an old
+    one that cannot be deleted - open in a map, or held by another
+    program - stops the run with a message, the new results complete
+    under their own name. (The first 1.69.0 builds called
+    CreateFeatureclass over the old one, and Pro itself stopped - John,
+    3 December 2026; 535 says what was and was not found.)"""
+    staged = out
     if _target_exists(out):
-        _note_step(f"deleting the old {out}")
-        try:
-            arcpy.management.Delete(out)
-        except Exception as exc:
-            first = (str(exc).strip().splitlines()
-                     or [exc.__class__.__name__])[0]
-            raise arcpy.ExecuteError(
-                f"{out} already exists and could not be replaced "
-                f"({first}). It may be open in a map or in another "
-                "program: remove it from the map, or give the output a "
-                "new name, and run again.")
-        messages.addMessage(f"{out} existed and was replaced.")
-    _note_step(f"creating {out}")
-    ws, name = os.path.split(str(out).replace("\\", "/"))
+        staged = _staging_name(out)
+    _note_step(f"creating {staged}")
+    ws, name = os.path.split(str(staged).replace("\\", "/"))
     arcpy.management.CreateFeatureclass(ws, name, shape,
                                         spatial_reference=sr)
+    try:
+        yield staged
+    except BaseException:
+        if staged != out:
+            try:
+                arcpy.management.Delete(staged)
+            except Exception:                        # pragma: no cover
+                pass
+            messages.addWarningMessage(
+                f"The run stopped before its new output was complete; "
+                f"{out} is left as it was.")
+        raise
+    if staged == out:
+        return
+    _note_step(f"replacing {out} with {staged}")
+    try:
+        arcpy.management.Delete(out)
+    except Exception as exc:
+        first = (str(exc).strip().splitlines()
+                 or [exc.__class__.__name__])[0]
+        raise arcpy.ExecuteError(
+            f"{out} already exists and could not be replaced ({first}). "
+            "It may be open in a map or in another program: remove it "
+            "from the map, or give the output a new name, and run "
+            f"again. This run's results are complete in {staged}.")
+    try:
+        arcpy.management.Rename(staged, out)
+    except Exception as exc:
+        first = (str(exc).strip().splitlines()
+                 or [exc.__class__.__name__])[0]
+        raise arcpy.ExecuteError(
+            f"The old {out} was removed, but the new one could not take "
+            f"its name ({first}). This run's results are complete in "
+            f"{staged}.")
+    messages.addMessage(f"{out} existed and was replaced.")
+
+
+def _staging_name(out):
+    """`out`'s place and name, with _eqp_new before any extension - a
+    name not taken there (BACKLOG 541)."""
+    ws, name = os.path.split(str(out).replace("\\", "/"))
+    base, ext = os.path.splitext(name)
+    for i in range(1, 100):
+        cand = f"{ws}/{base}_eqp_new{'' if i == 1 else i}{ext}"
+        if not _target_exists(cand):
+            return cand
+    raise arcpy.ExecuteError(                        # pragma: no cover
+        f"{ws} holds {base}_eqp_new to {base}_eqp_new99 - left by "
+        "earlier runs that stopped. Delete them, and run again.")
 
 
 def _names_for(out, names, messages):
@@ -5309,34 +5356,37 @@ def _sr_text(sr):
 def _write_hexagons(out, sr, hx, table, texts, messages):
     """The hexagons as a NEW polygon feature class (BACKLOG 533):
     Hexagon - the id, H3's index or q|r - and then the results, written
-    row by row as tool 7's trips are; an old output of the name deleted
-    first, and the aliases set last (BACKLOG 535)."""
+    row by row as tool 7's trips are; written beside an old output of
+    the name and swapped in when complete (BACKLOG 541), and the
+    aliases set last (BACKLOG 535)."""
     order = list(table.columns)
     names = ["Hexagon"] + order
     txt = _refuse_shp_overflow(str(out), names)
     if txt:
         raise arcpy.ExecuteError(txt)
-    _new_feature_class(out, "POLYGON", sr, messages)
-    fields = _names_for(out, names, messages)
-    _note_step(f"adding {len(names)} fields to {out}")
-    width = max([1] + [len(str(h)) for h in hx.ids])
-    arcpy.management.AddField(out, fields[0], "TEXT",
-                              field_length=max(16, width))
-    for f in fields[1:]:
-        arcpy.management.AddField(out, f, "DOUBLE")
-    _note_step(f"writing {len(hx.ids):,} hexagons to {out}")
-    cols = {c: table[c].to_numpy(float) for c in order}
-    with arcpy.da.InsertCursor(out, ["SHAPE@"] + fields) as cur:
-        for j, (hid, ring) in enumerate(zip(hx.ids, hx.rings)):
-            poly = arcpy.Polygon(arcpy.Array(
-                [arcpy.Point(float(a), float(b)) for a, b in ring]), sr)
-            cur.insertRow([poly, str(hid)] + [
-                None if not np.isfinite(cols[c][j]) else float(cols[c][j])
-                for c in order])
+    with _staged_feature_class(out, "POLYGON", sr, messages) as fc:
+        fields = _names_for(fc, names, messages)
+        _note_step(f"adding {len(names)} fields to {fc}")
+        width = max([1] + [len(str(h)) for h in hx.ids])
+        arcpy.management.AddField(fc, fields[0], "TEXT",
+                                  field_length=max(16, width))
+        for f in fields[1:]:
+            arcpy.management.AddField(fc, f, "DOUBLE")
+        _note_step(f"writing {len(hx.ids):,} hexagons to {fc}")
+        cols = {c: table[c].to_numpy(float) for c in order}
+        with arcpy.da.InsertCursor(fc, ["SHAPE@"] + fields) as cur:
+            for j, (hid, ring) in enumerate(zip(hx.ids, hx.rings)):
+                poly = arcpy.Polygon(arcpy.Array(
+                    [arcpy.Point(float(a), float(b)) for a, b in ring]),
+                    sr)
+                cur.insertRow([poly, str(hid)] + [
+                    None if not np.isfinite(cols[c][j])
+                    else float(cols[c][j]) for c in order])
+        _aliases_after(fc, {f: texts.get(c)
+                            for c, f in zip(names, fields)},
+                       fields, messages)
     messages.addMessage(f"Wrote {len(hx.ids):,} hexagons with their "
                         f"results to {out}.")
-    _aliases_after(out, {f: texts.get(c) for c, f in zip(names, fields)},
-                   fields, messages)
 
 
 def _area_rings(layer, sr, name_field, level_field):
@@ -5598,32 +5648,32 @@ def _extend_copy(out, oid, ids, frame, messages, text_columns=()):
 
 def _write_trips(out, sr, trips, o, d, texts, messages):
     """The trips of the first run, as straight lines from the people
-    point to the destination, written row by row (BACKLOG 515); an old
-    output of the name deleted first, and the aliases set last (BACKLOG
-    535)."""
+    point to the destination, written row by row (BACKLOG 515); written
+    beside an old output of the name and swapped in when complete
+    (BACKLOG 541), and the aliases set last (BACKLOG 535)."""
     fields = (("Origin", "LONG"), ("Dest", "LONG"), ("People", "DOUBLE"),
               ("Metres", "DOUBLE"), ("Minutes", "DOUBLE"))
-    _new_feature_class(out, "POLYLINE", sr, messages)
-    _note_step(f"adding {len(fields)} fields to {out}")
-    for f, kind in fields:
-        arcpy.management.AddField(out, f, kind)
-    _note_step(f"writing {len(trips):,} trips to {out}")
-    ox, oy = np.asarray(o["x"], float), np.asarray(o["y"], float)
-    dx, dy = np.asarray(d["x"], float), np.asarray(d["y"], float)
-    with arcpy.da.InsertCursor(out, ["SHAPE@", "Origin", "Dest",
-                                     "People", "Metres",
-                                     "Minutes"]) as cur:
-        for row in trips.itertuples(index=False):
-            i, j = int(row.Origin) - 1, int(row.Dest) - 1
-            line = arcpy.Polyline(arcpy.Array(
-                [arcpy.Point(ox[i], oy[i]), arcpy.Point(dx[j], dy[j])]),
-                sr)
-            cur.insertRow([line, int(row.Origin), int(row.Dest),
-                           float(row.People), float(row.Metres),
-                           float(row.Minutes)])
+    with _staged_feature_class(out, "POLYLINE", sr, messages) as fc:
+        _note_step(f"adding {len(fields)} fields to {fc}")
+        for f, kind in fields:
+            arcpy.management.AddField(fc, f, kind)
+        _note_step(f"writing {len(trips):,} trips to {fc}")
+        ox, oy = np.asarray(o["x"], float), np.asarray(o["y"], float)
+        dx, dy = np.asarray(d["x"], float), np.asarray(d["y"], float)
+        with arcpy.da.InsertCursor(fc, ["SHAPE@", "Origin", "Dest",
+                                        "People", "Metres",
+                                        "Minutes"]) as cur:
+            for row in trips.itertuples(index=False):
+                i, j = int(row.Origin) - 1, int(row.Dest) - 1
+                line = arcpy.Polyline(arcpy.Array(
+                    [arcpy.Point(ox[i], oy[i]),
+                     arcpy.Point(dx[j], dy[j])]), sr)
+                cur.insertRow([line, int(row.Origin), int(row.Dest),
+                               float(row.People), float(row.Metres),
+                               float(row.Minutes)])
+        _aliases_after(fc, texts, [f for f, _ in fields], messages)
     messages.addMessage(f"Wrote {len(trips):,} trips (the first run) as "
                         f"lines to {out}.")
-    _aliases_after(out, texts, [f for f, _ in fields], messages)
 
 
 class Day:
@@ -5896,8 +5946,9 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
     """A NEW feature class for tool 7b (BACKLOG 534), written row by row:
     POINT at x, y, or POLYLINE through x0 y0, x1 y1 and x2 y2 where
     there is one. Whole numbers LONG, words TEXT, the rest DOUBLE, as
-    equipop.doors.daydoor.kind_of says. An old output of the name is
-    deleted first, and the aliases set last (BACKLOG 535)."""
+    equipop.doors.daydoor.kind_of says. Written beside an old output
+    of the name and swapped in when complete (BACKLOG 541), and the
+    aliases set last (BACKLOG 535)."""
     from equipop.doors.daydoor import kind_of
     geo = ("x", "y") if shape == "POINT" else ("x0", "y0", "x1", "y1",
                                                "x2", "y2")
@@ -5905,50 +5956,53 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
     txt = _refuse_shp_overflow(str(out), names)
     if txt:
         raise arcpy.ExecuteError(txt)
-    _new_feature_class(out, shape, sr, messages)
-    fields = _names_for(out, names, messages)
-    _note_step(f"adding {len(names)} fields to {out}")
-    kinds = {c: kind_of(c) for c in names}
-    for c, f in zip(names, fields):
-        if kinds[c] == "text":
-            width = max([16] + [len(str(v)) for v in frame[c]
-                                if v is not None])
-            arcpy.management.AddField(out, f, "TEXT", field_length=width)
-        else:
-            arcpy.management.AddField(out, f, "LONG" if kinds[c] == "int"
-                                      else "DOUBLE")
-    _note_step(f"writing {len(frame):,} {what} to {out}")
-
-    def value(v, kind):
-        # an empty text is "", not NULL, as in the QGIS door
-        missing = v is None or (isinstance(v, float) and v != v)
-        if kind == "text":
-            return "" if missing else str(v)
-        if missing:
-            return None
-        if kind == "int":
-            return int(v)
-        v = float(v)
-        return v if np.isfinite(v) else None
-
-    cols = [frame[c].to_numpy() for c in names]
-    pts = {c: frame[c].to_numpy(float) for c in geo}
-    field = "SHAPE@XY" if shape == "POINT" else "SHAPE@"
-    with arcpy.da.InsertCursor(out, [field] + fields) as cur:
-        for i in range(len(frame)):
-            if shape == "POINT":
-                g = (float(pts["x"][i]), float(pts["y"][i]))
+    with _staged_feature_class(out, shape, sr, messages) as fc:
+        fields = _names_for(fc, names, messages)
+        _note_step(f"adding {len(names)} fields to {fc}")
+        kinds = {c: kind_of(c) for c in names}
+        for c, f in zip(names, fields):
+            if kinds[c] == "text":
+                width = max([16] + [len(str(v)) for v in frame[c]
+                                    if v is not None])
+                arcpy.management.AddField(fc, f, "TEXT",
+                                          field_length=width)
             else:
-                line = [arcpy.Point(pts["x0"][i], pts["y0"][i]),
-                        arcpy.Point(pts["x1"][i], pts["y1"][i])]
-                if np.isfinite(pts["x2"][i]):
-                    line.append(arcpy.Point(pts["x2"][i], pts["y2"][i]))
-                g = arcpy.Polyline(arcpy.Array(line), sr)
-            cur.insertRow([g] + [value(col[i], kinds[c])
-                                 for col, c in zip(cols, names)])
+                arcpy.management.AddField(
+                    fc, f, "LONG" if kinds[c] == "int" else "DOUBLE")
+        _note_step(f"writing {len(frame):,} {what} to {fc}")
+
+        def value(v, kind):
+            # an empty text is "", not NULL, as in the QGIS door
+            missing = v is None or (isinstance(v, float) and v != v)
+            if kind == "text":
+                return "" if missing else str(v)
+            if missing:
+                return None
+            if kind == "int":
+                return int(v)
+            v = float(v)
+            return v if np.isfinite(v) else None
+
+        cols = [frame[c].to_numpy() for c in names]
+        pts = {c: frame[c].to_numpy(float) for c in geo}
+        field = "SHAPE@XY" if shape == "POINT" else "SHAPE@"
+        with arcpy.da.InsertCursor(fc, [field] + fields) as cur:
+            for i in range(len(frame)):
+                if shape == "POINT":
+                    g = (float(pts["x"][i]), float(pts["y"][i]))
+                else:
+                    line = [arcpy.Point(pts["x0"][i], pts["y0"][i]),
+                            arcpy.Point(pts["x1"][i], pts["y1"][i])]
+                    if np.isfinite(pts["x2"][i]):
+                        line.append(arcpy.Point(pts["x2"][i],
+                                                pts["y2"][i]))
+                    g = arcpy.Polyline(arcpy.Array(line), sr)
+                cur.insertRow([g] + [value(col[i], kinds[c])
+                                     for col, c in zip(cols, names)])
+        _aliases_after(fc, {f: texts.get(c)
+                            for c, f in zip(names, fields)},
+                       fields, messages)
     messages.addMessage(f"Wrote {len(frame):,} {what} to {out}.")
-    _aliases_after(out, {f: texts.get(c) for c, f in zip(names, fields)},
-                   fields, messages)
 
 
 class ContinentalRasters:

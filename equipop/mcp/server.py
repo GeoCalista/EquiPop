@@ -21,8 +21,9 @@ row leaves unless the server was started with --rows, and then only
 through equipop_peek, at most twenty. The server opens files only
 under the folders the person allowed when starting it (--allow, the
 environment EQUIPOP_MCP_ALLOW, or the bundle's setting; the home
-folder when none is given), never an archive, and nothing is
-overwritten or deleted.
+folder when none is given, and nothing when folders are given and
+none is usable - --allow with no folder after it among them), never
+an archive, and nothing is overwritten or deleted.
 
     equipop mcp [--rows] [--allow FOLDER [FOLDER ...]]
 
@@ -864,25 +865,37 @@ def parse_args(args) -> tuple[bool, list[str] | None, bool]:
     """(rows, allowed folders or None, help). `--allow` takes every
     following word that is not a switch, so the bundle's setting,
     which expands to several folders after one `--allow`, works as
-    well as `--allow A --allow B` and `--allow=A`."""
+    well as `--allow A --allow B` and `--allow=A`.
+
+    None only when no folder was asked for at all; the switch with
+    nothing after it is an EMPTY list - folders given, none usable -
+    and the server then opens nothing (BACKLOG 544: it was read as no
+    switch, and the whole home folder opened)."""
     rows = "--rows" in args or os.environ.get("EQUIPOP_MCP_ROWS") == "1"
     roots: list[str] = []
+    asked = False
     i = 0
     while i < len(args):
         a = args[i]
         if a.startswith("--allow="):
-            roots.append(a[len("--allow="):])
+            asked = True
+            if a[len("--allow="):].strip():
+                roots.append(a[len("--allow="):])
         elif a == "--allow":
+            asked = True
             i += 1
             while i < len(args) and not args[i].startswith("-"):
-                roots.append(args[i])
+                if args[i].strip():
+                    roots.append(args[i])
                 i += 1
             continue
         i += 1
     env = os.environ.get("EQUIPOP_MCP_ALLOW", "")
     if env:
+        asked = True
         roots.extend(x for x in env.split(os.pathsep) if x.strip())
-    return rows, (roots or None), ("--help" in args or "-h" in args)
+    return (rows, (roots if asked else None),
+            ("--help" in args or "-h" in args))
 
 
 def main(argv=None) -> int:

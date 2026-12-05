@@ -66,6 +66,11 @@ def set_allowed(roots) -> list[Path]:
         _ALLOWED = None
         return allowed()
     keep, given = [], []
+    if not any(str(r).strip() for r in roots):
+        # BACKLOG 544: the switch with no folder after it is folders
+        # given and none usable - nothing - not "none given"
+        _ALLOWED = []
+        return allowed()
     for r in roots:
         text = str(r).strip()
         if not text:
@@ -77,8 +82,8 @@ def set_allowed(roots) -> list[Path]:
         keep.append(Path(os.path.expanduser(text)).resolve())
     if keep:
         _ALLOWED = keep
-    elif not given or all(t == "${HOME}" for t in given):
-        _ALLOWED = None                 # none given, or the default
+    elif all(t == "${HOME}" for t in given):
+        _ALLOWED = None                 # the install's untouched default
     else:
         _ALLOWED = []                   # given, and none usable
     return allowed()
@@ -115,9 +120,14 @@ def check_path(path, what="file") -> Path:
     roots = allowed()
     if not roots:
         raise BadNumber(
-            "This server opens no folder: the folders it was started "
-            "with - " + ", ".join(IGNORED) + " - are not a folder's full "
-            "path, so nothing can be opened (R-63). Set the folders in "
+            "This server opens no folder: "
+            + ("the folders it was started with - " + ", ".join(IGNORED)
+               + " - are not a folder's full path"
+               if IGNORED else
+               "it was started with --allow and no folder after it - "
+               "or every folder was removed from the one-click "
+               "install's settings")
+            + ", so nothing can be opened (R-63). Set the folders in "
             "the one-click install's settings to a folder's full path, "
             "or start the server with equipop mcp --allow FOLDER, and "
             "start it again.")

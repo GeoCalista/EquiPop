@@ -160,6 +160,105 @@ def test_a_layer_in_numbered_parts_keeps_its_parts(net, web, tmp_path):
         ["sweden_20261014_roads_1.shp", "sweden_20261014_roads_2.shp"]
 
 
+# ======================= a layer is reused only if made the same way
+class _RuleWriter:
+    """A converter that writes what it was asked for - the OSM layer
+    and the rule - so two rules give two different files, with no GDAL
+    needed (BACKLOG 542)."""
+    name = "the rule writer"
+
+    def __init__(self):
+        self.rules = []
+
+    def convert(self, src, osm_layer, where, out, layer):
+        self.rules.append(where)
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(f"{osm_layer}|{where}")
+        return 1
+
+
+PRIMARY = "lines: highway = 'primary'"
+
+
+def _bayern_roads(net):
+    return cat.browse_geofabrik("Bayern", "roads", years="2020",
+                                latest=False, net=net, say=mute)
+
+
+def test_a_layer_made_by_another_rule_is_not_taken_for_this_one(
+        net, web, tmp_path):
+    """BACKLOG 542, the external reviews of 1.69.0.dev7 and dev9 (F04):
+    a layer already in the folder was reused when its NAME and
+    checksum matched, whatever rule had made it - so roads asked for
+    as primary roads, under the same file name, came back as all
+    highways, and the recipe then held both rules for one file. Now a
+    layer is reused only if it was made from the same .pbf by the same
+    rule; one made another way is refused, untouched, and the message
+    says which rule made it. BROKEN WITH: 1.69.0.dev9 (all highways
+    returned for primary roads)."""
+    rows = _bayern_roads(net)
+    conv = _RuleWriter()
+    out = str(tmp_path / "f")
+    fr.fetch_rows(rows, out, net=net, say=mute, converter=conv)
+    path = os.path.join(out, rows[0]["file"])
+    with open(path, encoding="utf-8") as f:
+        first = f.read()
+    assert "highway IS NOT NULL" in first
+    primary = [dict(rows[0], inside=PRIMARY)]
+    with pytest.raises(fr.FetchError, match="was made by the rule") as e:
+        fr.fetch_rows(primary, out, net=net, say=mute, converter=conv)
+    assert "highway = 'primary'" in str(e.value)
+    with open(path, encoding="utf-8") as f:
+        assert f.read() == first
+    # the same rule again is still reused, not made again
+    n = len(conv.rules)
+    fr.fetch_rows(rows, out, net=net, say=mute, converter=conv)
+    assert len(conv.rules) == n
+
+
+def test_two_rows_making_one_file_two_ways_are_refused_first(
+        net, web, tmp_path):
+    """BACKLOG 542: two rows of ONE fetch that would be saved under the
+    same name, made two ways, were already refused before anything is
+    downloaded (check_rows); pinned here, beside the two tests that
+    close the same hole ACROSS fetches - one file cannot hold both
+    rules, and a recipe holding both cannot be fetched again."""
+    rows = _bayern_roads(net)
+    both = [rows[0], dict(rows[0], inside=PRIMARY)]
+    before = len(web.log)
+    with pytest.raises(fr.FetchError,
+                       match="would be saved as the same file") as e:
+        fr.fetch_rows(both, str(tmp_path / "f"), net=net, say=mute,
+                      converter=_RuleWriter())
+    assert rows[0]["file"] in str(e.value)
+    assert [m for m, u, r in web.log[before:] if m == "GET"] == []
+
+
+def test_the_recipe_keeps_the_rule_the_file_was_made_by(net, web,
+                                                        tmp_path):
+    """BACKLOG 542: after the old layer is moved aside and the new rule
+    fetched, the recipe holds ONE row for the file - the new rule - and
+    fetches the same file again. BROKEN WITH: the recipe merged on url,
+    rule and file (both rules kept for one file)."""
+    rows = _bayern_roads(net)
+    conv = _RuleWriter()
+    out = str(tmp_path / "f")
+    fr.fetch_rows(rows, out, net=net, say=mute, converter=conv)
+    path = os.path.join(out, rows[0]["file"])
+    os.rename(path, path + ".aside")
+    primary = [dict(rows[0], inside=PRIMARY)]
+    res = fr.fetch_rows(primary, out, net=net, say=mute, converter=conv)
+    from equipop.doors.catalogue import read_csv
+    recipe = read_csv(res["recipe"])
+    mine = [r for r in recipe if r["file"] == rows[0]["file"]]
+    assert [r["inside"] for r in mine] == [PRIMARY]
+    again = str(tmp_path / "g")
+    fr.fetch_recipe(res["recipe"], again, net=net, say=mute,
+                    converter=conv)
+    with open(os.path.join(again, rows[0]["file"]), encoding="utf-8") as f:
+        assert "primary" in f.read()
+
+
 # ===================================================== what can go wrong
 def test_a_zip_replaced_mid_fetch_is_refused_not_mixed(net, web, tmp_path):
     """Geofabrik rewrites its 'latest' zip daily. Replaced after the

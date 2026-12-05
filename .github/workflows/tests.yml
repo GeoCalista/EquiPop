@@ -151,7 +151,18 @@ jobs:
           python -m pip install build twine pytest geopandas pyogrio
           # uv and mcp: the MCP Bundle's lock file and tool list (BACKLOG 522)
           python -m pip install uv "mcp>=2"
+          python -m pip install pyyaml
           python -m pip install -e .
+      - name: Regenerate what the version is written into
+        # BACKLOG 545, the external reviews of 1.69.0.dev7 and dev9
+        # (F15): the stamp above changed the version, but the Stata help
+        # files and the citation table were made from the last release
+        # and said 1.68.1 inside a try build. Made again here, after the
+        # stamp, and checked; the ArcGIS help is made in make_bundle.sh.
+        run: |
+          python tools/make_sthlp.py
+          python tools/make_citations.py
+          python tools/check_derived_version.py "$V"
       - name: Build every file of a release
         env:
           TRY_PR: ${{ github.event.pull_request.number }}

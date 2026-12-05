@@ -482,18 +482,21 @@ def fetch_rows(rows, folder, *, net=None, say=print, keep_pbf=True,
         else:
             name = url_filename(url)
         fetched_rows += group
-        todo = [r for r in group if not _have(folder, known, r["file"])]
+        todo = [r for r in group
+                if not _have(folder, known, r, url, name)]
         # REFUSED HERE, NOT AFTER THE DOWNLOAD: a GeoPackage already in
-        # the folder that this fetch did not make (or that has changed)
-        # would stop the run only once a multi-gigabyte .pbf had come.
-        foreign = [r["file"] for r in todo
+        # the folder that this fetch did not make (or that has changed,
+        # or that was made another way - BACKLOG 542) would stop the run
+        # only once a multi-gigabyte .pbf had come.
+        foreign = [r for r in todo
                    if os.path.exists(os.path.join(folder, r["file"]))]
         if foreign:
             raise FetchError(
-                f"{', '.join(foreign)} already in {folder}, and not the "
-                "file this fetch would make (it is not recorded, or it "
-                "has changed since). Refusing to overwrite - move it "
-                "aside. Nothing was downloaded.")
+                f"Already in {folder}, and not the file this fetch would "
+                "make: " + "; ".join(_why_not(known, r, url, name)
+                                     for r in foreign)
+                + ". Refusing to overwrite - move it aside, or give the "
+                "row another file name. Nothing was downloaded.")
         if not todo:
             say(f"[fetch] every layer wanted from {name} is already here "
                 "and unchanged - not downloaded again.")
@@ -559,12 +562,36 @@ def _get_text(net, url):
     return net.get_text(url)
 
 
-def _have(folder, known, name):
-    """A derived file already here AND unchanged since it was made."""
+def _have(folder, known, r, url, src):
+    """A derived file already here, unchanged since it was made, AND
+    made the way this row asks: from the same .pbf by the same rule.
+
+    BACKLOG 542, the external reviews of 1.69.0.dev7 and dev9 (F04):
+    the name and the checksum were asked, not the rule - so roads asked
+    for as primary roads, under the same file name, came back as the
+    all-highways file made earlier, and said nothing."""
+    name = r["file"]
     p = os.path.join(folder, name)
     rec = known.get(name)
     return bool(rec and os.path.exists(p) and rec.get("sha256")
-                and sha256_of(p) == rec["sha256"])
+                and sha256_of(p) == rec["sha256"]
+                and rec.get("rule") == r.get("inside")
+                and rec.get("url") == url
+                and rec.get("derived_from") == src)
+
+
+def _why_not(known, r, url, src):
+    """Why the file in the folder is not this row's (BACKLOG 542)."""
+    name, rec = r["file"], known.get(r["file"])
+    if not rec:
+        return f"{name} is not recorded as fetched here"
+    if rec.get("rule") != r.get("inside"):
+        return (f"{name} was made by the rule '{rec.get('rule')}', and "
+                f"this row asks for '{r.get('inside')}'")
+    if rec.get("url") != url or rec.get("derived_from") != src:
+        return (f"{name} was made from {rec.get('derived_from')}, and "
+                f"this row's is {src}")
+    return f"{name} has changed since it was made"
 
 
 def _write_layer(src, src_name, url, r, folder, converter):
@@ -631,8 +658,11 @@ def _write_recipe(folder, rows):
     path = os.path.join(folder, RECIPE)
     old = read_csv(path) if os.path.exists(path) else []
     out, seen = [], set()
-    for r in rows + old:                     # newest first wins a clash
-        k = (r["url"], r.get("inside"), r["file"])
+    # ONE ROW PER FILE, the newest first (BACKLOG 542): a file is made
+    # one way, and a recipe holding two rules for one name could not
+    # be fetched again
+    for r in rows + old:
+        k = r["file"]
         if k not in seen:
             seen.add(k)
             out.append(r)

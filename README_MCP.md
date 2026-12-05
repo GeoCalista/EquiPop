@@ -45,8 +45,9 @@ microdata that is the leak to close. So:
 - the server opens files **only under the folders you allowed** when
   you started it (`--allow FOLDER`, the environment
   `EQUIPOP_MCP_ALLOW`, or the bundle's setting; your home folder when
-  none is given, and nothing when every folder given is unusable -
-  BACKLOG 539), **never an archive**, and the file or folder it is
+  none is given, and nothing when every folder given is unusable or
+  `--allow` has no folder after it - BACKLOG 539, 544), **never an
+  archive**, and the file or folder it is
   given and nothing beside
   it.
 
