@@ -1281,7 +1281,56 @@ output question early, while answering it is still cheap.
          home outside the tier-1 hours, the way there taking no time
          and said so; a timetable; flows "Not yet"; runs as possible
          worlds
-    [ ]  Step 2b, activity spaces (point 9) - next, per run
+    [ ]  The day in one run - John, 5 December 2026, option (b),
+         after "if we do tier by tier why do we have so much
+         output?": tool 7b takes a TABLE, one row per activity -
+         Tier, Destinations, How many each takes a day, Who takes
+         part, From, To, Hours, Break at, Break minutes, Days, How
+         people choose (John: "I like that"; schools can go by the
+         closest pairs while work goes by the queue) - run in tier
+         order, top to bottom within a tier, so tier 1 comes first
+         by construction. The day's own settings sit below it (Agent
+         size, Runs, Seed, Speed, Half-life, Farthest). Four layers
+         are written ONCE, when the day is done: People (each home
+         point, each activity), Places (each destination, its
+         activity and how full it is), Trips (every trip of the day)
+         and The day (each agent's timetable, which 2b reads). Two
+         tier-1 rows for different people work as now; the same
+         people twice waits for "several tier-1 activities". OPEN:
+         QGIS's tables hold only text - a row names its layer as it
+         stands in the Layers panel (checked, the names listed if
+         wrong), or all destinations sit in one layer with a field
+         saying the kind (John asked what this meant; explained on
+         5 December, answer pending). Release 1.69.0 goes out
+         before it (John: "your call").
+    [ ]  Arriving on time - DECIDED, John, 5 December 2026. Tier 1 is
+         timed by ARRIVAL ("yes, time by arrival"): the agent is at
+         its school or work at From and leaves as early as the trip
+         needs - in place of the answer of 3 December, that the way
+         there takes no time. The trip is calculated for the pair an agent
+         was given, not for all pairs at once (John: "when we have
+         barriers and friction, the travel time becomes difficult to
+         estimate for all in one go"), and a margin is added as a
+         share of it, set by the user, default 5% ("a % punishment to
+         be set by the user - to mimic uncertainty"). Arrival is the
+         user's choice ("make it a user choice"): ALL ON TIME - the
+         margin is planning, spent waiting - or TRIP TIMES VARY: each
+         trip's time drawn around the calculated time, skewed as
+         travel times are, with how much they vary set in percent;
+         with the margin that decides how many are late and by how
+         much (margin 5%, variation 3%: about 5 in 100 late; 10%:
+         about 30 in 100), each run drawing its own. John's
+         alternative, a fixed share late, is one setting of it. A LATE
+         AGENT starts late and ends at the planned time, and its
+         minutes late are counted (John: "Late agents act as normal
+         (end at planned time - counting the minutes will be good)").
+         With friction, only the friction part of a trip would vary -
+         a proposal, not yet decided. With it: From from a field, and
+         one limit for every place. R-65 is amended when it is built.
+    [ ]  Step 2b, activity spaces AND TIMES (point 9), per run - in
+         the day's results, after the day in one run, arriving on
+         time and friction (the order agreed 5 December 2026: "the
+         times" need real trip times)
     [ ]  Step 3, modes with friction; tier 1 read from observed home
          and work
     [ ]  Several tier-1 activities a day - John, 4 December 2026,
@@ -1295,6 +1344,27 @@ output question early, while answering it is still cheap.
          LAST KNOWN PLACE - at noon, school to work. Open: an agent
          doing both needs a kind of people that does both. With step
          3, after 2b - both change how tier 1 is defined.
+    [ ]  AN IDEA, NOT A PLAN - John, 5 December 2026: "do not
+         implement until we have discussed it well - and only after
+         we have completed the things we are planning". Once trips go
+         through the friction grid, keep a TRIP COUNT per street, or
+         per square of a grid beneath, and use it in an iterative
+         game where the count adds friction to the roads ("if we have
+         a 0.5 friction on a highway section, but very many cars - the
+         vehicle density can add friction"); how is another question.
+         First thoughts, the same day: the grid search that finds a
+         quickest way keeps, for each square, the square it came
+         from, so each trip's path can be walked back and counted -
+         per square almost free, per street with the road squares
+         joined back to the road lines. The game routes everyone,
+         adds friction where the count is high, and routes again
+         until the counts settle - in transport modelling, traffic
+         assignment with congestion feedback (named from memory, NOT
+         verified). It would need the mode of each trip (only cars
+         load a road, and how many people a car holds), counts per
+         hour rather than per day (the timetable gives the hour), and
+         damping between rounds, so that all drivers do not jump to
+         the empty road at once.
 
 **Literature named from memory and NOT verified** — Huff on retail
 gravity, Fotheringham on competing destinations, Luo and Wang on

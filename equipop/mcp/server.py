@@ -468,7 +468,7 @@ def build_server(rows: bool = False, allow=None):
             points_in_no_area: str = "nearest", snap_within: str = "",
             x_field: str = "", y_field: str = "", points_layer: str = "",
             areas_layer: str = "", with_points: bool = False,
-            hexagons: str = "") -> dict[str, Any]:
+            hexagons: str = "", project: bool = False) -> dict[str, Any]:
         """Tool 1b, Summaries by area: points summarised over polygons
         (wards, tracts, municipalities, counties, which may overlap).
         Per area: N people, Npts, T_ and R_ per count field, and the
@@ -489,7 +489,12 @@ def build_server(rows: bool = False, allow=None):
         EquiPop's own hexagons ("107.5" has about the area of a 100 m
         square). A point counts in the one hexagon it lies in; only
         hexagons holding a point are made; the hexagons and their
-        results go to a new GeoPackage next to the points file."""
+        results go to a new GeoPackage next to the points file.
+        POINTS IN DEGREES (or feet): H3 takes them as they are. EquiPop's
+        own hexagons are measured in metres and an areas file may snap
+        a point a distance, so there `project`: true places the points
+        in UTM metres for this run - and the areas file with them, in
+        the same zone - and the run says which zone it used."""
         from ..doors import areasdoor as D
         from ..zones import Areas
         said: list = []
@@ -507,17 +512,24 @@ def build_server(rows: bool = False, allow=None):
             return _hexagon_summaries(
                 points, grid, people, count_fields, value_fields,
                 statistics, hide_below, x_field, y_field, points_layer,
-                with_points, said)
+                with_points, said, project=bool(project))
         if not (areas or "").strip():
             raise BadNumber("Give the areas file, or hexagons: h3:8 for "
                             "H3 at resolution 8, or a width in metres "
                             "such as 107.5 for EquiPop's own.")
         df, meta = F.read_points(points, points_layer or None,
                                  x_field or None, y_field or None,
-                                 said=said)
+                                 project=bool(project), said=said)
+        # BACKLOG 537: points placed in UTM metres take the areas with
+        # them, into the same zone - the file itself is not changed
+        to_epsg = meta.get("crs_epsg") if meta.get("projected") else None
         rings, names, levels, a_epsg = _read_areas(
             areas, areas_layer or None, area_name_field or None,
-            level_field or None)
+            level_field or None, to_epsg=to_epsg)
+        if to_epsg:
+            said.append(f"[mcp] The areas were placed in the same UTM "
+                        f"zone as the points (EPSG:{int(to_epsg)}) for "
+                        "this run; the areas file is not changed.")
         if meta.get("crs_epsg") and a_epsg and \
                 int(meta["crs_epsg"]) != int(a_epsg):
             raise BadNumber(
@@ -696,16 +708,34 @@ def _tool_key(tool) -> str:
 
 def _hexagon_summaries(points, grid, people, count_fields, value_fields,
                        statistics, hide_below, x_field, y_field,
-                       points_layer, with_points, said):
+                       points_layer, with_points, said, project=False):
     """Tool 1b over hexagons (BACKLOG 533, R-64): the hexagons as a new
     GeoPackage next to the points file - a csv of their centres when
     geopandas is not there - and the points, if asked, beside it. What
     returns to the assistant is R-63's: the path, the number of
     hexagons and a summary of each new column, never a hexagon's id or
-    a row."""
+    a row.
+
+    BACKLOG 537 (the review of 3 December, c): H3 cells are made from
+    longitude and latitude, so H3 takes points in degrees - or feet -
+    as they are; EquiPop's own hexagons are measured in metres, so
+    there degrees are refused as in tools 1 and 2, or placed in UTM
+    metres with project=True."""
     from ..doors import areasdoor as D
-    df, meta = F.read_points(points, points_layer or None,
-                             x_field or None, y_field or None, said=said)
+    if grid.kind == "h3":
+        df, meta = F.read_points(points, points_layer or None,
+                                 x_field or None, y_field or None,
+                                 said=said, any_unit=True)
+        if project:
+            said.append("[mcp] H3 cells are made from longitude and "
+                        "latitude, so the points were read as they are; "
+                        "project=true changes nothing for H3.")
+    else:
+        df, meta = F.read_points(
+            points, points_layer or None, x_field or None,
+            y_field or None, project=bool(project), said=said,
+            hint='Or choose H3 hexagons, such as hexagons="h3:8", '
+                 "which take degrees as they are.")
     kw = D.parse_boxes(_words(statistics) or None, hide_below)
     pop = (people or "").strip()
     counts, values = _words(count_fields), _words(value_fields)
@@ -713,6 +743,10 @@ def _hexagon_summaries(points, grid, people, count_fields, value_fields,
                    "a field", points)
     _numeric(df, ([pop] if pop else []) + counts + values)
     epsg = meta.get("crs_epsg")
+    if not epsg and meta.get("unit") == "degrees":
+        # a table whose columns or values say degrees, with no system
+        # of its own: longitude and latitude are WGS 84's
+        epsg = 4326
     buf, cap = _capture()
     with cap:
         table, hx, pts, _ = D.run_hexagons(
@@ -749,8 +783,12 @@ def _hexagon_summaries(points, grid, people, count_fields, value_fields,
     return result
 
 
-def _read_areas(path, layer, name_field, level_field):
-    """A polygon layer -> (rings per area, names, levels, epsg)."""
+def _read_areas(path, layer, name_field, level_field, to_epsg=None):
+    """A polygon layer -> (rings per area, names, levels, epsg).
+
+    to_epsg : the system the points were placed in with project=true
+              (BACKLOG 537) - the areas are placed there too, for this
+              run only; the file is not changed"""
     p = F.check_path(path, "areas file")
     try:
         import geopandas as gpd
@@ -762,6 +800,15 @@ def _read_areas(path, layer, name_field, level_field):
         g = gpd.read_file(p, **kw)
     except Exception as exc:
         raise BadNumber(f"{p.name} could not be read: {exc}")
+    if to_epsg and (g.crs is None or g.crs.to_epsg() != int(to_epsg)):
+        if g.crs is None:
+            raise BadNumber(
+                f"{p.name} has no coordinate system, so it cannot be "
+                f"placed beside the points, which project=true placed in "
+                f"EPSG:{int(to_epsg)}. Give the areas a coordinate "
+                "system, or save the points and the areas in one system "
+                "in metres and run without project.")
+        g = g.to_crs(epsg=int(to_epsg))
     for f in (name_field, level_field):
         if f and f not in g.columns:
             raise BadNumber(f'"{f}" is not a column of {p.name}. Its '

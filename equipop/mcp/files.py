@@ -273,13 +273,21 @@ def look(path, layer: str | None = None) -> dict:
 # ------------------------------------------------------------- read
 def read_points(path, layer: str | None = None, x_field: str | None = None,
                 y_field: str | None = None, need_xy: bool = True,
-                project: bool = False, said: list | None = None):
+                project: bool = False, said: list | None = None,
+                any_unit: bool = False, hint: str = ""):
     """A table of points -> (DataFrame with x and y, meta).
 
     meta: crs_epsg (a layer's), unit ("metres", "degrees" or None),
     x_field, y_field, and `projected` when degrees were projected to
     UTM metres because project=True (the Stata door's rule: never
     silently).
+
+    any_unit : read degrees, feet or any unit as they are and say which
+               in meta["unit"] - for a tool that needs no metres, as
+               H3 hexagons do (BACKLOG 537); nothing is refused or
+               projected then
+    hint     : a sentence added to the refusal of degrees or another
+               unit - the tool's own other way, such as H3
     """
     from ..io import read_table
     p = check_path(path, "points file")
@@ -345,6 +353,10 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
         ok = df["x"].notna() & df["y"].notna()
         geographic = bool(ok.any() and looks_like_degrees(
             df.loc[ok, "x"].to_numpy(float), df.loc[ok, "y"].to_numpy(float)))
+    more = f" {hint.strip()}" if hint and hint.strip() else ""
+    if geographic and any_unit:
+        meta["unit"] = "degrees"
+        return df, meta
     if geographic:
         if not project:
             raise BadNumber(
@@ -352,7 +364,7 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
                 "and latitude). Distances in degrees are not distances. "
                 "Either give a file saved in metres, or run again with "
                 "project=true to place the points in UTM metres for this "
-                "run - the run then says which zone it used.")
+                "run - the run then says which zone it used." + more)
         from ..stata_bridge import project_for_stata
         ok = df["x"].notna() & df["y"].notna()
         e, n, code, sentence = project_for_stata(
@@ -376,6 +388,8 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
             # tool - k is unharmed, a radius and a cell size are not.
             # Same rule as degrees: refused, or projected on request.
             unit = meta["unit"]
+            if any_unit:
+                return df, meta
             if not project:
                 raise BadNumber(
                     f"The coordinates of {p.name} are in {unit.upper()} "
@@ -384,7 +398,7 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
                     "- is in metres. Either give a file saved in metres, "
                     "or run again with project=true to place the points "
                     "in UTM metres for this run - the run then says "
-                    "which zone it used.")
+                    "which zone it used." + more)
             from pyproj import Transformer
             from ..stata_bridge import project_for_stata
             ok = df["x"].notna() & df["y"].notna()

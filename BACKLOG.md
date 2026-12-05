@@ -48,23 +48,44 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **The review of the 1.69.0 try build** (John passed it on, 3
-   December 2026). Six findings, all six reproduced; (a) and (b) are
-   built in 536, with tool 7b's names. Left:
-   (c) the MCP server refuses points in degrees for 1b and names
-   `project=true`, which 1b does not take - and H3 needs no metres;
-   (d) H3 outlines across the 180 degree meridian (a 40,075 km polygon
-   in EPSG:3857) or round a pole do not cover their points - the ids
-   are right; (e) a test fixture that assumes pandas 3 (Pro has
-   2.3); (f) a try build's citations.json is not regenerated after
-   stamping. (c) before the release.
-2. **Machine 7, step 2b** - activity spaces: the radius of gyration,
-   the ellipse, the directions and the prism (PROPOSALS.md section 3,
-   point 9), each run measured as a possible world (John, 3 December
-   2026). After 534 (step 2a, the day) is merged.
-3. **Release 1.69.0** (533, 534, 535 and 2b), when John wants it - he
-   asked on 3 December for step 2 to be in it.
-4. **After the board of 9 December 2026:** the hosted server and the
+1. **Release 1.69.0** (533 to 537) - John, 5 December 2026, asked
+   whether it goes out before the day table below: "your call". It
+   goes first: 1b on hexagons is ready and in use, and 7b goes out as
+   a first version, one activity a run, in the hidden set behind tool
+   0. The review of the try build (3 December) is answered for the
+   release: (a) and (b) in 536, (c) in 537.
+2. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
+   of the output question ("if we do tier by tier why do we have so
+   much output?"): a table with one row per activity - Tier,
+   Destinations, How many each takes a day, Who takes part, From, To,
+   Hours, Break at, Break minutes, Days, How people choose (John: "I
+   like that") - run in tier order, top to bottom within a tier; the
+   day's own settings below it; four layers written ONCE, when the day
+   is done: People, Places, Trips and The day. Pro picks a layer and
+   its field in each row. OPEN, John's question 3 of 5 December: in
+   QGIS, whose tables hold only text, a row names its layer as typed
+   text, or all destinations sit in one layer with a field saying the
+   kind. PROPOSALS.md section 3.
+3. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
+   section 3): tier 1 timed by arrival; a margin as a share of the
+   trip, default 5%; all on time, or trip times that vary; a late
+   agent starts late and ends at the planned time, its minutes late
+   counted. With it: From from a field, and one limit for every
+   place. R-65 is amended when it is built.
+4. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
+   tool 1's Barriers and terrain; trip times for each chosen pair.
+5. **Activity spaces and times** (step 2b): the radius of gyration,
+   the ellipse, the directions and the prism, each run a possible
+   world - in the day's results, on a day with real times in it.
+6. **Several tier-1 activities a day** (John, 4 December 2026; every
+   trip from the agent's last known place).
+7. **The rest of the review of 3 December**, none of it holding the
+   release: (d) H3 outlines across the 180 degree meridian (a 40,075
+   km polygon in EPSG:3857) or round a pole do not cover their points -
+   the ids are right; (e) a test fixture that assumes pandas 3 (Pro
+   has 2.3); (f) a try build's citations.json is not regenerated after
+   stamping.
+8. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
@@ -3749,6 +3770,38 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 537 | BUILT 5 DECEMBER 2026, pull request, not released | THE MCP
+  SERVER'S TOOL 1b TAKES POINTS IN DEGREES - H3 AS THEY ARE, THE REST
+  WITH project=true. The review of the 1.69.0 try build, 3 December
+  2026, item (c): the server refused a points file in degrees for 1b
+  and told the assistant to run again with project=true - a switch 1b
+  did not take - though H3 cells are made from longitude and latitude
+  and need no metres (R-64). Reproduced on the 1.69.0.dev5 server, the
+  refusal word for word.
+  WHAT CHANGED. On H3 hexagons the points are read as they are - in
+  degrees, feet or metres; a table whose columns or values say degrees
+  and that has no system of its own is read as WGS 84 (EPSG:4326), and
+  its hexagons are written in it. EquiPop's own hexagons are measured
+  in metres, and an areas file may snap a point a distance, so there
+  degrees and feet are refused as in tools 1 and 2 (527's rule), the
+  refusal now naming a switch 1b takes - and, on own hexagons, H3 as
+  the other way. project=true places the points in UTM metres and says
+  which zone; an areas file is placed in the same zone for the run,
+  and the file is not changed. project=true on H3 changes nothing, and
+  the run says so. README_MCP.md says it. The QGIS and Pro doors were
+  not touched: they place layers in degrees in metres themselves.
+  NUMBERS THAT CHANGE: none. A run refused before now runs; a run that
+  ran gives what it gave.
+  CHECKED. tests/test_mcp_server.py (2): the same points in metres, in
+  a layer in EPSG:4326 and in a csv with lon and lat give the same H3
+  cells and numbers; own hexagons and an areas file in degrees are
+  refused naming project=true (own hexagons also h3:8), and with it
+  give the town's numbers in metres - the four wards and the town
+  whole, each level on its own. Broken on purpose four ways - H3 read
+  with the old refusal, the areas left in degrees, the refusal without
+  its H3 sentence, a degrees csv's hexagons written with no system -
+  and each time a test went red.
 
 - 536 | BUILT 4 DECEMBER 2026, pull request, not released (ruling R-65,
   amended) | TOOL 7b: AGENTS, NAMES EVERY FORMAT TAKES, TIER 1 BEFORE ANY
