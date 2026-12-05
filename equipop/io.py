@@ -156,6 +156,10 @@ def read_table(path: str, sheet: str | int = 0, **kw) -> pd.DataFrame:
             g["x"], g["y"] = rp.x, rp.y
         df = pd.DataFrame(g.drop(columns="geometry", errors="ignore"))
         df.attrs["crs_epsg"] = crs
+        # BACKLOG 539: the whole system too - a valid system with no
+        # EPSG number (a local transverse Mercator, say) was lost here,
+        # and its coordinates were then judged by their values alone
+        df.attrs["crs_wkt"] = g.crs.to_wkt() if g.crs else None
         print(f"[io] {p.name}: {len(df)} features, CRS EPSG:{crs}")
         return df
 

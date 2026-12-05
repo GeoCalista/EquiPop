@@ -377,7 +377,9 @@ def test_an_unexpanded_placeholder_in_allow_falls_back_to_home(tmp_path):
     home = F.Path.home().resolve()
     assert F.set_allowed(["${HOME}"]) == [home] and F.IGNORED == ["${HOME}"]
     assert F.set_allowed(["${HOME}", str(tmp_path)]) == [tmp_path.resolve()]
-    assert F.set_allowed(["data/relative"]) == [home]
+    # an unusable entry alone: nothing, since BACKLOG 539 (the home
+    # folder before - wider than anything asked for)
+    assert F.set_allowed(["data/relative"]) == []
     assert F.IGNORED == ["data/relative"]
     assert F.set_allowed([str(tmp_path), ""]) == [tmp_path.resolve()]
     assert F.IGNORED == []
@@ -718,6 +720,161 @@ def test_own_hexagons_and_areas_take_degrees_with_project(town,
     np.testing.assert_allclose(a.N, m.N)
     assert a.N.iloc[:4].sum() == pytest.approx(total)
     assert a.N.iloc[4] == pytest.approx(total)
+
+
+# ---------------------- each layer's own system (BACKLOG 539)
+#: a transverse Mercator in metres centred on Stockholm: a valid system
+#: with no EPSG number, its points near its origin
+LOCAL_TM = ("+proj=tmerc +lat_0=59.33 +lon_0=18.06 +k=1 +x_0=0 +y_0=0 "
+            "+ellps=GRS80 +units=m +no_defs")
+
+
+def _local_points(folder):
+    gpd = pytest.importorskip("geopandas")
+    from pyproj import CRS
+    from shapely.geometry import Point
+    crs = CRS.from_proj4(LOCAL_TM)
+    x = np.array([0.0, 40.0, -60.0, 15.0])
+    y = np.array([0.0, 30.0, 70.0, -20.0])
+    g = gpd.GeoDataFrame({"Population": [5.0, 7.0, 9.0, 4.0]},
+                         geometry=[Point(a, b) for a, b in zip(x, y)],
+                         crs=crs)
+    g.to_file(folder / "local.gpkg", layer="pts", driver="GPKG")
+    return folder / "local.gpkg", crs, x, y
+
+
+def test_points_in_an_older_datum_are_moved_by_their_own_system(
+        tmp_path):
+    """BACKLOG 539, the review of 1.69.0.dev7 (F03): points in degrees
+    were placed in UTM as if every geographic system were WGS 84, while
+    an areas file was moved by its own system - so points in an older
+    datum landed beside their areas: RT 90's degrees near Stockholm,
+    about 200 m. Now the points are moved from the system they declare.
+    BROKEN WITH: 1.69.0.dev7 (every person in the wrong area)."""
+    gpd = pytest.importorskip("geopandas")
+    from pyproj import Transformer
+    from shapely.geometry import Point, box
+    xs = 674000.0 + 10.0 * np.arange(5)
+    ys = np.full(5, 6580000.0)
+    lon, lat = Transformer.from_crs(3006, 4124,
+                                    always_xy=True).transform(xs, ys)
+    gpd.GeoDataFrame({"Population": [10.0] * 5},
+                     geometry=[Point(a, b) for a, b in zip(lon, lat)],
+                     crs="EPSG:4124").to_file(tmp_path / "rt90.gpkg",
+                                              layer="people",
+                                              driver="GPKG")
+    # where the points landed when RT 90's degrees were read as WGS 84's
+    wx, wy = Transformer.from_crs(4326, 3006,
+                                  always_xy=True).transform(lon, lat)
+    cx, cy, wx, wy = xs.mean(), ys.mean(), np.mean(wx), np.mean(wy)
+    assert np.hypot(wx - cx, wy - cy) > 150        # the datum, here
+    gpd.GeoDataFrame(
+        {"name": ["true", "where it landed"]},
+        geometry=[box(cx - 60, cy - 60, cx + 60, cy + 60),
+                  box(wx - 60, wy - 60, wx + 60, wy + 60)],
+        crs="EPSG:3006").to_file(tmp_path / "two.gpkg", layer="areas",
+                                 driver="GPKG")
+    s = build_server()
+    err, res = call(s, "equipop_summaries_by_area",
+                    {"points": str(tmp_path / "rt90.gpkg"),
+                     "areas": str(tmp_path / "two.gpkg"),
+                     "area_name_field": "name", "people": "Population",
+                     "project": True})
+    assert not err, res
+    a = pd.read_csv(res["written_areas"]).set_index("Area")
+    assert a.loc["true", "N"] == pytest.approx(50.0)
+    assert a.loc["where it landed", "N"] == pytest.approx(0.0)
+    assert any("RT90" in m for m in res["messages"])
+
+
+def test_a_custom_system_is_kept_and_used(tmp_path):
+    """BACKLOG 539, the review of 1.69.0.dev7 (F05): the reader kept a
+    layer's system only as an EPSG number, so a valid custom system in
+    metres, its points near its origin, looked like degrees - tool 1b
+    put its H3 cells in the Arctic (the path 537 opened) and refused it
+    for own hexagons as degrees. Now the layer's own system decides:
+    metres, the true H3 cells, and the hexagons written in that system.
+    BROKEN WITH: 1.69.0.dev7."""
+    pytest.importorskip("h3")
+    gpd = pytest.importorskip("geopandas")
+    import h3
+    from pyproj import CRS, Transformer
+    path, crs, x, y = _local_points(tmp_path)
+    assert crs.to_epsg() is None
+    lon, lat = Transformer.from_crs(crs, 4326,
+                                    always_xy=True).transform(x, y)
+    want = sorted({h3.latlng_to_cell(b, a, 8) for a, b in zip(lon, lat)})
+    s = build_server()
+    err, res = call(s, "equipop_summaries_by_area",
+                    {"points": str(path), "hexagons": "h3:8",
+                     "people": "Population"})
+    assert not err, res
+    h = gpd.read_file(res["written_hexagons"])
+    assert sorted(h.Hexagon) == want
+    assert CRS.from_user_input(h.crs).equals(crs, ignore_axis_order=True)
+    # own hexagons: the layer is in metres - neither refused nor moved
+    err, res = call(s, "equipop_summaries_by_area",
+                    {"points": str(path), "hexagons": "107.5",
+                     "people": "Population"})
+    assert not err, res
+    assert not any("UTM" in m for m in res["messages"])
+    h = gpd.read_file(res["written_hexagons"])
+    assert h.N.sum() == pytest.approx(25.0)
+    assert CRS.from_user_input(h.crs).equals(crs, ignore_axis_order=True)
+
+
+def test_points_and_areas_are_compared_by_their_whole_system(tmp_path,
+                                                             town):
+    """BACKLOG 539: points and areas were compared by EPSG number only,
+    so points in a custom system beside areas in EPSG:3006 passed
+    unchecked, and the two were read as one system. Now the systems are
+    compared whole: refused when they differ, run when they are the
+    same. BROKEN WITH: 1.69.0.dev7 (ran, mixing the two)."""
+    gpd = pytest.importorskip("geopandas")
+    from shapely.geometry import box
+    path, crs, x, y = _local_points(tmp_path)
+    s = build_server()
+    err, text = call(s, "equipop_summaries_by_area",
+                     {"points": str(path), "areas": str(town["wards"]),
+                      "area_name_field": "ward", "people": "Population"})
+    assert err and "EPSG:3006" in text and "Save the areas" in text
+    gpd.GeoDataFrame({"name": ["all"]},
+                     geometry=[box(-100, -100, 100, 100)],
+                     crs=crs).to_file(tmp_path / "local_area.gpkg",
+                                      layer="a", driver="GPKG")
+    err, res = call(s, "equipop_summaries_by_area",
+                    {"points": str(path),
+                     "areas": str(tmp_path / "local_area.gpkg"),
+                     "area_name_field": "name", "people": "Population"})
+    assert not err, res
+    assert pd.read_csv(res["written_areas"]).N.sum() == pytest.approx(25.0)
+
+
+def test_an_unusable_folder_list_opens_nothing(tmp_path):
+    """BACKLOG 539, the review of 1.69.0.dev7: a folder list with no
+    usable folder in it fell back to the whole home folder - wider than
+    anything asked for. R-63 gives the home folder when NO folder is
+    given; now an unusable list opens nothing and says why. The one
+    exception is the one-click install's own untouched default, an
+    unexpanded ${HOME}, which IS the home folder (531).
+    BROKEN WITH: 1.69.0.dev7 (the home folder)."""
+    from equipop.doors.numbers import BadNumber
+    home = F.Path.home().resolve()
+    some = tmp_path / "x.csv"
+    some.write_text("x,y\n1,2\n")
+    assert F.set_allowed(["data/relative"]) == []
+    assert F.IGNORED == ["data/relative"]
+    with pytest.raises(BadNumber, match="opens no folder"):
+        F.check_path(str(some))
+    assert F.set_allowed(["${DOCUMENTS}"]) == []
+    assert F.set_allowed(["${HOME}"]) == [home]
+    assert F.set_allowed(["${HOME}", str(tmp_path)]) == [tmp_path.resolve()]
+    assert F.set_allowed([]) == [home]                 # none given
+    assert F.set_allowed(None) == [home]
+    s = build_server(allow=["data/relative"])
+    err, got = call(s, "equipop_tools")
+    assert got["opens_files_under"] == []
+    assert "opens nothing" in got["allow_note"]
 
 
 # ------------------------------------------------------------ tool 3b

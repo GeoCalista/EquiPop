@@ -45,7 +45,8 @@ microdata that is the leak to close. So:
 - the server opens files **only under the folders you allowed** when
   you started it (`--allow FOLDER`, the environment
   `EQUIPOP_MCP_ALLOW`, or the bundle's setting; your home folder when
-  none is given), **never an archive**, and the file or folder it is
+  none is given, and nothing when every folder given is unusable -
+  BACKLOG 539), **never an archive**, and the file or folder it is
   given and nothing beside
   it.
 
@@ -163,7 +164,10 @@ metre (feet), are refused unless the call says `project: true`, which
 places them in UTM metres for the run and says which zone. Tool 1b
 places an areas file in the same zone with them, and on H3 hexagons
 takes degrees as they are: H3 cells are made from longitude and
-latitude (BACKLOG 537).
+latitude (BACKLOG 537). A layer's own coordinate system decides -
+one with no EPSG number too - and degrees in an older datum (RT 90's,
+ED50's) are moved by it, not read as WGS 84's; points and an areas
+file are compared by their whole systems (BACKLOG 539).
 
 ## The same words everywhere
 

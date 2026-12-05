@@ -220,6 +220,10 @@ Questions that work well:
   assistant's list of tools shows `allow_ignored`, the setting holds
   something that is not a folder (an unexpanded `${HOME}`, say): open
   the settings page, pick your folders there, and start a new chat.
+- **"This server opens no folder"**: every folder in the setting was
+  unusable - a relative path, say - so the server opens nothing rather
+  than your whole home folder (BACKLOG 539). Pick the folders on the
+  settings page, or give `--allow` a full path, and restart.
 - **"fewer than 10 values: no statistics"** in a summary: not an error.
   So few values would be the rows themselves (section 5); the file on
   disk is complete.

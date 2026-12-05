@@ -48,13 +48,31 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **Release 1.69.0** (533 to 537) - John, 5 December 2026, asked
-   whether it goes out before the day table below: "your call". It
-   goes first: 1b on hexagons is ready and in use, and 7b goes out as
-   a first version, one activity a run, in the hidden set behind tool
-   0. The review of the try build (3 December) is answered for the
-   release: (a) and (b) in 536, (c) in 537.
-2. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
+1. **The review of 1.69.0.dev7, before the release** (5 December
+   2026; John: "OK" to the order and to the speed rule): (a) the
+   assistant's coordinate systems and its folder list - built in 539;
+   (b) tool 7b's speed: a run's speed applies only to the people
+   taking part, on the run's days, and stays theirs for their later
+   activities (finding F02) - next.
+2. **Release 1.69.0** (533 to 537, 539 and (b)). It goes out before
+   the day table (John, 5 December 2026: "your call"): 1b on hexagons
+   is ready and in use, and 7b goes out as a first version, one
+   activity a run, in the hidden set behind tool 0.
+3. **The rest of the review of 1.69.0.dev7**, after the release, in
+   three pull requests: output writing and names (F01 Pro's "was
+   replaced" said before the new output exists, and a write staged;
+   F06 Pro's copies matched by position; F07 Stata's replace with
+   shortened names; F15 field names that differ only in case);
+   edge cases in the numbers (F08 radius ties against the grid's
+   origin, F14 Atkinson after the round-off guard, F16 the cell shape
+   in a tiled run's fingerprint); readers and formats (F04 a fetched
+   file reused for another rule, F09 south-up rasters, F10 the bundle
+   folder, F11 the old raster helper's nodata, F13 the formats the
+   server lists, F17 QGIS multipoints) - with the review of 3
+   December's (d) H3 outlines across the 180 degree meridian or round
+   a pole, (e) the fixture that assumes pandas 3, (f) a try build's
+   derived files not regenerated after stamping.
+4. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
    of the output question ("if we do tier by tier why do we have so
    much output?"): a table with one row per activity - Tier,
    Destinations, How many each takes a day, Who takes part, From, To,
@@ -66,34 +84,28 @@ their story is in the detail below.*
    with an example row to edit and matches the typed names without
    regard to case, in any language - the merged layer if that fails
    (John, 5 December 2026). PROPOSALS.md section 3.
-3. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
+5. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
    section 3): tier 1 timed by arrival; a margin as a share of the
    trip, default 5%; all on time, or trip times that vary; a late
    agent starts late and ends at the planned time, its minutes late
    counted. With it: From from a field, and one limit for every
    place. R-65 is amended when it is built.
-4. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
+6. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
    tool 1's Barriers and terrain; trip times for each chosen pair.
    Two ways of travel, with a car and without; car access as one
    optional share field; an agent keeps its way all day; public
    transport left out (John, 5 December 2026; PROPOSALS.md section 3).
-5. **Activity spaces and times** (step 2b): the radius of gyration,
+7. **Activity spaces and times** (step 2b): the radius of gyration,
    the ellipse, the directions and the prism, each run a possible
    world - in the day's results, on a day with real times in it.
-6. **Several tier-1 activities a day** (John, 4 December 2026; every
+8. **Several tier-1 activities a day** (John, 4 December 2026; every
    trip from the agent's last known place).
-7. **The rest of the review of 3 December**, none of it holding the
-   release: (d) H3 outlines across the 180 degree meridian (a 40,075
-   km polygon in EPSG:3857) or round a pole do not cover their points -
-   the ids are right; (e) a test fixture that assumes pandas 3 (Pro
-   has 2.3); (f) a try build's citations.json is not regenerated after
-   stamping.
-8. **After the board of 9 December 2026:** the hosted server and the
+9. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
    if John wants one (522). John orders these after the meeting.
-9. **UCDP's georeferenced events in machine 5** (538) - the download
+10. **UCDP's georeferenced events in machine 5** (538) - the download
    files, the GED only, precise places only by default. No rush
    (John, 5 December 2026: "we can return to this later").
 
@@ -3776,6 +3788,51 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 539 | BUILT 5 DECEMBER 2026, pull request, not released | THE
+  ASSISTANT'S SERVER: EACH LAYER'S OWN COORDINATE SYSTEM, AND A FOLDER
+  LIST WITH NOTHING USABLE OPENS NOTHING. The external review of
+  1.69.0.dev7 (5 December 2026), findings F03 and F05 and a note in
+  its closing section; John: "OK" to fixing them before the release.
+  (F03) Points in degrees were placed in UTM as if every geographic
+  system were WGS 84, while an areas file was moved by its own system
+  (537), so points in an older datum landed beside their areas: RT
+  90's degrees by about 200 m near Stockholm, ED50's by about 80 m.
+  Reproduced: every person in the wrong area. Now degrees in another
+  datum are moved to WGS 84 by their own system first, and the run
+  says which. (F05) The shared reader kept a layer's system only as
+  an EPSG number, so a valid system with none - a transverse Mercator
+  centred on Stockholm, its points near its origin - was judged by
+  its values, taken for degrees, and tool 1b put its H3 cells in the
+  Arctic (the path 537 opened). Reproduced. Now the reader keeps the
+  whole system (its WKT); a layer's own system decides degrees, unit
+  and place - only a table with no system is judged by its names and
+  values - and the results are written in it. Points and an areas
+  file are compared by their whole systems, not by EPSG numbers: a
+  points layer with no number beside areas in EPSG:3006 had passed
+  unchecked and been read as one system. Tool 3b compares points and
+  raster the same way. THE FOLDER LIST (R-63 amended): a list with no
+  usable folder in it fell back to the whole home folder, wider than
+  anything asked for; now it opens nothing, and the refusal says why
+  - the one-click install's own untouched ${HOME} alone excepted,
+  which is the home folder (531). README_MCP and MANUAL_MCP say it.
+  NUMBERS THAT CHANGE: for points in an older datum placed with
+  project=true, where they fall - an area, an own hexagon - moves by
+  the datum's shift; tools 1 and 2 count distances, which the shift
+  barely changes. A layer in a system with no EPSG number now runs, in
+  its own metres, where it was refused or misplaced. Nothing else.
+  RUNS THAT NOW STOP: points and areas in different systems that only
+  one of them named by number; a folder list with nothing usable in
+  it - the server opens nothing until the setting is fixed.
+  CHECKED. tests/test_mcp_server.py (4 new, 1 changed): RT 90 points
+  counted in the right one of two areas 200 m apart; the custom
+  system's true H3 cells and its own hexagons, unrefused, both written
+  in it; areas in EPSG:3006 refused beside it, the same system run; an
+  unusable list opens nothing, ${HOME} alone is the home folder.
+  Broken on purpose five ways - degrees read as WGS 84 again, the
+  whole system dropped on reading, systems compared by number only, an
+  unusable list to the home folder, the writers by number only - and
+  each time a test went red.
 
 - 538 | OPEN, RESEARCHED, DECIDED 5 DECEMBER 2026, NO RUSH | UCDP'S
   GEOREFERENCED EVENTS (GED) IN MACHINE 5. John asked for a review of

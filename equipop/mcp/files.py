@@ -52,27 +52,44 @@ def set_allowed(roots) -> list[Path]:
     Desktop handed the bundle's default `${HOME}` over unexpanded, and
     the server then "allowed" .../Claude Extensions/.../${HOME} and
     refused every file on the computer (BACKLOG 531). Ignored entries
-    are kept in IGNORED; with none left, the home folder."""
+    are kept in IGNORED.
+
+    WITH NONE LEFT, NOTHING (BACKLOG 539, the review of 1.69.0.dev7):
+    the home folder is R-63's answer when NO folder is given - an
+    unusable list fell back to it too, which is wider than anything
+    asked for. The one exception is the one-click install's own
+    untouched default, an unexpanded ${HOME} alone, which IS the home
+    folder."""
     global _ALLOWED
     IGNORED.clear()
     if roots is None:
         _ALLOWED = None
         return allowed()
-    keep = []
+    keep, given = [], []
     for r in roots:
         text = str(r).strip()
         if not text:
             continue
+        given.append(text)
         if "${" in text or not Path(os.path.expanduser(text)).is_absolute():
             IGNORED.append(text)
             continue
         keep.append(Path(os.path.expanduser(text)).resolve())
-    _ALLOWED = keep or None
+    if keep:
+        _ALLOWED = keep
+    elif not given or all(t == "${HOME}" for t in given):
+        _ALLOWED = None                 # none given, or the default
+    else:
+        _ALLOWED = []                   # given, and none usable
     return allowed()
 
 
 def allowed() -> list[Path]:
-    return list(_ALLOWED) if _ALLOWED else [Path.home().resolve()]
+    """The folders this server may open: [] when it was given folders
+    and none of them was usable (BACKLOG 539)."""
+    if _ALLOWED is None:
+        return [Path.home().resolve()]
+    return list(_ALLOWED)
 
 
 def _inside(p: Path, roots) -> bool:
@@ -96,6 +113,14 @@ def check_path(path, what="file") -> Path:
                         "the server opens only the file it is given.")
     p = p.resolve()
     roots = allowed()
+    if not roots:
+        raise BadNumber(
+            "This server opens no folder: the folders it was started "
+            "with - " + ", ".join(IGNORED) + " - are not a folder's full "
+            "path, so nothing can be opened (R-63). Set the folders in "
+            "the one-click install's settings to a folder's full path, "
+            "or start the server with equipop mcp --allow FOLDER, and "
+            "start it again.")
     if not _inside(p, roots):
         raise BadNumber(
             f"{p} is outside the folders this server may open: "
@@ -277,10 +302,15 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
                 any_unit: bool = False, hint: str = ""):
     """A table of points -> (DataFrame with x and y, meta).
 
-    meta: crs_epsg (a layer's), unit ("metres", "degrees" or None),
-    x_field, y_field, and `projected` when degrees were projected to
-    UTM metres because project=True (the Stata door's rule: never
-    silently).
+    meta: crs_epsg (a layer's), crs (the layer's whole system as
+    pyproj reads it - "EPSG:3006", or the WKT of a system with no EPSG
+    number), unit ("metres", "degrees" or None), x_field, y_field, and
+    `projected` when degrees were projected to UTM metres because
+    project=True (the Stata door's rule: never silently).
+
+    A LAYER'S OWN SYSTEM DECIDES (BACKLOG 539): whether it is in
+    degrees, its unit, and where its points are; only a table with no
+    system is judged by its column names and values.
 
     any_unit : read degrees, feet or any unit as they are and say which
                in meta["unit"] - for a tool that needs no metres, as
@@ -311,6 +341,9 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
         raise BadNumber(f"{p.name} could not be read: {exc}")
     bag.extend(l for l in buf.getvalue().splitlines() if l.strip())
     meta = {"crs_epsg": df.attrs.get("crs_epsg")}
+    wkt = df.attrs.get("crs_wkt")
+    meta["crs"] = (f"EPSG:{int(meta['crs_epsg'])}" if meta["crs_epsg"]
+                   else (wkt or None))
     if not need_xy:
         return df, meta
     if x_field or y_field:
@@ -340,12 +373,13 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
     # degrees: a layer's system says so; a table's names or values
     geographic = False
     epsg = meta["crs_epsg"]
-    if epsg:
-        try:
-            from pyproj import CRS
-            geographic = bool(CRS.from_epsg(int(epsg)).is_geographic)
-        except Exception:               # pragma: no cover
-            geographic = False
+    system = _system(meta["crs"])
+    label = (f"EPSG:{int(epsg)}" if epsg
+             else (system.name if system is not None else "its system"))
+    if system is not None:
+        geographic = bool(system.is_geographic)
+    elif epsg:                          # pragma: no cover
+        geographic = False
     elif degrees_named:
         geographic = True
     else:
@@ -367,18 +401,30 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
                 "run - the run then says which zone it used." + more)
         from ..stata_bridge import project_for_stata
         ok = df["x"].notna() & df["y"].notna()
-        e, n, code, sentence = project_for_stata(
-            df.loc[ok, "x"].to_numpy(float), df.loc[ok, "y"].to_numpy(float))
+        lon = df.loc[ok, "x"].to_numpy(float)
+        lat = df.loc[ok, "y"].to_numpy(float)
+        datum = ""
+        if system is not None and system.to_epsg() != 4326:
+            # BACKLOG 539 (F03): degrees in another datum - RT 90's,
+            # ED50's - are moved to WGS 84 first, by their own system,
+            # as an areas file is; read as WGS 84 they landed some
+            # 80-200 m away near Stockholm
+            from pyproj import Transformer
+            lon, lat = Transformer.from_crs(
+                system, 4326, always_xy=True).transform(lon, lat)
+            datum = f"{p.name} was in {system.name} ({label}); "
+        e, n, code, sentence = project_for_stata(lon, lat)
         df.loc[ok, "x"], df.loc[ok, "y"] = e, n
-        meta.update({"crs_epsg": int(code), "unit": "metres",
-                     "projected": sentence})
+        sentence = datum + sentence
+        meta.update({"crs_epsg": int(code), "crs": f"EPSG:{int(code)}",
+                     "unit": "metres", "projected": sentence})
         bag.append(f"[mcp] {sentence}")
     else:
-        meta["unit"] = "metres" if epsg or not degrees_named else None
-        if epsg:
+        meta["unit"] = ("metres" if system is not None or epsg
+                        or not degrees_named else None)
+        if system is not None:
             try:
-                from pyproj import CRS
-                name = CRS.from_epsg(int(epsg)).axis_info[0].unit_name
+                name = system.axis_info[0].unit_name
                 meta["unit"] = "metres" if name.startswith("met") else name
             except Exception:           # pragma: no cover
                 pass
@@ -393,7 +439,7 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
             if not project:
                 raise BadNumber(
                     f"The coordinates of {p.name} are in {unit.upper()} "
-                    f"(EPSG:{epsg}), not metres, and every distance "
+                    f"({label}), not metres, and every distance "
                     "EquiPop takes - a radius, a cell size, a half-life "
                     "- is in metres. Either give a file saved in metres, "
                     "or run again with project=true to place the points "
@@ -402,17 +448,39 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
             from pyproj import Transformer
             from ..stata_bridge import project_for_stata
             ok = df["x"].notna() & df["y"].notna()
-            to_deg = Transformer.from_crs(int(epsg), 4326, always_xy=True)
+            to_deg = Transformer.from_crs(system, 4326, always_xy=True)
             lon, lat = to_deg.transform(df.loc[ok, "x"].to_numpy(float),
                                         df.loc[ok, "y"].to_numpy(float))
             e, n, code, sentence = project_for_stata(lon, lat)
             df.loc[ok, "x"], df.loc[ok, "y"] = e, n
-            sentence = (f"{p.name} was in {unit} (EPSG:{epsg}); "
+            sentence = (f"{p.name} was in {unit} ({label}); "
                         + sentence)
-            meta.update({"crs_epsg": int(code), "unit": "metres",
-                         "projected": sentence})
+            meta.update({"crs_epsg": int(code), "crs": f"EPSG:{int(code)}",
+                         "unit": "metres", "projected": sentence})
             bag.append(f"[mcp] {sentence}")
     return df, meta
+
+
+def _system(text):
+    """A layer's system as pyproj reads it, or None: "EPSG:3006" or a
+    WKT text (BACKLOG 539)."""
+    if not text:
+        return None
+    try:
+        from pyproj import CRS
+        return CRS.from_user_input(text)
+    except Exception:                   # pragma: no cover
+        return None
+
+
+def crs_text(crs) -> str | None:
+    """What a writer gives geopandas: an EPSG number as "EPSG:n", a
+    system text (EPSG or WKT) as it is, nothing as None."""
+    if crs is None or (isinstance(crs, str) and not crs.strip()):
+        return None
+    if isinstance(crs, (int, float)) or str(crs).strip().isdigit():
+        return f"EPSG:{int(crs)}"
+    return str(crs)
 
 
 # ------------------------------------------------------------ write
@@ -446,7 +514,7 @@ def write_result(df: pd.DataFrame, beside, tag: str, epsg=None,
         import geopandas as gpd
         g = gpd.GeoDataFrame(
             df, geometry=gpd.points_from_xy(df["x"], df["y"]),
-            crs=f"EPSG:{int(epsg)}" if epsg else None)
+            crs=crs_text(epsg))
         g.to_file(out, driver="GPKG")
     else:
         df.to_csv(out, index=False)
@@ -472,7 +540,7 @@ def write_hexagons(df: pd.DataFrame, hexagons, beside, tag,
     g = gpd.GeoDataFrame(
         df.reset_index(drop=True),
         geometry=[Polygon(r) for r in hexagons.rings],
-        crs=f"EPSG:{int(epsg)}" if epsg else None)
+        crs=crs_text(epsg))
     g.to_file(out, layer=tag, driver="GPKG")
     return out
 

@@ -246,10 +246,13 @@ def build_server(rows: bool = False, allow=None):
                 **({"allow_ignored": list(F.IGNORED),
                     "allow_note": ("These --allow entries were not a "
                                    "folder's absolute path (an unexpanded "
-                                   "${HOME}, say) and were ignored; the "
-                                   "home folder is used when nothing is "
-                                   "left. Fix the setting of the one-click "
-                                   "install or the --allow switch.")}
+                                   "${HOME}, say) and were ignored. With "
+                                   "none left the server opens nothing - "
+                                   "except the one-click install's own "
+                                   "default ${HOME} alone, which is the "
+                                   "home folder (BACKLOG 539). Fix the "
+                                   "setting of the one-click install or "
+                                   "the --allow switch.")}
                    if F.IGNORED else {}),
                 "note": ("A tool with runs_here = null runs in QGIS, "
                          "ArcGIS Pro or Python today, not through this "
@@ -392,7 +395,7 @@ def build_server(rows: bool = False, allow=None):
         said.extend(_lines(buf))
         order = [n for n in names if n in res] + \
                 [n for n in res if n not in names and n not in ("x", "y")]
-        return _finish(df, res, order, points, meta.get("crs_epsg"),
+        return _finish(df, res, order, points, meta.get("crs"),
                        "counts", kw, said)
 
     @server.tool(name="equipop_value_statistics")
@@ -455,7 +458,7 @@ def build_server(rows: bool = False, allow=None):
         said.extend(_lines(buf))
         order = [n for n in names if n in res] + \
                 [n for n in res if n not in names and n not in ("x", "y")]
-        return _finish(df, res, order, points, meta.get("crs_epsg"),
+        return _finish(df, res, order, points, meta.get("crs"),
                        "stats", kw, said)
 
     @server.tool(name="equipop_summaries_by_area")
@@ -522,21 +525,25 @@ def build_server(rows: bool = False, allow=None):
                                  project=bool(project), said=said)
         # BACKLOG 537: points placed in UTM metres take the areas with
         # them, into the same zone - the file itself is not changed
-        to_epsg = meta.get("crs_epsg") if meta.get("projected") else None
-        rings, names, levels, a_epsg = _read_areas(
+        to_crs = meta.get("crs") if meta.get("projected") else None
+        rings, names, levels, a_crs = _read_areas(
             areas, areas_layer or None, area_name_field or None,
-            level_field or None, to_epsg=to_epsg)
-        if to_epsg:
+            level_field or None, to_crs=to_crs)
+        if to_crs:
             said.append(f"[mcp] The areas were placed in the same UTM "
-                        f"zone as the points (EPSG:{int(to_epsg)}) for "
-                        "this run; the areas file is not changed.")
-        if meta.get("crs_epsg") and a_epsg and \
-                int(meta["crs_epsg"]) != int(a_epsg):
+                        f"zone as the points ({to_crs}) for this run; "
+                        "the areas file is not changed.")
+        # BACKLOG 539: the two systems compared WHOLE - by EPSG number
+        # alone, a points layer in a system with no number passed
+        # beside areas in EPSG:3006 unchecked
+        p_crs = F._system(meta.get("crs"))
+        if p_crs is not None and a_crs is not None and not \
+                p_crs.equals(a_crs, ignore_axis_order=True):
             raise BadNumber(
-                f"The points are in EPSG:{meta['crs_epsg']} and the "
-                f"areas in EPSG:{a_epsg}. Save the areas in the points' "
-                "system (or the points in the areas') and run again; "
-                "the QGIS and Pro tools do this for you.")
+                f"The points are in {_system_name(p_crs)} and the "
+                f"areas in {_system_name(a_crs)}. Save the areas in the "
+                "points' system (or the points in the areas') and run "
+                "again; the QGIS and Pro tools do this for you.")
         kw = D.parse_boxes(_words(statistics) or None, hide_below,
                            points_in_no_area, snap_within)
         pop = (people or "").strip()
@@ -574,7 +581,7 @@ def build_server(rows: bool = False, allow=None):
             order = list(pts.columns)
             out, names, ptexts = _join(df, pts, order, said, texts)
             written = F.write_result(out, points, "areas",
-                                     epsg=meta.get("crs_epsg"))
+                                     epsg=meta.get("crs"))
             result["written_points"] = str(written)
             result["point_columns"] = F.result_summary(
                 out, [n for c, n in zip(order, names)
@@ -612,23 +619,27 @@ def build_server(rows: bool = False, allow=None):
         rp = F.check_path(raster, "raster")
         with rasterio.open(rp) as src:
             r_crs = src.crs
-        people_epsg = meta.get("crs_epsg")
+        people_crs = meta.get("crs")
         if crs:
             from pyproj import CRS
             try:
-                people_epsg = CRS.from_user_input(crs).to_epsg()
+                people_crs = F.crs_text(CRS.from_user_input(crs).to_epsg()
+                                        or CRS.from_user_input(crs).to_wkt())
             except Exception:
                 raise BadNumber(f'"{crs}" is not a coordinate system I '
                                 'can read; give one such as "EPSG:3006".')
         same = True
         if r_crs is not None and not r_crs.is_geographic:
-            if people_epsg is None:
+            if people_crs is None:
                 raise BadNumber(
                     "The points come without a coordinate system. Give "
                     'it with crs="EPSG:...", the same as the raster '
                     f"({r_crs}), so the two can be checked against each "
                     "other.")
-            same = (r_crs.to_epsg() == int(people_epsg))
+            # BACKLOG 539: compared whole, not by EPSG number alone
+            from pyproj import CRS
+            same = CRS.from_user_input(r_crs.to_wkt()).equals(
+                F._system(people_crs), ignore_axis_order=True)
         metric = meta.get("unit") in ("metres", None)
         buf, cap = _capture()
         with cap:
@@ -636,15 +647,14 @@ def build_server(rows: bool = False, allow=None):
                         base=base, treatment=treatment, hectares=hectares,
                         radius=radius, cell=cell, layer_is_metric=metric,
                         same_crs=same,
-                        people_crs=(f"EPSG:{people_epsg}" if people_epsg
-                                    else None), say=said.append)
+                        people_crs=people_crs, say=said.append)
         said.extend(_lines(buf))
         order = [c for c in res.columns if c not in ("x", "y")]
         texts = dict(P.describe(value=value, base=base,
                                 treatment=treatment, hectares=hectares,
                                 radius=radius))
         out, names, texts = _join(df, res, order, said, texts)
-        written = F.write_result(out, points, "green", epsg=people_epsg)
+        written = F.write_result(out, points, "green", epsg=people_crs)
         return {"written": str(written), "rows": int(len(out)),
                 "new_columns": F.result_summary(out, names, texts),
                 "messages": said}
@@ -742,16 +752,17 @@ def _hexagon_summaries(points, grid, people, count_fields, value_fields,
     _columns_exist(df, ([pop] if pop else []) + counts + values,
                    "a field", points)
     _numeric(df, ([pop] if pop else []) + counts + values)
-    epsg = meta.get("crs_epsg")
-    if not epsg and meta.get("unit") == "degrees":
-        # a table whose columns or values say degrees, with no system
-        # of its own: longitude and latitude are WGS 84's
-        epsg = 4326
+    crs = meta.get("crs")
+    if not crs and meta.get("unit") == "degrees":
+        # a TABLE whose columns or values say degrees, with no system
+        # of its own: longitude and latitude are WGS 84's. A layer
+        # always brings its own (BACKLOG 539)
+        crs = "EPSG:4326"
     buf, cap = _capture()
     with cap:
         table, hx, pts, _ = D.run_hexagons(
             df, df["x"].to_numpy(float), df["y"].to_numpy(float), grid,
-            crs=f"EPSG:{int(epsg)}" if epsg else None, people=pop or None,
+            crs=crs, people=pop or None,
             counts=counts, values=values, stats=kw["stats"],
             min_people=kw["min_people"], want_points=bool(with_points),
             say=said.append)
@@ -761,7 +772,7 @@ def _hexagon_summaries(points, grid, people, count_fields, value_fields,
     out = pd.DataFrame({"Hexagon": hx.ids})
     for c in table.columns:
         out[c] = table[c].to_numpy()
-    written = F.write_hexagons(out, hx, points, "hexagons", epsg=epsg)
+    written = F.write_hexagons(out, hx, points, "hexagons", epsg=crs)
     result = {"written_hexagons": str(written), "hexagons": int(len(hx)),
               "grid": grid.words(),
               "hexagon_columns": F.result_summary(
@@ -775,7 +786,7 @@ def _hexagon_summaries(points, grid, people, count_fields, value_fields,
         order = list(pts.columns)
         joined, names, ptexts = _join(df, pts, order, said, texts)
         wp = F.write_result(joined, points, "hexagon_points",
-                            epsg=meta.get("crs_epsg"))
+                            epsg=crs)
         result["written_points"] = str(wp)
         result["point_columns"] = F.result_summary(
             joined, [n for c, n in zip(order, names) if c != "Hexagon"],
@@ -783,12 +794,14 @@ def _hexagon_summaries(points, grid, people, count_fields, value_fields,
     return result
 
 
-def _read_areas(path, layer, name_field, level_field, to_epsg=None):
-    """A polygon layer -> (rings per area, names, levels, epsg).
+def _read_areas(path, layer, name_field, level_field, to_crs=None):
+    """A polygon layer -> (rings per area, names, levels, its system).
 
-    to_epsg : the system the points were placed in with project=true
-              (BACKLOG 537) - the areas are placed there too, for this
-              run only; the file is not changed"""
+    to_crs : the system the points were placed in with project=true
+             (BACKLOG 537) - the areas are placed there too, for this
+             run only; the file is not changed. The system returned is
+             the layer's whole one as pyproj holds it, or None
+             (BACKLOG 539: compared whole, not by EPSG number)"""
     p = F.check_path(path, "areas file")
     try:
         import geopandas as gpd
@@ -800,15 +813,15 @@ def _read_areas(path, layer, name_field, level_field, to_epsg=None):
         g = gpd.read_file(p, **kw)
     except Exception as exc:
         raise BadNumber(f"{p.name} could not be read: {exc}")
-    if to_epsg and (g.crs is None or g.crs.to_epsg() != int(to_epsg)):
+    if to_crs:
         if g.crs is None:
             raise BadNumber(
                 f"{p.name} has no coordinate system, so it cannot be "
                 f"placed beside the points, which project=true placed in "
-                f"EPSG:{int(to_epsg)}. Give the areas a coordinate "
-                "system, or save the points and the areas in one system "
-                "in metres and run without project.")
-        g = g.to_crs(epsg=int(to_epsg))
+                f"{to_crs}. Give the areas a coordinate system, or save "
+                "the points and the areas in one system in metres and "
+                "run without project.")
+        g = g.to_crs(to_crs)
     for f in (name_field, level_field):
         if f and f not in g.columns:
             raise BadNumber(f'"{f}" is not a column of {p.name}. Its '
@@ -834,8 +847,17 @@ def _read_areas(path, layer, name_field, level_field, to_epsg=None):
              if name_field else None)
     levels = ([("" if v is None else str(v)) for v in g[level_field]]
               if level_field else None)
-    epsg = g.crs.to_epsg() if g.crs else None
-    return rings, names, levels, epsg
+    system = None
+    if g.crs is not None:
+        from pyproj import CRS
+        system = CRS.from_user_input(g.crs)
+    return rings, names, levels, system
+
+
+def _system_name(system) -> str:
+    """A system as a person reads it: its EPSG number, else its name."""
+    code = system.to_epsg()
+    return f"EPSG:{code}" if code else f'"{system.name}" (no EPSG number)'
 
 
 def parse_args(args) -> tuple[bool, list[str] | None, bool]:
