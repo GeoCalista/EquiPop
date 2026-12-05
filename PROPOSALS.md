@@ -1296,13 +1296,23 @@ output question early, while answering it is still cheap.
          activity and how full it is), Trips (every trip of the day)
          and The day (each agent's timetable, which 2b reads). Two
          tier-1 rows for different people work as now; the same
-         people twice waits for "several tier-1 activities". OPEN:
-         QGIS's tables hold only text - a row names its layer as it
-         stands in the Layers panel (checked, the names listed if
-         wrong), or all destinations sit in one layer with a field
-         saying the kind (John asked what this meant; explained on
-         5 December, answer pending). Release 1.69.0 goes out
-         before it (John: "your call").
+         people twice waits for "several tier-1 activities". QGIS,
+         DECIDED (John, 5 December 2026): its tables hold only text,
+         so a row names its layer as it stands in the Layers panel -
+         "a solution that is good, yet easy to fail with" - and so
+         the table opens with an example row to edit, its label
+         saying so; layer names, field names and the fixed words are
+         matched without regard to case or extra spaces, in any
+         language and script (Unicode case folding, and letters
+         normalised, as a Mac may store a as a plus a ring); a wrong
+         or unedited name stops the run before it calculates, listing
+         the layers it can see and the nearest match; two layers that
+         differ only in case are refused as ambiguous. If this fails
+         in use, all destinations go in one layer with a field saying
+         the kind ("merge is a good second option"). Offered, not
+         answered: the fixed words also as their number (Days 1-3,
+         How people choose 1-3), which needs no language. Release
+         1.69.0 goes out before it (John: "your call").
     [ ]  Arriving on time - DECIDED, John, 5 December 2026. Tier 1 is
          timed by ARRIVAL ("yes, time by arrival"): the agent is at
          its school or work at From and leaves as early as the trip
@@ -1332,7 +1342,30 @@ output question early, while answering it is still cheap.
          time and friction (the order agreed 5 December 2026: "the
          times" need real trip times)
     [ ]  Step 3, modes with friction; tier 1 read from observed home
-         and work
+         and work. THE MODES, DECIDED (John, 5 December 2026), after
+         "the vehicle part is a pandoras box thing - if we start
+         specifying it we risk ending up with very many or even too
+         many settings": TWO ways of travel, with a car and without
+         ("2 modes is good"). Car access is ONE optional field on the
+         people layer: the share at each point with a car at hand, 0
+         to 1 - for individuals 0 or 1, so one field fits registers
+         and grids; each agent draws car or not once per day and run,
+         and an agent splits into a car part and a no-car part as it
+         already splits when only some of it find room. Roles come
+         through the data, not through settings: each row of the
+         people layer holds one kind (Who), so children's rows get 0.
+         An agent keeps its way of travel all day ("Keep the agents
+         mode all day"). Without a car, one speed: 5 km/h walking, or
+         a cycling speed as a scenario. A mode is a second reading of
+         the same friction layers (ground, obstacle, way): a
+         motorway is a way for a car and an obstacle for a walker,
+         and the road-class table gets a column per mode. The engine
+         holds a list of modes, the dialogs show two. LEFT OUT:
+         public transport ("Leave PT for now - this may be a distant
+         future"; the text says that without a car understates the
+         reach of transit users in big cities), agents choosing their
+         mode, cycling as a third mode, and household logistics such
+         as a parent fetching a child.
     [ ]  Several tier-1 activities a day - John, 4 December 2026,
          "eventually (not now)": school in the morning and work in
          the afternoon, never at the same time. A table like tool
@@ -1364,7 +1397,10 @@ output question early, while answering it is still cheap.
          load a road, and how many people a car holds), counts per
          hour rather than per day (the timetable gives the hour), and
          damping between rounds, so that all drivers do not jump to
-         the empty road at once.
+         the empty road at once. John, the same day: "Counts per hour
+         is great", "damping between rounds is good"; the vehicle
+         question is answered by the two ways of travel above - only
+         car agents' trips load the roads.
 
 **Literature named from memory and NOT verified** — Huff on retail
 gravity, Fotheringham on competing destinations, Luo and Wang on

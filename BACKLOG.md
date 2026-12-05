@@ -62,10 +62,10 @@ their story is in the detail below.*
    like that") - run in tier order, top to bottom within a tier; the
    day's own settings below it; four layers written ONCE, when the day
    is done: People, Places, Trips and The day. Pro picks a layer and
-   its field in each row. OPEN, John's question 3 of 5 December: in
-   QGIS, whose tables hold only text, a row names its layer as typed
-   text, or all destinations sit in one layer with a field saying the
-   kind. PROPOSALS.md section 3.
+   its field in each row; QGIS, whose tables hold only text, opens
+   with an example row to edit and matches the typed names without
+   regard to case, in any language - the merged layer if that fails
+   (John, 5 December 2026). PROPOSALS.md section 3.
 3. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
    section 3): tier 1 timed by arrival; a margin as a share of the
    trip, default 5%; all on time, or trip times that vary; a late
@@ -74,6 +74,9 @@ their story is in the detail below.*
    place. R-65 is amended when it is built.
 4. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
    tool 1's Barriers and terrain; trip times for each chosen pair.
+   Two ways of travel, with a car and without; car access as one
+   optional share field; an agent keeps its way all day; public
+   transport left out (John, 5 December 2026; PROPOSALS.md section 3).
 5. **Activity spaces and times** (step 2b): the radius of gyration,
    the ellipse, the directions and the prism, each run a possible
    world - in the day's results, on a day with real times in it.
@@ -90,6 +93,9 @@ their story is in the detail below.*
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
    if John wants one (522). John orders these after the meeting.
+9. **UCDP's georeferenced events in machine 5** (538) - the download
+   files, the GED only, precise places only by default. No rush
+   (John, 5 December 2026: "we can return to this later").
 
 ### After the code review of 1.63.7 — a work order, for John to change
 *Written at 1.63.8, 11 November 2026; item B done at 1.64.0; the
@@ -3770,6 +3776,45 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 538 | OPEN, RESEARCHED, DECIDED 5 DECEMBER 2026, NO RUSH | UCDP'S
+  GEOREFERENCED EVENTS (GED) IN MACHINE 5. John asked for a review of
+  https://ucdp.uu.se/apidocs/ "for download and integration", for the
+  other tools. WHAT UCDP OFFERS, read on 5 December 2026: the API at
+  ucdpapi.pcr.uu.se serves the GED events, monthly and quarterly
+  candidate events and the yearly datasets (armed conflict, dyadic,
+  non-state, one-sided, battle-related deaths, a country-year table).
+  It needs a personal token, asked for by e-mail with name,
+  affiliation, role and use (an answer in 3-5 working days) and sent
+  in the header x-ucdp-access-token; it allows 5,000 calls a day,
+  errors included; it pages its JSON answers; and its area box is
+  written LATITUDE FIRST, where a wrong value gives an empty answer.
+  A call that names a version returns the same data for good. The
+  same GED is a direct download with no token - version 26.1 as
+  https://ucdp.uu.se/downloads/ged/ged261-csv.zip, candidate events
+  as .../downloads/candidateged/GEDEvent_v26_0_10.csv - under CC BY
+  4.0: cite Sundberg and Melander (2013) and Davies, Pettersson and
+  Öberg (2026), with a DEMSCORE acknowledgement (the download page).
+  DECIDED (John, 5 December 2026): the DOWNLOAD FILES, not the API
+  ("download solves most problems directly"); the GED events only
+  ("For now the GED are best so let us work with these for the
+  backlog"); PRECISE PLACES ONLY by default - an event placed only to
+  a region would sit on the region's middle and distort every
+  distance - the others counted and reported ("Precise only - count
+  and report others").
+  THE SHAPE, proposed: tool 5d, "UCDP - what is there?", one catalogue
+  row per file and version (the row shape already has licence,
+  citation and doi); 5c fetches the selected row, cuts it to an area
+  (a layer's extent) and dates, and writes the events as points in
+  EPSG:4326 with the citations in the manifest; tools 1b, 1 and 2 read
+  them like any points - 1b gives events and deaths per area or H3
+  hexagon directly. ucdp.uu.se joins the domains machine 5 may fetch
+  from. TO SETTLE WHEN IT IS BUILT: which where_prec codes count as
+  precise (the codebook first), and deaths as best with low and high
+  beside it. If the API is ever added, its token never goes in a
+  dialog box (Pro keeps the boxes in its history and in the project),
+  the repository, a manifest or a recipe: an environment variable or
+  the system's keyring.
 
 - 537 | BUILT 5 DECEMBER 2026, pull request, not released | THE MCP
   SERVER'S TOOL 1b TAKES POINTS IN DEGREES - H3 AS THEY ARE, THE REST
