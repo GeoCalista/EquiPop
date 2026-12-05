@@ -48,26 +48,19 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **Release 1.69.0** (533 to 537, 539 and 540; the review of
-   1.69.0.dev7's two fixes before it are built). It goes out before
-   the day table (John, 5 December 2026: "your call"): 1b on hexagons
-   is ready and in use, and 7b goes out as a first version, one
-   activity a run, in the hidden set behind tool 0.
-2. **The rest of the review of 1.69.0.dev7**, after the release, in
-   three pull requests: output writing and names (F01 Pro's "was
-   replaced" said before the new output exists, and a write staged;
-   F06 Pro's copies matched by position; F07 Stata's replace with
-   shortened names; F15 field names that differ only in case);
-   edge cases in the numbers (F08 radius ties against the grid's
-   origin, F14 Atkinson after the round-off guard, F16 the cell shape
-   in a tiled run's fingerprint); readers and formats (F04 a fetched
-   file reused for another rule, F09 south-up rasters, F10 the bundle
-   folder, F11 the old raster helper's nodata, F13 the formats the
-   server lists, F17 QGIS multipoints) - with the review of 3
-   December's (d) H3 outlines across the 180 degree meridian or round
-   a pole, (e) the fixture that assumes pandas 3, (f) a try build's
-   derived files not regenerated after stamping.
-3. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
+1. **The rest of the review of 1.69.0.dev7** (and of dev9), in three
+   pull requests: output writing and names (F06 Pro's copies matched
+   by position; F07 Stata's replace with shortened names; F15 field
+   names that differ only in case); edge cases in the numbers (F08
+   radius ties against the grid's origin, F14 Atkinson after the
+   round-off guard, F16 the cell shape in a tiled run's fingerprint);
+   readers and formats (F09 south-up rasters, F10 the bundle folder,
+   F11 the old raster helper's nodata, F13 the formats the server
+   lists, F17 QGIS multipoints) - with the review of 3 December's (d)
+   H3 outlines across the 180 degree meridian or round a pole and (e)
+   the fixture that assumes pandas 3. F01, F02, F03, F04, F05 and
+   F15's derived files went into 1.69.0 (537 to 545).
+2. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
    of the output question ("if we do tier by tier why do we have so
    much output?"): a table with one row per activity - Tier,
    Destinations, How many each takes a day, Who takes part, From, To,
@@ -79,28 +72,28 @@ their story is in the detail below.*
    with an example row to edit and matches the typed names without
    regard to case, in any language - the merged layer if that fails
    (John, 5 December 2026). PROPOSALS.md section 3.
-4. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
+3. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
    section 3): tier 1 timed by arrival; a margin as a share of the
    trip, default 5%; all on time, or trip times that vary; a late
    agent starts late and ends at the planned time, its minutes late
    counted. With it: From from a field, and one limit for every
    place. R-65 is amended when it is built.
-5. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
+4. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
    tool 1's Barriers and terrain; trip times for each chosen pair.
    Two ways of travel, with a car and without; car access as one
    optional share field; an agent keeps its way all day; public
    transport left out (John, 5 December 2026; PROPOSALS.md section 3).
-6. **Activity spaces and times** (step 2b): the radius of gyration,
+5. **Activity spaces and times** (step 2b): the radius of gyration,
    the ellipse, the directions and the prism, each run a possible
    world - in the day's results, on a day with real times in it.
-7. **Several tier-1 activities a day** (John, 4 December 2026; every
+6. **Several tier-1 activities a day** (John, 4 December 2026; every
    trip from the agent's last known place).
-8. **After the board of 9 December 2026:** the hosted server and the
+7. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
    if John wants one (522). John orders these after the meeting.
-9. **UCDP's georeferenced events in machine 5** (538) - the download
+8. **UCDP's georeferenced events in machine 5** (538) - the download
    files, the GED only, precise places only by default. No rush
    (John, 5 December 2026: "we can return to this later").
 
@@ -3784,7 +3777,109 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
-- 540 | BUILT 5 DECEMBER 2026, pull request, not released | TOOL 7b: A
+- 545 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | A TRY BUILD
+  MAKES ITS DERIVED FILES AGAIN AFTER ITS VERSION IS STAMPED. The
+  external reviews of 1.69.0.dev7 and dev9 (F15), and the review of 3
+  December's item (f): a try build stamped its version into the
+  checkout (bump_version.py --try) but left the Stata help files and
+  the MCP server's citation table saying 1.68.1, the last release. The
+  bundle job now runs tools/make_sthlp.py and tools/make_citations.py
+  after the stamp and the install, and tools/check_derived_version.py
+  (new) stops the build when a file made from the version does not say
+  it; the ArcGIS help was already made again in make_bundle.sh.
+  Reproduced on a stamped copy of main: the check named all three help
+  files and citations.json, and passed once they were made again.
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: a try build whose
+  derived files would say another version. CHECKED.
+  tests/test_try_build.py (2): the steps after the stamp and the
+  install and before the build; the check names what says another
+  version, and the committed files say the committed version. Broken
+  on purpose: the two steps removed from the workflow - red.
+
+- 544 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | THE MCP
+  SERVER: `--allow` WITH NO FOLDER AFTER IT OPENS NOTHING (R-63
+  amended). The external review of 1.69.0.dev9: the switch with nothing
+  after it - a folder lost from a command line, or every folder removed
+  from the one-click install's setting - was read as no switch at all,
+  and the server opened the whole home folder. Now it is folders given
+  and none usable, as 539 rules: nothing opens, and the refusal says
+  why and how to set the folders. No switch at all is still the home
+  folder, and so is the install's own untouched ${HOME}. The install's
+  setting says so. NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: a
+  server started with `--allow` and no folder. CHECKED.
+  tests/test_mcp_server.py (1 new, 1 changed): the parser tells the
+  bare switch from no switch; the bare switch opens nothing and says
+  so; no switch opens the home folder. Broken on purpose: the bare
+  switch read as none - red.
+
+- 543 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | TOOL 7b: A
+  CHAIN'S FIELDS ARE READ ONLY WHERE PEOPLE TAKE PART. The external
+  review of 1.69.0.dev9, F02's GIS half: 540 gives a run's speed to
+  those taking part only, but both GIS doors checked a Speed field on
+  every row of the chain first, so a field holding 20 for the people
+  taking part and 0 - or nothing - for everyone else was refused
+  ("rows of the field NewSpeed have no number above 0"); the engine
+  refused a missing value outside too, and the Hours field (the hours,
+  or a stop's stay) had the same check. Now a chain's speed, and the
+  hours and stays of any run, are read only where people take part:
+  there each must be a number above 0, and elsewhere it is not read. A
+  NEW chain's speed seeds every row, so there every row is still
+  checked. The help of 7b's speed box says it. NUMBERS THAT CHANGE:
+  none. RUNS THAT NOW STOP: none; runs refused before now run.
+  CHECKED. tests/test_day_doors.py: a chain with a Speed field of 20
+  for the workers' weekdays and 0 or nothing elsewhere runs, the others
+  keeping 5; a 0 inside is refused; a new chain's field is checked on
+  every row. Broken on purpose two ways - the door checking every row,
+  the engine checking every row - and each time the test went red.
+
+- 542 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | A FETCHED
+  LAYER IS REUSED ONLY IF IT WAS MADE THE SAME WAY. The external
+  reviews of 1.69.0.dev7 and dev9 (F04): tool 5c reused a layer of a
+  .pbf already in the folder when its NAME and checksum matched,
+  whatever rule had made it - roads asked for as primary roads, under
+  the same file name, came back as the all-highways file made earlier,
+  and the recipe then held both rules for one file, which could not be
+  fetched again. Now a layer is reused only if it was made from the
+  same .pbf by the same rule; one made another way is refused,
+  untouched, and the message says which rule made it. A recipe holds
+  one row per file, the newest. Two rows of one fetch that would make
+  one file two ways were already refused (pinned now). The lower-level
+  equipop.fetch.fetch() kept its downloads by file name alone too, so a
+  second URL with the same file name got the first one's file back;
+  each file now remembers its URL, and another URL is refused with the
+  way out (a file kept before 1.69.0 is reused as before, and said so).
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: a fetch whose layer is
+  in the folder already, made by another rule; fetch() of a URL whose
+  file name is cached from another. CHECKED. tests/test_fetchrows.py
+  (3, with a converter that writes the rule it was given, so no GDAL is
+  needed) and tests/test_review_1_60_1.py (1). Broken on purpose three
+  ways - the rule not asked, the recipe merged on url, rule and file,
+  the cache's URL not asked - and each time a test went red.
+
+- 541 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | ARCGIS PRO
+  KEEPS THE OLD OUTPUT UNTIL THE NEW ONE IS COMPLETE. The external
+  reviews of 1.69.0.dev7 and dev9 (F01): the three writers new in
+  1.69.0 - 1b's hexagons, tool 7's trips, tool 7b's layers - DELETED an
+  output of the same name first (535), so a rerun that failed while
+  writing, a field refused say, left an empty feature class where the
+  last good one had been, and had already said "existed and was
+  replaced". Reproduced in the Pro stand-in. Now the new output is
+  written BESIDE the old one - the same place, its name with _eqp_new -
+  and takes the old one's name only when it is complete: the old one
+  is deleted, the new one renamed, and only then is "replaced" said. A
+  run that fails before that leaves the old one as it was and removes
+  its own half; an old one that cannot be deleted - open in a map,
+  held by another program - stops the run with 535's message, and the
+  new results are complete under their own name. Native Pro was not
+  run: hand check (1) of the CHANGELOG row. NUMBERS THAT CHANGE: none.
+  RUNS THAT NOW STOP: none that ran; one whose old output cannot be
+  deleted still stops, its new results now kept. CHECKED.
+  tests/test_pro_writers.py (2 new, 1 extended), with Rename and a
+  failing AddField in the stand-in. Broken on purpose three ways - the
+  old one deleted first again, a failed run's half left behind,
+  "replaced" said before the rows - and each time a test went red.
+
+- 540 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December, #56) | TOOL 7b: A
   RUN'S SPEED IS THE SPEED OF THE PEOPLE TAKING PART, ON ITS DAYS. The
   external review of 1.69.0.dev7, finding F02, its example word for
   word: a speed given in one run was written into EVERY row of the
@@ -3814,7 +3909,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   again, the speed checked on every row, a stop's speed for everyone -
   and each time the test went red.
 
-- 539 | BUILT 5 DECEMBER 2026, pull request, not released | THE
+- 539 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December, #55) | THE
   ASSISTANT'S SERVER: EACH LAYER'S OWN COORDINATE SYSTEM, AND A FOLDER
   LIST WITH NOTHING USABLE OPENS NOTHING. The external review of
   1.69.0.dev7 (5 December 2026), findings F03 and F05 and a note in
@@ -3898,7 +3993,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   the repository, a manifest or a recipe: an environment variable or
   the system's keyring.
 
-- 537 | BUILT 5 DECEMBER 2026, pull request, not released | THE MCP
+- 537 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December, #53) | THE MCP
   SERVER'S TOOL 1b TAKES POINTS IN DEGREES - H3 AS THEY ARE, THE REST
   WITH project=true. The review of the 1.69.0 try build, 3 December
   2026, item (c): the server refused a points file in degrees for 1b
@@ -3930,7 +4025,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   its H3 sentence, a degrees csv's hexagons written with no system -
   and each time a test went red.
 
-- 536 | BUILT 4 DECEMBER 2026, pull request, not released (ruling R-65,
+- 536 | DONE v1.69.0, 5 DECEMBER 2026 (built 4 December, #52; ruling R-65,
   amended) | TOOL 7b: AGENTS, NAMES EVERY FORMAT TAKES, TIER 1 BEFORE ANY
   STOP, AND A RUN'S OWN TRIPS. John in ArcGIS Pro, 4 December 2026, the
   build of #50: tool 7b into the project's geodatabase stopped at the
@@ -3977,7 +4072,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   as it is in a shapefile). The fake arcpy learnt Pro's list: with the
   old names and no check it gives John's message word for word. Broken
   on purpose: each fix, each test red.
-- 535 | BUILT 3 DECEMBER 2026, pull request, not released | PRO STOPPED
+- 535 | DONE v1.69.0, 5 DECEMBER 2026 (built 3 December, #51) | PRO STOPPED
   IN TOOL 1b - THE NEW WRITERS NOW WRITE AS THE OLDER TOOLS DO, AND A
   RUN PRO STOPS IS REPORTED BY THE NEXT ONE. John, the 1.69.0 try build
   in ArcGIS Pro, 3 December 2026: 1b on H3 hexagons ran; run again to
@@ -4043,7 +4138,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   reads its note; it is skipped on Windows runners, where a crashing
   process can wait on an error dialog.
 
-- 534 | BUILT 3 DECEMBER 2026, pull request, not released (ruling R-65;
+- 534 | DONE v1.69.0, 5 DECEMBER 2026 (built 3 December, #50; ruling R-65;
   PROPOSALS.md section 3, "AGREED 22-23 NOVEMBER 2026") | MACHINE 7,
   STEP 2a: A DAY - TIER 1 FIRST, THEN STOPS IN TIME SLOTS - tool 7b in
   QGIS and Pro. John, 3 December 2026: "Let us include step 2 in the new
@@ -4126,7 +4221,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   observed home and work. The literature named in PROPOSALS 3 is still
   to be checked against sources.
 
-- 533 | BUILT 3 DECEMBER 2026, pull request, not released (ruling
+- 533 | DONE v1.69.0, 5 DECEMBER 2026 (built 3 December, #49; ruling
   R-64) | TOOL 1B MAKES ITS OWN AREAS AS HEXAGONS - EquiPop's own or
   H3 - so that any result can be put on a hexagon grid. John, 3 December
   2026, after a colleague on the application team asked about H3: "we

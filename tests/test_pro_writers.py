@@ -77,11 +77,62 @@ def test_an_output_that_cannot_be_replaced_stops_with_a_message():
     BROKEN WITH: the try around Delete removed (the refusal then
     arrives as arcpy's own error, with no advice)."""
     tool, state, msg, vals = _first_run()
+    first = state["created"][KEY].copy()
     state["delete_refused"] = {KEY}
+    vals.update(areacounts="old;inc")
     with pytest.raises(Exception, match="could not be replaced") as e:
         _pro_run(tool, _Messages(), **vals)
     assert "remove it from the map" in str(e.value)
     assert "new name" in str(e.value)
+    # BACKLOG 541: written beside the old one first, so the old one is
+    # as it was and the new results are complete under their own name
+    pd.testing.assert_frame_equal(state["created"][KEY], first)
+    staged = KEY + "_eqp_new"
+    assert staged in str(e.value)
+    assert "T_old" in state["created"][staged].columns
+    assert len(state["created"][staged]) == len(first)
+
+
+# -------------------- a failed rerun keeps the old output (BACKLOG 541)
+def test_a_failed_rerun_leaves_the_old_output_as_it_was():
+    """BACKLOG 541, the external reviews of 1.69.0.dev7 and dev9 (F01):
+    the old output was deleted FIRST, so a rerun that failed while
+    writing - a field refused, say - left an empty feature class where
+    the last good one had been, and had already said "existed and was
+    replaced". Now the new output is written beside the old one, under
+    a name of its own in the same place, and takes the old one's name
+    only when it is complete; a run that fails leaves the old one as it
+    was and removes its own half. BROKEN WITH: 1.69.0.dev9 (the old
+    output deleted, an empty one left, "replaced" said)."""
+    tool, state, msg, vals = _first_run()
+    first = state["created"][KEY].copy()
+    assert len(first) > 0
+    state["fail_add_field"] = True
+    again = _Messages()
+    vals.update(areacounts="old;inc", areavalues="inc")
+    with pytest.raises(Exception, match="Something unexpected"):
+        _pro_run(tool, again, **vals)
+    pd.testing.assert_frame_equal(state["created"][KEY], first)
+    assert not any("was replaced" in m for m in again.log)
+    assert not any("_eqp_new" in k for k in state["created"])
+    assert any("left as it was" in m for m in again.log)
+
+
+def test_a_second_run_replaces_only_once_its_output_is_complete():
+    """BACKLOG 541: the swap is the last step - the old output is
+    deleted, the new one takes its name, and only then is "replaced"
+    said; no copy is left beside it. BROKEN WITH: the swap before the
+    rows (the old one gone while the new one is still empty)."""
+    tool, state, msg, vals = _first_run()
+    again = _Messages()
+    vals.update(areacounts="old;inc")
+    _pro_run(tool, again, **vals)
+    assert state["renamed"] == [(KEY + "_eqp_new", KEY)]
+    assert "T_old" in state["created"][KEY].columns
+    assert not any("_eqp_new" in k for k in state["created"])
+    i = next(i for i, m in enumerate(again.log) if "was replaced" in m)
+    j = next(i for i, m in enumerate(again.log) if m.startswith("Wrote "))
+    assert i < j
 
 
 # ------------------------------------------------------------- aliases

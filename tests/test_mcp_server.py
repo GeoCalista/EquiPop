@@ -850,6 +850,35 @@ def test_points_and_areas_are_compared_by_their_whole_system(tmp_path,
     assert pd.read_csv(res["written_areas"]).N.sum() == pytest.approx(25.0)
 
 
+def test_allow_with_no_folder_after_it_opens_nothing(tmp_path,
+                                                     monkeypatch):
+    """BACKLOG 544, the external review of 1.69.0.dev9: `--allow` with
+    no folder after it - a folder lost from a command line, or every
+    folder removed from the one-click install's setting - was read as
+    no switch at all, and the server opened the whole home folder. The
+    switch given with nothing after it is now folders given and none
+    usable: the server opens nothing and says why. No switch at all is
+    still the home folder (R-63), and so is the install's own untouched
+    ${HOME}. BROKEN WITH: 1.69.0.dev9 (the home folder)."""
+    from equipop.doors.numbers import BadNumber
+    from equipop.mcp.server import parse_args
+    monkeypatch.delenv("EQUIPOP_MCP_ALLOW", raising=False)
+    home = F.Path.home().resolve()
+    assert parse_args(["--allow"]) == (False, [], False)
+    assert parse_args(["--allow", "--rows"]) == (True, [], False)
+    assert parse_args(["--allow="]) == (False, [], False)
+    assert parse_args([]) == (False, None, False)
+    assert F.set_allowed(parse_args(["--allow"])[1]) == []
+    some = tmp_path / "x.csv"
+    some.write_text("x,y\n1,2\n")
+    with pytest.raises(BadNumber, match="no folder after it"):
+        F.check_path(str(some))
+    assert F.set_allowed(parse_args([])[1]) == [home]
+    s = build_server(allow=[])
+    err, got = call(s, "equipop_tools")
+    assert got["opens_files_under"] == []
+
+
 def test_an_unusable_folder_list_opens_nothing(tmp_path):
     """BACKLOG 539, the review of 1.69.0.dev7: a folder list with no
     usable folder in it fell back to the whole home folder - wider than
@@ -869,7 +898,8 @@ def test_an_unusable_folder_list_opens_nothing(tmp_path):
     assert F.set_allowed(["${DOCUMENTS}"]) == []
     assert F.set_allowed(["${HOME}"]) == [home]
     assert F.set_allowed(["${HOME}", str(tmp_path)]) == [tmp_path.resolve()]
-    assert F.set_allowed([]) == [home]                 # none given
+    # the switch with no folder after it opens nothing (BACKLOG 544)
+    assert F.set_allowed([]) == []
     assert F.set_allowed(None) == [home]
     s = build_server(allow=["data/relative"])
     err, got = call(s, "equipop_tools")

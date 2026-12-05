@@ -700,6 +700,11 @@ def _install_fake_arcpy(table: pd.DataFrame):
 
     def AddFieldAnywhere(layer, name, ftype, *a, **kw):
         k = table_key(layer)
+        # BACKLOG 541: a write that fails half way - the external
+        # review of 1.69.0.dev7 (F01) made AddField fail this way
+        if k in state.get("created", {}) and state.get("fail_add_field"):
+            raise RuntimeError("ERROR 999999: Something unexpected "
+                               "caused the tool to fail.")
         if k in state.get("created", {}):
             name = ValidateFieldName(name, os.path.dirname(
                 str(layer).replace("\\", "/")))
@@ -844,6 +849,28 @@ def _install_fake_arcpy(table: pd.DataFrame):
     mgmt.AddField = AddFieldAnywhere
     arcpy.ValidateFieldName = ValidateFieldName
     mgmt.Delete = DeleteAnything
+
+    def Rename(in_data, out_data, *a, **kw):
+        """BACKLOG 541: a staged feature class takes the old one's
+        name. Refused, as real arcpy refuses it, when the name is
+        taken or the source is missing."""
+        src, dst = table_key(in_data), table_key(out_data)
+        if src not in state.get("created", {}):
+            raise RuntimeError(f"ERROR 000732: Input Data Element: "
+                               f"Dataset {in_data} does not exist")
+        if dst in state.get("created", {}) or Exists(out_data):
+            raise RuntimeError(f"ERROR 000725: Output Data Element: "
+                               f"Dataset {out_data} already exists.")
+        if src in state.get("rename_refused", set()):
+            raise RuntimeError(f"ERROR 000464: Cannot get exclusive "
+                               f"schema lock on {in_data}")
+        for store in ("created", "field_types", "geometry_types",
+                      "created_sr", "aliases_of"):
+            d = state.get(store, {})
+            if src in d:
+                d[dst] = d.pop(src)
+        state.setdefault("renamed", []).append((src, dst))
+    mgmt.Rename = Rename
     da.InsertCursor = InsertCursor
     arcpy.Exists = ExistsAnywhere
 

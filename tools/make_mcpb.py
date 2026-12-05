@@ -96,7 +96,8 @@ def manifest(version: str, tools: list[dict]) -> dict:
                 "title": "Folders the server may open",
                 "description": ("EquiPop reads and writes files only under "
                                 "these folders. Your home folder unless you "
-                                "choose others."),
+                                "choose others; with every folder removed, "
+                                "it opens none."),
                 "multiple": True,
                 "required": False,
                 "default": ["${HOME}"],
