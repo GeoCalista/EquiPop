@@ -160,7 +160,10 @@ Files it reads: csv, tsv, xlsx, parquet, dta, sav, dbf; gpkg, shp,
 geojson, fgb (geopandas); tif, vrt, img, asc (rasterio). The mcp extra
 and the bundle carry both. Points in degrees, or in a projected system whose unit is not the
 metre (feet), are refused unless the call says `project: true`, which
-places them in UTM metres for the run and says which zone.
+places them in UTM metres for the run and says which zone. Tool 1b
+places an areas file in the same zone with them, and on H3 hexagons
+takes degrees as they are: H3 cells are made from longitude and
+latitude (BACKLOG 537).
 
 ## The same words everywhere
 

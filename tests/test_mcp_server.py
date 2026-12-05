@@ -604,6 +604,122 @@ def test_summaries_by_area_wants_areas_or_hexagons(town):
     assert err and "not both" in text
 
 
+# ------------------------------------- tool 1b in degrees (BACKLOG 537)
+@pytest.fixture(scope="module")
+def town_in_degrees(town, tmp_path_factory):
+    """The town's workers in longitude and latitude, placed there by
+    pyproj from their own system (EPSG:3006): a layer in EPSG:4326, a
+    csv whose lon and lat columns say it is in degrees, and the wards
+    in EPSG:4326."""
+    gpd = pytest.importorskip("geopandas")
+    d = tmp_path_factory.mktemp("degrees")
+    g = gpd.read_file(town["gpkg"]).to_crs("EPSG:4326")
+    g = g.drop(columns=["x", "y"])
+    g.to_file(d / "workers4326.gpkg", layer="workers", driver="GPKG")
+    t = pd.DataFrame(g.drop(columns="geometry"))
+    t["lon"] = g.geometry.x.to_numpy()
+    t["lat"] = g.geometry.y.to_numpy()
+    t.to_csv(d / "lonlat.csv", index=False)
+    a = gpd.read_file(town["wards"]).to_crs("EPSG:4326")
+    a.to_file(d / "wards4326.gpkg", layer="wards", driver="GPKG")
+    return {"gpkg": d / "workers4326.gpkg", "csv": d / "lonlat.csv",
+            "wards": d / "wards4326.gpkg"}
+
+
+def test_h3_takes_points_in_degrees_as_they_are(town, town_in_degrees):
+    """BACKLOG 537, the review of 3 December (c): the server refused
+    points in degrees for 1b and told the assistant to run again with
+    project=true - which 1b did not take - though H3 cells are made
+    from longitude and latitude and need no metres (R-64). Now the
+    same points give the same H3 cells and the same numbers in
+    degrees, from a layer or from a csv, as from metres.
+    BROKEN WITH: the 1.69.0.dev5 server (refused, naming
+    project=true)."""
+    pytest.importorskip("h3")
+    gpd = pytest.importorskip("geopandas")
+    s = build_server()
+    got = {}
+    for name, path in (("metres", town["gpkg"]),
+                       ("layer", town_in_degrees["gpkg"]),
+                       ("csv", town_in_degrees["csv"])):
+        err, res = call(s, "equipop_summaries_by_area",
+                        {"points": str(path), "hexagons": "h3:8",
+                         "people": "Population",
+                         "value_fields": "Working_sum"})
+        assert not err, (name, res)
+        assert "project=true" not in json.dumps(res)
+        h = gpd.read_file(res["written_hexagons"])
+        if name != "metres":
+            assert h.crs.to_epsg() == 4326, name
+        got[name] = h.set_index("Hexagon").sort_index()
+    for name in ("layer", "csv"):
+        assert got[name].index.tolist() == got["metres"].index.tolist()
+        np.testing.assert_allclose(got[name].N, got["metres"].N)
+        np.testing.assert_allclose(got[name].Mean_Working_sum,
+                                   got["metres"].Mean_Working_sum)
+    # project=true changes nothing for H3, and says so
+    err, res = call(s, "equipop_summaries_by_area",
+                    {"points": str(town_in_degrees["gpkg"]),
+                     "hexagons": "h3:8", "people": "Population",
+                     "project": True})
+    assert not err, res
+    assert res["hexagons"] == len(got["metres"])
+    assert any("as they are" in m for m in res["messages"])
+
+
+def test_own_hexagons_and_areas_take_degrees_with_project(town,
+                                                         town_in_degrees):
+    """BACKLOG 537: EquiPop's own hexagons are measured in metres, and
+    an areas file's points may be snapped a distance, so there points
+    in degrees are refused as in tools 1 and 2 - and the refusal names
+    what 1b now takes: project=true, or H3 for hexagons. With
+    project=true the points are placed in UTM metres, the areas file
+    with them in the same zone, and the numbers are the town's in
+    metres. BROKEN WITH: the 1.69.0.dev5 server (project=true not
+    taken)."""
+    gpd = pytest.importorskip("geopandas")
+    s = build_server()
+    deg = str(town_in_degrees["gpkg"])
+    total = town["frame"].Population.sum()
+    err, text = call(s, "equipop_summaries_by_area",
+                     {"points": deg, "hexagons": "268.6",
+                      "people": "Population"})
+    assert err and "project=true" in text and "h3:8" in text
+    err, res = call(s, "equipop_summaries_by_area",
+                    {"points": deg, "hexagons": "268.6",
+                     "people": "Population", "project": True})
+    assert not err, res
+    assert any("UTM" in m for m in res["messages"])
+    h = gpd.read_file(res["written_hexagons"])
+    assert 32601 <= h.crs.to_epsg() <= 32660
+    assert h.N.sum() == pytest.approx(total)
+    # an areas file in degrees, beside points in degrees
+    wards = str(town_in_degrees["wards"])
+    err, text = call(s, "equipop_summaries_by_area",
+                     {"points": deg, "areas": wards,
+                      "area_name_field": "ward", "people": "Population"})
+    assert err and "project=true" in text
+    err, res = call(s, "equipop_summaries_by_area",
+                    {"points": deg, "areas": wards,
+                     "area_name_field": "ward", "level_field": "level",
+                     "people": "Population", "project": True})
+    assert not err, res
+    assert any("same UTM zone" in m for m in res["messages"])
+    a = pd.read_csv(res["written_areas"])
+    err, ref = call(s, "equipop_summaries_by_area",
+                    {"points": str(town["gpkg"]),
+                     "areas": str(town["wards"]),
+                     "area_name_field": "ward", "level_field": "level",
+                     "people": "Population"})
+    assert not err, ref
+    m = pd.read_csv(ref["written_areas"])
+    assert a.Area.tolist() == m.Area.tolist()
+    # each level on its own: the four wards, and the town whole
+    np.testing.assert_allclose(a.N, m.N)
+    assert a.N.iloc[:4].sum() == pytest.approx(total)
+    assert a.N.iloc[4] == pytest.approx(total)
+
+
 # ------------------------------------------------------------ tool 3b
 def test_green_reach_through_the_server(town, tmp_path):
     rasterio = pytest.importorskip("rasterio")
