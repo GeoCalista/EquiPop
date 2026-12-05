@@ -36,7 +36,8 @@ The boxes, as a person types them:
     Agent size, Runs: when the chain starts (a chain keeps its own)
     Seed             the same seed gives the same numbers
     Speed            km/h, a number or a field (empty = 5, or the
-                     chain's own)
+                     chain's own); on a chain, for the people taking
+                     part, on the run's days, from then on (BACKLOG 540)
 """
 
 from __future__ import annotations
