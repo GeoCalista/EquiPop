@@ -3853,6 +3853,30 @@ because machine 3 stores tiles that way and says so in its manifest.
   FOR THE APPLICATION (PROPOSALS.md, section 1): those three parts,
   and WorldPop's 2015-2030 TFR described as a projection, not as a
   measurement.
+  A FIRST CLIMATE SOURCE, NAMED BY JOHN THE SAME DAY ("this is what I
+  wanted - but I would need to be able to import it - and r-data I
+  assume"): "A global dataset of spatiotemporal drought events from
+  reanalysis and hydrological model data for 1980-2025", Šťovíček and
+  others, version 1.1.0 of 1 December 2026, doi:10.5281/zenodo.24719429
+  (CC BY 4.0; the paper is Scientific Data 13, 1319,
+  doi:10.1038/s41597-026-07750-x). Read from its page on 6 December:
+  four catalogues - precipitation and potential evapotranspiration
+  from ERA5, runoff and soil moisture from the mHM model - on a 0.5
+  degree grid, daily; four NetCDF files that give, for every cell and
+  day, the number of the drought event there, and R data files (.rds)
+  with one row per event and with daily statistics; 308 MB in all;
+  meant for regional to global work, not local monitoring. EQUIPOP
+  READS NEITHER FORMAT TODAY: its raster reader takes GeoTIFFs, its
+  table reader has no .rds. WHAT AN IMPORT WOULD TAKE: the daily event
+  numbers made into one raster per year and variable (days in drought,
+  say), which tool 3 reads as it stands; the .rds tables written out
+  as .csv and .parquet; and, for the world table, a plain lookup - a
+  0.5 degree cell is some 55 km across, so a neighbourhood of a few km
+  lies inside one cell and the engine has nothing to add. FOR JOHN:
+  which yearly measures; and a script beside the data first, or a
+  reader for NetCDF with a time axis and for R data inside EquiPop
+  (its own place in the queue, and a ruling on how a time axis
+  becomes layers). Floods are a different source, not named yet.
   NOT LOOKED UP YET, so nothing here names a source for them: road
   length through time, building footprints through time, a night-light
   series that is comparable across its satellites, and which registers
