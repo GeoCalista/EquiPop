@@ -48,7 +48,13 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
-1. **The rest of the review of 1.69.0.dev7** (and of dev9), in three
+1. **Old-age dependency as a named index in machine 4** (546) - people
+   aged 65 and over per person aged 15-64, the UN's definition (John,
+   5 December 2026: "let us use the UN definition"), beside the total
+   dependency ratio and the ageing index that are there. Small; first
+   in the queue because John agreed the order on 5 December ("all
+   great"): the plan recorded, then this index, ahead of the review.
+2. **The rest of the review of 1.69.0.dev7** (and of dev9), in three
    pull requests: output writing and names (F06 Pro's copies matched
    by position; F07 Stata's replace with shortened names; F15 field
    names that differ only in case); edge cases in the numbers (F08
@@ -60,7 +66,7 @@ their story is in the detail below.*
    H3 outlines across the 180 degree meridian or round a pole and (e)
    the fixture that assumes pandas 3. F01, F02, F03, F04, F05 and
    F15's derived files went into 1.69.0 (537 to 545).
-2. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
+3. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
    of the output question ("if we do tier by tier why do we have so
    much output?"): a table with one row per activity - Tier,
    Destinations, How many each takes a day, Who takes part, From, To,
@@ -72,30 +78,40 @@ their story is in the detail below.*
    with an example row to edit and matches the typed names without
    regard to case, in any language - the merged layer if that fails
    (John, 5 December 2026). PROPOSALS.md section 3.
-3. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
+4. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
    section 3): tier 1 timed by arrival; a margin as a share of the
    trip, default 5%; all on time, or trip times that vary; a late
    agent starts late and ends at the planned time, its minutes late
    counted. With it: From from a field, and one limit for every
    place. R-65 is amended when it is built.
-4. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
+5. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
    tool 1's Barriers and terrain; trip times for each chosen pair.
    Two ways of travel, with a car and without; car access as one
    optional share field; an agent keeps its way all day; public
    transport left out (John, 5 December 2026; PROPOSALS.md section 3).
-5. **Activity spaces and times** (step 2b): the radius of gyration,
+6. **Activity spaces and times** (step 2b): the radius of gyration,
    the ellipse, the directions and the prism, each run a possible
    world - in the day's results, on a day with real times in it.
-6. **Several tier-1 activities a day** (John, 4 December 2026; every
+7. **Several tier-1 activities a day** (John, 4 December 2026; every
    trip from the agent's last known place).
-7. **After the board of 9 December 2026:** the hosted server and the
+8. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
    if John wants one (522). John orders these after the meeting.
-8. **UCDP's georeferenced events in machine 5** (538) - the download
+9. **UCDP's georeferenced events in machine 5** (538) - the download
    files, the GED only, precise places only by default. No rush
    (John, 5 December 2026: "we can return to this later").
+10. **The world in one run, inside EquiPop** (413, 546) - the world
+   script's tiles, margins and local projections brought into the
+   package, with tests, so that a run of the planet is a tool and not
+   a script beside the data. It would close 413 for counts and for the
+   demographic indices. No date.
+11. **A panel, and a world model with case studies** (547) - AN IDEA,
+   NOT A PLAN (John, 6 December 2026): the same places measured over
+   the years and set beside what is observed every year - climate
+   first, then roads, buildings, night lights, and registers of deaths
+   and violence. To be discussed before anything is built.
 
 ### After the code review of 1.63.7 — a work order, for John to change
 *Written at 1.63.8, 11 November 2026; item B done at 1.64.0; the
@@ -3776,6 +3792,226 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 547 | AN IDEA, NOT A PLAN - JOHN, 6 DECEMBER 2026; TO BE DISCUSSED
+  BEFORE ANYTHING IS BUILT | A PANEL, AND A WORLD MODEL WITH CASE
+  STUDIES. John, while the world run of 546 was downloading: for
+  results that are interesting in the application, and perhaps in the
+  models, the world run should become a PANEL - whether the distance
+  needed to reach k, the TFR and the rest CHANGE OVER TIME - and then
+  be connected to climate change. And, the same day: match it to other
+  longitudinal trends - "linear density for roads, building footprint
+  counts, night light, etc." - and add registers of mortality and of
+  violence (538 is the first of these), "the idea being to generate a
+  global generic model, with several detailed case studies - all in a
+  'google earth' kind of fashion where I hope we can deliver data and
+  material".
+  WHAT THE TOOLS CAN DO TODAY. WorldPop's release R2025A is yearly,
+  2015 to 2030, for the population and for age and sex, and the year
+  is one setting in both world scripts (546). One year costs about 8
+  hours for the distances, several more for TFR and old-age
+  dependency, and about 15 GB of age files. Suggested, if it is done:
+  2015, 2020, 2025 and 2030 first, not all sixteen. TWO THINGS WOULD
+  NEED BUILDING: the points made straight from the raster (the 2026
+  points were made in Pro, in 36 pieces), and ONE SET OF PLACES as the
+  origins of every year, so that a row is the same place in each year
+  - a place that holds nobody in one of the years still gets its row
+  (John's rule from 1.22.2).
+  THE CAUTION, AND JOHN EXPECTED IT ("I assumed they would hamper a
+  lot"). WorldPop's years are not separate observations. Read on 6
+  December 2026: the series is built from subnational counts of the
+  2010 and 2020 census rounds, UN estimates and official projections,
+  carried through demographic projection models to more than 11
+  million yearly figures by administrative unit (the dataset paper,
+  eprints.soton.ac.uk/id/eprint/515288); WorldPop's own poster speaks
+  of the interpolation and the forecasting of the yearly subnational
+  age and sex counts (data.worldpop.org/repo/prj/Resources/Posters/
+  Global2_poster.pdf); the split by age and sex is fitted to the UN's
+  2024 age structures (.../Posters/DC_poster.pdf); and R2025A calls
+  itself an alpha release that may change (the release statement).
+  EquiPop's TFR is, besides, scaled to the UN's national figure of
+  each year (546). So TFR OVER TIME WOULD MOSTLY BE THE UN'S TREND
+  with local differences interpolated between censuses - a flood year
+  cannot show in it - and DISTANCE TO k over time is part mapped
+  settlement growth and, after the last census, forecast. Set against
+  climate as OUTCOMES, both would partly measure WorldPop's own model.
+  WHERE A PANEL IS STRONG - Claude's three, John's additions with
+  them. (1) WHAT IS OBSERVED EVERY YEAR CARRIES THE TIME: floods,
+  heat and drought, and by John's list night lights, roads and
+  buildings; the neighbourhoods give the context - how many of the k
+  nearest people are exposed in each year, and whether young,
+  high-fertility or old neighbourhoods are hit more. (2) LONG-RUN
+  SETTLEMENT CHANGE: the EU's GHS-POP R2023A has the population in
+  five-year steps from 1975 to 2020, spread over the cells by the
+  built-up area mapped for each epoch, with 2025 and 2030 projected
+  (data.jrc.ec.europa.eu/dataset/2ff68a52-5b5b-4a22-8f40-c41da8332cfe)
+  - the distance to k over 45 years, densification and growth into
+  flood plains, Mumbai being the obvious case; no age structure.
+  (3) REAL DEMOGRAPHIC CHANGE needs data that was collected again:
+  Sweden's registers by year, census rounds, survey rounds - and
+  John's registers of deaths and of violence.
+  FOR THE APPLICATION (PROPOSALS.md, section 1): those three parts,
+  and WorldPop's 2015-2030 TFR described as a projection, not as a
+  measurement.
+  A FIRST CLIMATE SOURCE, NAMED BY JOHN THE SAME DAY ("this is what I
+  wanted - but I would need to be able to import it - and r-data I
+  assume"): "A global dataset of spatiotemporal drought events from
+  reanalysis and hydrological model data for 1980-2025", Šťovíček and
+  others, version 1.1.0 of 1 December 2026, doi:10.5281/zenodo.24719429
+  (CC BY 4.0; the paper is Scientific Data 13, 1319,
+  doi:10.1038/s41597-026-07750-x). Read from its page on 6 December:
+  four catalogues - precipitation and potential evapotranspiration
+  from ERA5, runoff and soil moisture from the mHM model - on a 0.5
+  degree grid, daily; four NetCDF files that give, for every cell and
+  day, the number of the drought event there, and R data files (.rds)
+  with one row per event and with daily statistics; 308 MB in all;
+  meant for regional to global work, not local monitoring. EQUIPOP
+  READS NEITHER FORMAT TODAY: its raster reader takes GeoTIFFs, its
+  table reader has no .rds. WHAT AN IMPORT WOULD TAKE: the daily event
+  numbers made into one raster per year and variable (days in drought,
+  say), which tool 3 reads as it stands; the .rds tables written out
+  as .csv and .parquet; and, for the world table, a plain lookup - a
+  0.5 degree cell is some 55 km across, so a neighbourhood of a few km
+  lies inside one cell and the engine has nothing to add. FOR JOHN:
+  which yearly measures; and a script beside the data first, or a
+  reader for NetCDF with a time axis and for R data inside EquiPop
+  (its own place in the queue, and a ruling on how a time axis
+  becomes layers). Floods are a different source, not named yet.
+  NOT LOOKED UP YET, so nothing here names a source for them: road
+  length through time, building footprints through time, a night-light
+  series that is comparable across its satellites, and which registers
+  of deaths can be had at which geography. NOT DESIGNED: the "google
+  earth" delivery - what is served, to whom, and from where; it
+  touches the hosted server and the Navigator (queue item 8).
+
+- 546 | THE WORLD RUN STARTED 6 DECEMBER 2026, ON A SCRIPT OUTSIDE THE
+  REPOSITORY; THE NAMED INDEX IS OPEN (queue 1) | TFR AND OLD-AGE
+  DEPENDENCY AMONG THE 200, 2,000 AND 20,000 NEAREST PEOPLE OF EVERY
+  POPULATED 1 KM CELL ON EARTH. John, 5 December 2026, "as a proof of
+  concept for the application": the world run of distances to the
+  200, 2,000 and 20,000 nearest people had been made, and he wanted
+  the same for the total fertility rate and the old-age dependency
+  ratio "for starters"; he had run TFR for Turkey and for East Africa
+  (Tanzania, Uganda, Burundi, Rwanda, Kenya), the latter with
+  neighbourhoods counted across the borders.
+  WHAT WAS THERE. The world distances were made on 19-20 November 2026
+  by a script beside the data, worldpop_k_distances.py (in
+  C:\work\EquiPop\data\worldpop, not in this repository), in about
+  8 hours: 51,321,244 points, one per cell of WorldPop's
+  global_pop_2026_CN_1km_R2025A_UA_v1.tif, 51,233,413 of them
+  populated; 980 tiles of 5 degrees, each run in its own azimuthal
+  equidistant projection with every cell within 100 km, then 300 km,
+  then 1,500 km, then a great-circle search; the engine's ring
+  tolerance set to 5 m. That is the answer 413 asked for, outside the
+  package. Machine 4 already had TFR against each person's own country
+  (1.61.0, the East Africa run's rule) and several k in one pass; it
+  had no old-age dependency ratio and no world.
+  DECIDED (John, 5 December 2026). The UN's definition, 65 and over
+  per person aged 15-64. The distance script's own tiles and
+  neighbourhoods. A neighbourhood that reaches farther than a maximum
+  distance is left empty for that k - "yes - or let the user
+  specify": a setting, 500 km as delivered. The plan recorded here,
+  then the named index, ahead of the review ("all great"); and, the
+  same evening, "please generate the script now".
+  WHAT WAS MADE: worldpop_k_demography.py, beside the distance script
+  and borrowing its tiles, margins, projection and ring tolerance by
+  import, so the neighbourhoods are the same and the rows join one for
+  one. (1) WorldPop's age and sex files for 2026 (R2025A, 1 km,
+  constrained, UN-adjusted), ONE ZIP PER COUNTRY, because TFR reads
+  each person against their own country; each country becomes seven
+  numbers per cell - children under 5, the births its women would
+  have at their own country's rates, the children those births lead
+  one to expect, those births times the country's TFR (the four of
+  machine 4's own-country estimator, made by vital_plan,
+  vital_references and vital_own_groups, so nothing about TFR is
+  worked out twice), people 65 and over, people 15-64, and everybody
+  in the age files. Each country's own total must give back the UN's
+  TFR, or it is not used. (2) The countries added up on the points'
+  cells and checked against the population. (3) The tiles, each cell
+  with the reach its neighbourhoods need, read from the distance
+  run's results; the distances are worked out again and compared with
+  the stored ones. (4) One table in the distance table's row order -
+  its distances copied, TFR_k and OADR_k, `cover` (the smallest
+  share, over the three k, of a neighbourhood's people who had age
+  data) and `how`. (5) Six GeoTIFFs on WorldPop's grid. Before any
+  download it asks WorldPop for each file's size, so a country it
+  has no file for is named in the first minutes.
+  TESTED, in the cloud session: a made-up world with known answers
+  (cells that hold their own 200 people give the cell's own value,
+  worked out separately; a country with one age structure gives the
+  UN's TFR exactly; a territory with no UN table; far islands; the
+  500 km limit; the rasters; stopping and starting; a download cut
+  short; points changed after the distance run are refused), on
+  EquiPop 1.69.0 and on the engine as it stood on 19 November. A
+  deliberate break (working ages 20-64) was caught.
+  THE TRIAL, 6 December 2026, on John's PC: the two tiles around
+  Burundi, Rwanda and Lake Victoria with the five countries of the
+  East Africa run. 338,360 cells; all 1,015,080 distances equal to
+  the stored ones; in the 98,366 cells that hold their own 200
+  people TFR_200 and OADR_200 are the cell's own; over people, Burundi
+  4.59 against the UN's 4.57 and Rwanda 3.56 against 3.54 (the two
+  countries wholly inside the tiles); 207 microseconds a cell. THE
+  WORLD RUN was started the same day, after noon: 242 countries in
+  WorldPop's list; 160 of them made by 16:40.
+  FOUND ON THE WAY.
+  (a) JOHN'S PC RUNS EQUIPOP 1.64.2 - C:\work\EquiPop\repo was last
+  updated on 16 November - so both world tables are made by the
+  engine of before ruling R-54. With today's engine 446 of the
+  1,015,080 distances on the two trial tiles (0.04%) come out
+  shorter, by up to 633 m; with November's the distance script
+  reproduces the stored tiles exactly. The cause, shown by leaving
+  them out: 26,819 of the 834,290 cells in the test area (3.2%) hold
+  less than a millionth of a person, and since R-54 a place with
+  nobody in it no longer moves a distance. The seven numbers are the
+  same under both versions (Burundi, cell for cell). John ran the
+  world on 1.64.2 as it was, so the two tables come from one engine.
+  Claude's suggestion: make both again under the current release
+  before a figure from them is published. OPEN, FOR JOHN: R-54 finds "nobody"
+  by a running sum that does not change, so whether a cell with a
+  billionth of a person counts depends on rounding - a stated
+  smallest number of people might be the cleaner rule.
+  (b) WORLDPOP'S AGE DATA FOLLOWS ITS ADMINISTRATIVE UNITS, and the
+  maps show it. John, on the trial's TFR_20000: "the results ...
+  follow the region statistics too much", and proposed counting WOMEN
+  aged 15-49 as the population, the 0-year-olds as the treatment, and
+  k = 100, 1,000, 2,000, 4,000 and 8,000 women. Tested the same day
+  on Burundi and Rwanda (52,839 cells): in Burundi 73% of neighbouring
+  cells have exactly the same pyramid, and the 100 commonest age
+  structures cover 81% of the cells - a cell differs from its
+  neighbour only where it straddles two units; women aged 15-49 are a
+  quarter of the people, so 8,000 women are about 32,000 people; the
+  women's map and the people's TFR correlate at 0.987; at k = 100
+  women 94% of cells are within 1% of the cell's own value in
+  WorldPop, at 8,000 still 86% within 5%. A smaller k repeats the
+  patches, a larger one blurs their edges. John, 6 December: expected
+  in two of the densest countries in the world, with little migration
+  and as many women as men; it would differ in sparse places and
+  where the geography of women and men divides - "the technique makes
+  sense". Agreed, with one limit: inside one of WorldPop's units every
+  cell has the same shares, so the two ways of counting can differ
+  only where a neighbourhood crosses a unit's border; on register
+  data the limit is gone, and tool 1 does it today (women the
+  population, births the treatment). OPEN: the same test on tiles
+  that fit John's description (northern Sweden; the Gulf) - offered,
+  and John put the world run first.
+  (c) KOSOVO is KOS in WorldPop's list of countries and XKX in its
+  files and in the UN table of EquiPop; the script reads it as XKX.
+  Five more X folders on WorldPop's server (XDI, XIB, XIK, XMA, XSI)
+  are not in its list, and their zips are listed at size 22, the
+  size of an empty zip. TO CHECK:
+  whether tools 5b and 5c fetch Kosovo.
+  (d) EACH 1 KM CELL IS IN ONE COUNTRY'S FILES - none of the cells of
+  the five trial countries is shared by two - so "people of both
+  countries in a border cell", which the plan expected, does not
+  occur; the rule is unchanged cell by cell.
+  (e) A FEW TERRITORIES HAVE NO UN TABLE (Åland, Svalbard, Norfolk
+  Island and others): no TFR there, old-age dependency as everywhere.
+  A rule - Åland read against Finland? - is John's to make.
+  (f) THE TWO CONVERTERS beside the distance script know only its
+  columns; the new table is written as .parquet and GeoTIFF.
+  STILL TO DO: the named index (queue 1); the world inside EquiPop
+  (queue 10, closing 413 for counts and indices); the points made
+  straight from the raster; and what 547 asks.
 
 - 545 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | A TRY BUILD
   MAKES ITS DERIVED FILES AGAIN AFTER ITS VERSION IS STAMPED. The

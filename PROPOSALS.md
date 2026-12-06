@@ -679,6 +679,42 @@ choosing work knows which choices serve two purposes at once:
   it is what makes a then-and-now comparison possible at all.
   Worth a sentence in the data story: 1,201 such pixels were being
   dropped from Denmark in the project's own test fixture.
+- **The world, as a proof of concept - and what a panel can carry
+  (5-6 December 2026; BACKLOG 546, 547).** John wanted a world run "as
+  a proof of concept for the application". TWO EXIST OR ARE BEING
+  MADE, both on WorldPop's 1 km cells for 2026 and both over the same
+  neighbourhoods: the distance to the 200, 2,000 and 20,000 nearest
+  people from each of 51 million populated cells (19-20 November),
+  and TFR and old-age dependency among those people (started 6
+  December). Neighbourhoods cross borders; each person is read
+  against their own country. WHAT MAY BE SAID OF THEM: one method for
+  the whole planet, in hours on one PC. WHAT MAY NOT: local detail.
+  WorldPop's age structure is that of its administrative units, so
+  the maps follow the units and the neighbourhoods only soften their
+  borders - tested on Burundi and Rwanda with women aged 15-49 as the
+  population and babies under 1 as the treatment (John's design, the
+  right one where the data has real women and real births, as
+  registers do): the same map, correlation 0.987.
+  JOHN'S NEXT STEP FOR THE APPLICATION, AN IDEA AND NOT YET A PLAN:
+  make it a PANEL and connect it to climate change; match it to what
+  is observed through time - roads, building footprints, night lights
+  - and to registers of mortality and of violence; "a global generic
+  model, with several detailed case studies - all in a 'google earth'
+  kind of fashion where I hope we can deliver data and material".
+  THE DIVISION THAT KEEPS IT HONEST (agreed in talk, 6 December; John
+  had expected the limits): WorldPop's years 2015-2030 are
+  interpolated between two census rounds and forecast after, with
+  the age structure fitted to the UN's, so its TFR through time is a
+  PROJECTION, not a measurement, and no flood year can show in it.
+  Three things can carry time: (1) what is observed every year -
+  climate first - with the neighbourhoods as the context: who is
+  exposed, and whether young, high-fertility or old neighbourhoods
+  are hit more; (2) long-run settlement change, 1975-2020, from the
+  EU's GHS-POP - distance to k over 45 years, growth into flood
+  plains, Mumbai; (3) real demographic change where data was
+  collected again - registers, census rounds, survey rounds.
+  Nothing is built for this, and the sources for roads, buildings
+  and night lights through time are not looked up yet.
 
 ## Status
 
