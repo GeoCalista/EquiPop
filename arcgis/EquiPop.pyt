@@ -6371,10 +6371,12 @@ class MergePoints:
                        "points of it first (Multipart To Singlepart)."
                        if kind == "multipoint" else ""))
             srs.append(_require_crs(d, f"Layer {k} ({c})"))
-        own_names = [os.path.splitext(os.path.basename(
-            str(c).replace("\\", "/")))[0] for c in chosen]
+        # as Pro calls them - a path, points.shp, or main.workers for a
+        # GeoPackage's table: equipop.pointmerge.layer_name reads all
+        # three (BACKLOG 550)
         try:
-            shorts = short_names(own_names, _txt(pm, "mergenames"))
+            shorts = short_names([str(c) for c in chosen],
+                                 _txt(pm, "mergenames"))
         except MergeError as bad:
             raise arcpy.ExecuteError(str(bad)) from None
 

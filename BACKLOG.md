@@ -3811,6 +3811,41 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 550 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3d
+  READ A GEOPACKAGE'S LAYERS IN PRO AS 'main' AND 'main'. John's first
+  run of tool 3d in Pro, the evening it was merged (#62), on Gridby as
+  the install manual says - workers, then workplaces, the short names
+  box empty - stopped with "Two layers would have the same short name
+  ('main'), so their points and their fields could not be told apart in
+  the result." THE FAULT WAS THE TOOL'S: Pro calls the tables of a
+  GeoPackage main.workers and main.workplaces, and the Pro door took a
+  layer's own name with os.path.splitext, which cuts at the LAST DOT -
+  right for points.shp, wrong for main.workers. Both were 'main'. Its
+  tests used layers called points and pois; nothing in them had a dot.
+  In QGIS the same layers are called workers and workplaces, which is
+  why the run in a real QGIS on the same file passed.
+  WHAT WAS CHANGED. equipop.pointmerge.layer_name reads a layer's own
+  name once for both doors: the last part of a path, without a file's
+  ending (.shp, .gpkg, .dbf, .geojson, .json, .csv, .kml, .gml, .tab)
+  and without the 'main.' ArcGIS puts in front of a GeoPackage's tables.
+  Any other dot stays and becomes an underscore: roads.2020 is
+  roads_2020. The Pro door hands over what Pro calls the layer and cuts
+  nothing itself. The refusal of one short name for two layers now says
+  whose: "('places': C:\a\places.shp and main.places)".
+  TESTS. tests/test_point_merge.py: the names as the programs give them;
+  John's run through the Pro door, the box empty, with `layer` saying
+  workers and workplaces; the refusal naming the two layers. BROKEN ON
+  PURPOSE, 3 ways - 'main.' left on, a file's ending left on, the Pro
+  door cutting at the last dot again - and 3 went red.
+  NOT IN IT, AND KNOWN. Pro itself still ran none of this here: the Pro
+  door's stand-in is told what Pro calls a layer by the test that uses
+  it, and until 7 December no test had told it 'main.'. A layer added
+  from a GeoPackage and RENAMED in Pro's Contents pane has whatever name
+  it was given.
+  NUMBERS THAT CHANGE: none.
+  RUNS THAT NOW STOP: none. A run that stopped - a GeoPackage's layers
+  in Pro with the short names box empty - now goes through.
+
 - 549 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3d,
   POINT LAYERS INTO ONE LAYER - the merge John had asked for in the
   morning. Tool 3c (548) was built from four answers he tapped between

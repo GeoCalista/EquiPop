@@ -38,6 +38,33 @@ KINDS = tuple(FILL)
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 
+#: file endings a layer is sometimes called by; no other dot is one
+_ENDINGS = (".shp", ".dbf", ".gpkg", ".geojson", ".json", ".csv",
+            ".kml", ".gml", ".tab")
+
+
+def layer_name(text):
+    """A layer's own name, from what its program calls it. A path
+    gives its last part, a file's ending is dropped - points.shp is
+    points - and so is the 'main.' that ArcGIS puts in front of every
+    table of a GeoPackage: gridby.gpkg\\main.workers is workers.
+
+    BACKLOG 550: John's first run of this tool in Pro, on Gridby with
+    the short names box empty. Everything after the first dot was
+    taken for a file's ending, so main.workers and main.workplaces
+    were both 'main', and the run stopped at "Two layers would have
+    the same short name ('main')". Any other dot stays, for
+    clean_name to make an underscore of: roads.2020."""
+    s = str(text or "").replace("\\", "/").rstrip("/").split("/")[-1]
+    for end in _ENDINGS:
+        if s.lower().endswith(end) and len(s) > len(end):
+            s = s[:-len(end)]
+            break
+    if s.lower().startswith("main.") and len(s) > len("main."):
+        s = s[len("main."):]
+    return s
+
+
 def clean_name(text, fallback):
     """A layer's own name as a short name: letters, digits and
     underscores, a letter first. gis_osm_pois_free_1 stays as it is;
@@ -71,19 +98,22 @@ def short_names(layer_names, typed=""):
                 + ", ".join(f"'{b}'" for b in bad) + ".")
         names = typed
     else:
-        names = [clean_name(n, f"layer{k + 1}")
+        names = [clean_name(layer_name(n), f"layer{k + 1}")
                  for k, n in enumerate(layer_names)]
     seen = {}
     for n in names:
         seen.setdefault(n.lower(), []).append(n)
     twice = sorted(v[0] for v in seen.values() if len(v) > 1)
     if twice:
+        whose = [str(n) for n, s in zip(layer_names, names)
+                 if s.lower() == twice[0].lower()]
         raise MergeError(
             "Two layers would have the same short name ("
-            + ", ".join(f"'{t}'" for t in twice) + "), so their points "
-            "and their fields could not be told apart in the result. "
-            "Type a short name for each layer, in the layers' order: "
-            "pop, poi.")
+            + ", ".join(f"'{t}'" for t in twice) + ": "
+            + " and ".join(whose) + "), so their points and their "
+            "fields could not be told apart in the result. Type a "
+            "short name for each layer, in the layers' order: pop, "
+            "poi.")
     return names
 
 
