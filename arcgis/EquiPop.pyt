@@ -6288,6 +6288,206 @@ def _take_back_rows(target, oid, made, messages):
             "delete them before running again.")
 
 
+def _merge_kind(f):
+    """What a field holds, as equipop.pointmerge names it, and the type
+    it is written as - or None for a kind the merged layer does not
+    carry (a picture, a shape). A whole number too large for LONG is
+    written as a decimal number."""
+    t = str(getattr(f, "type", ""))
+    if t in ("SmallInteger", "Integer"):
+        return "int", "LONG"
+    if t in ("Single", "Double", "BigInteger"):
+        return "num", "DOUBLE"
+    if t in ("String", "GUID"):
+        return "text", "TEXT"
+    if t == "Date":
+        return "date", "DATE"
+    return None
+
+
+class MergePoints:
+    """Tool 3d, POINT LAYERS INTO ONE LAYER (BACKLOG 549; rulings R-70
+    to R-74): every point of every layer one row of a new layer, all
+    the layers' fields its columns, and 0 - or an empty text - where a
+    point's own layer has no such field.
+
+    THIN, as the QGIS tool is. Which columns the result has, what each
+    is called and what fills a gap are equipop.pointmerge's, which the
+    QGIS tool calls with the same arguments. Pro's own here: reading
+    the layers - each placed in the first layer's coordinate system by
+    arcpy as it is read, and only its selected rows when it has a
+    selection - and writing the NEW feature class, beside an old one
+    of the name until it is complete (BACKLOG 541). The layers
+    themselves are only read.
+    """
+
+    def __init__(self):
+        self.label = "3d. Point layers into one layer"
+        self.category = "C. Rasters and pixels"  # BACKLOG 549
+        from equipop.doors.help import SUMMARY
+        self.description = SUMMARY["MergePoints"]
+
+    def getParameterInfo(self):
+        layers = _p("mergelayers", "The point layers - two or more, in "
+                                   "any coordinate systems. The result "
+                                   "takes the FIRST one's",
+                    "GPFeatureLayer", multiValue=True)
+        layers.filter.list = ["Point"]
+        return [layers,
+                _p("mergenames", "Short names, one per layer in the "
+                                 "same order, separated by commas - "
+                                 "pop, poi (empty = the layers' own "
+                                 "names)", "GPString", required=False),
+                _p("out_merged", "The merged layer (new feature class)",
+                   "DEFeatureClass", direction="Output")]
+
+    def execute(self, parameters, messages):
+        _announce_version(messages)
+        _doors()
+        from equipop.pointmerge import (SOURCE, MergeError, own_value,
+                                        plan, said_about_names,
+                                        said_at_the_end, short_names)
+
+        pm = _byname(parameters)
+        ch = _channel(messages)
+        chosen = _multi(pm, "mergelayers")
+        out = _txt(pm, "out_merged")
+        if len(chosen) < 2:
+            raise arcpy.ExecuteError(
+                "Choose at least two point layers - the ones that are "
+                "to become one.")
+        if not out:
+            raise arcpy.ExecuteError(
+                "Choose where the merged layer is written.")
+        descs = [arcpy.Describe(c) for c in chosen]
+        srs = []
+        for k, (c, d) in enumerate(zip(chosen, descs), 1):
+            kind = _kind(d)
+            if kind != "point":
+                raise arcpy.ExecuteError(
+                    f"Layer {k} ({c}): this tool takes POINT layers "
+                    "only for now. Lines and areas are not merged."
+                    + (" A multipoint layer is not read: make single "
+                       "points of it first (Multipart To Singlepart)."
+                       if kind == "multipoint" else ""))
+            srs.append(_require_crs(d, f"Layer {k} ({c})"))
+        own_names = [os.path.splitext(os.path.basename(
+            str(c).replace("\\", "/")))[0] for c in chosen]
+        try:
+            shorts = short_names(own_names, _txt(pm, "mergenames"))
+        except MergeError as bad:
+            raise arcpy.ExecuteError(str(bad)) from None
+
+        own, skipped, wide = [], [], []
+        for k, (c, d) in enumerate(zip(chosen, descs)):
+            mine = []
+            own_row = {str(getattr(d, "OIDFieldName", "") or "").lower(),
+                       str(getattr(d, "shapeFieldName", "") or "").lower()}
+            for f in arcpy.ListFields(c):
+                # not the layer's row number, nor its shape
+                if f.name.lower() in own_row or "@" in f.name or str(
+                        getattr(f, "type", "")) in ("OID", "Geometry"):
+                    continue
+                got = _merge_kind(f)
+                if got is None:
+                    skipped.append(f"{shorts[k]}'s {f.name}")
+                    continue
+                if str(getattr(f, "type", "")) == "BigInteger":
+                    wide.append(f"{shorts[k]}'s {f.name}")
+                mine.append((f.name, got[0], got[1],
+                             int(getattr(f, "length", 0) or 0)))
+            own.append(mine)
+        try:
+            pl = plan([[(n, kind) for n, kind, _t, _w in mine]
+                       for mine in own], shorts)
+        except MergeError as bad:
+            raise arcpy.ExecuteError(str(bad)) from None
+        txt = _refuse_shp_overflow(str(out), pl.names())
+        if txt:
+            raise arcpy.ExecuteError(txt)
+
+        sr = srs[0]
+        for k, c in enumerate(chosen):
+            where = (f"in {sr.name} - the result's system" if k == 0
+                     else f"in {srs[k].name}"
+                     + ("" if _same_crs(srs[k], sr) else
+                        f", placed in {sr.name} by Pro for this run"))
+            messages.addMessage(
+                f"Layer {k + 1}, '{shorts[k]}' ({c}): {where}.")
+        for line in said_about_names(pl):
+            messages.addMessage(line)
+        if skipped:
+            messages.addWarningMessage(
+                "Not carried into the result, because the field holds "
+                "neither numbers, text nor dates: "
+                + ", ".join(skipped) + ".")
+        if wide:
+            messages.addMessage(
+                "Whole numbers too large for a LONG field are written "
+                "as decimal numbers: " + ", ".join(wide) + ".")
+
+        made = {(k, n): (t, w) for k, mine in enumerate(own)
+                for n, _kind, t, w in mine}
+        fills, kinds = pl.fills(), [c.kind for c in pl.columns]
+        counts, left_out = [], []
+        with _staged_feature_class(out, "POINT", sr, messages) as fc:
+            fields = _names_for(fc, pl.names(), messages)
+            _note_step(f"adding {len(fields)} fields to {fc}")
+            marks = [made[(k, m)][1] for k, m in enumerate(pl.carried)
+                     if m]
+            arcpy.management.AddField(
+                fc, fields[0], "TEXT",
+                field_length=max([64] + [len(s) for s in shorts] + marks))
+            for c, f in zip(pl.columns, fields[1:]):
+                typ, width = made[(c.layer, c.field)]
+                if typ == "TEXT":
+                    arcpy.management.AddField(fc, f, "TEXT",
+                                              field_length=width or 255)
+                else:
+                    arcpy.management.AddField(fc, f, typ)
+            with arcpy.da.InsertCursor(fc, ["SHAPE@XY"] + fields) as cur:
+                for k, c in enumerate(chosen):
+                    picks = pl.picks(k)
+                    src = [p for p in picks if p is not None]
+                    at = {p: i + 2 for i, p in enumerate(src)}
+                    cols = ["SHAPE@X", "SHAPE@Y"] + src
+                    mark = None
+                    if pl.carried[k]:
+                        mark = len(cols)
+                        cols.append(pl.carried[k])
+                    to_sr = None if _same_crs(srs[k], sr) else sr
+                    n = gone = 0
+                    with _stage(messages, "writing the points of "
+                                          f"'{shorts[k]}'"):
+                        with arcpy.da.SearchCursor(
+                                c, cols, spatial_reference=to_sr) as rows:
+                            for row in rows:
+                                if row[0] is None or row[1] is None:
+                                    gone += 1
+                                    continue
+                                name = shorts[k]
+                                if mark is not None and row[mark] \
+                                        is not None and \
+                                        str(row[mark]).strip():
+                                    name = str(row[mark])
+                                new = [(float(row[0]), float(row[1])),
+                                       name]
+                                for p, fill, kind in zip(picks, fills,
+                                                         kinds):
+                                    new.append(
+                                        fill if p is None else
+                                        own_value(row[at[p]], kind))
+                                cur.insertRow(new)
+                                n += 1
+                    counts.append(n)
+                    left_out.append(gone)
+        for line in said_at_the_end(pl, counts, left_out, str(out)):
+            messages.addMessage(line)
+        if SOURCE != fields[0]:                      # pragma: no cover
+            messages.addWarningMessage(
+                f"The column '{SOURCE}' is called '{fields[0]}' here.")
+
+
 class ContinentalRasters:
     """BACKLOG 38. A folder of population rasters, at continental scale.
 
@@ -7258,7 +7458,7 @@ class Toolbox:
         self.all_tools = [ShowTools, CountsShares, AreaSummaries,
                           ValueStatistics,
                           ContinentalRasters, PixelReach, GridLayers,
-                          SpatialDemography,
+                          MergePoints, SpatialDemography,
                           WorldPopCatalogue, OsmCatalogue, FetchSelected,
                           FolderInventory, Assignment, Day]
         self.tools = _shown_tools(self.all_tools)

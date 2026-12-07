@@ -717,7 +717,11 @@ class FakeVectorLayer:
 
     def __init__(self, table: pd.DataFrame, crs="EPSG:4326",
                  storage="GPKG", name="grid", pk=(), editable=False,
-                 first_id=1):
+                 first_id=1, types=None):
+        # types (BACKLOG 549): a column's field type where the
+        # DataFrame cannot say it - a date, a true/false, a LongLong -
+        # as {"column": QMetaType.Type.QDate}
+        types = dict(types or {})
         t = table.reset_index(drop=True)
         self._crs = QgsCoordinateReferenceSystem(crs)
         self._storage, self._name = storage, name
@@ -727,7 +731,9 @@ class FakeVectorLayer:
         for c in t.columns:
             if c in ("x", "y"):
                 continue
-            if pd.api.types.is_integer_dtype(t[c]):
+            if c in types:
+                kind = types[c]
+            elif pd.api.types.is_integer_dtype(t[c]):
                 kind = _MetaTypes.Int
             elif pd.api.types.is_numeric_dtype(t[c]):
                 kind = _MetaTypes.Double

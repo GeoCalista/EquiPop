@@ -42,7 +42,9 @@ STANDARD = ("ShowTools", "CountsShares", "AreaSummaries",
 #: Hidden until shown. SpatialDataFetch (5d) is QGIS's older fetch.
 EXTENDED = ("ContinentalRasters", "PixelReach",
             # tool 3c (BACKLOG 548): layers onto the grid, hidden with 3
-            "GridLayers", "SpatialDemography",
+            "GridLayers",
+            # tool 3d (BACKLOG 549): point layers into one, hidden too
+            "MergePoints", "SpatialDemography",
             "WorldPopCatalogue", "OsmCatalogue", "FetchSelected",
             "SpatialDataFetch", "FolderInventory",
             # machine 7, step 1 (BACKLOG 515): new, so hidden too
@@ -79,6 +81,7 @@ GROUPS = {
     "ContinentalRasters": "C. Rasters and pixels",
     "PixelReach": "C. Rasters and pixels",
     "GridLayers": "C. Rasters and pixels",
+    "MergePoints": "C. Rasters and pixels",
     "SpatialDemography": "D. Demography",
     "WorldPopCatalogue": "E. Finding and fetching data",
     "OsmCatalogue": "E. Finding and fetching data",

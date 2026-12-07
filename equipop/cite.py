@@ -26,6 +26,7 @@ METHODS = {
     "ContinentalRasters": ("k-nearest neighbor aggregates",),
     "PixelReach": ("k-nearest neighbor aggregates",),
     "GridLayers": (),
+    "MergePoints": (),
     "SpatialDemography": ("World Population Prospects",),
     "Assignment": ("distance decay parameters",),
     # aspects of a run, whatever the tool

@@ -617,9 +617,22 @@ def _install_fake_arcpy(table: pd.DataFrame):
 
     def ListFieldsAny(obj):
         t = _df_for(obj)
-        return [types.SimpleNamespace(
-            name=c, type=("Double" if pd.api.types.is_numeric_dtype(
-                t[c]) else "String")) for c in t.columns]
+        # BACKLOG 549: state["list_field_types"] = {"layer": {"column":
+        # "Integer"}} names a column's type where the DataFrame cannot
+        # say it - arcpy tells SmallInteger, Integer, BigInteger, Date
+        # and GUID apart, and tool 3d writes each as what it is. A
+        # text's length rides along as ("String", 40).
+        said = state.get("list_field_types", {}).get(_unalias(obj), {})
+        out = []
+        for c in t.columns:
+            kind = said.get(c, "Double" if pd.api.types.is_numeric_dtype(
+                t[c]) else "String")
+            length = 0
+            if isinstance(kind, tuple):
+                kind, length = kind
+            out.append(types.SimpleNamespace(name=c, type=kind,
+                                             length=length))
+        return out
 
     def NumPyArrayToFeatureClass(arr, out, xy, sr=None):
         """Write a structured array as a point feature class.

@@ -163,6 +163,19 @@ MATRIX = {
             "of points would do.", 548,
             absent=("stata/equipop.ado", "gridlayers")),
     },
+    # BACKLOG 549, 7 December 2026: tool 3d - point layers into one
+    # new layer, 0 and empty where a point's own layer has no such
+    # field. Both GIS doors, hidden with tool 3 until tool 0 shows it.
+    "tool 3d - point layers into one layer": {
+        "python": door("equipop/pointmerge.py", "def plan("),
+        "qgis": door("qgis/equipop_qgis/alg_mergepoints.py",
+                     "pointmerge"),
+        "pro": door("arcgis/EquiPop.pyt", "class MergePoints"),
+        "stata": not_yet(
+            "Not planned yet: Stata has append for tables, and no "
+            "layers to place in one coordinate system.", 549,
+            absent=("stata/equipop.ado", "mergepoints")),
+    },
     # BACKLOG 521, 27 November 2026: tool 1b - points summarised over
     # areas. Both GIS doors; Stata gets its own solution later (John,
     # "B5").
@@ -593,6 +606,10 @@ INTERNAL = {
     # doors share (its capability is the matrix row "tool 3c - layers
     # onto the population grid")
     "gridmerge", "doors.griddoor",
+    # v1.70.0, BACKLOG 549: tool 3d's columns, names and fills, the
+    # half both GIS doors share (matrix row "tool 3d - point layers
+    # into one layer")
+    "pointmerge",
     # v1.68.0, BACKLOG 522: the MCP server and the `equipop` command
     "mcp", "mcp.server", "mcp.files", "cli", "cite",
     "doors.help", "doors.report", "doors.fields", "doors.loader",

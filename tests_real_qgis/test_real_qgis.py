@@ -137,6 +137,7 @@ GROUP_OF = {
     "continentalrasters": "C. Rasters and pixels",
     "pixelreach": "C. Rasters and pixels",
     "gridlayers": "C. Rasters and pixels",       # BACKLOG 548
+    "mergepoints": "C. Rasters and pixels",      # BACKLOG 549
     "spatialdemography": "D. Demography",
     "worldpopcatalogue": "E. Finding and fetching data",
     "osmcatalogue": "E. Finding and fetching data",
@@ -803,3 +804,144 @@ def test_layers_onto_the_grid_in_a_shapefile(tmp_path):
     assert [r["p_ph"] for r in rows] == [2.0, 0, 0, 0, 0, 1]
     assert [r["p_school"] for r in rows] == [1.0, 0, 1, 0, 0, 0]
     assert rows[5]["CellId"] == 5 and rows[5]["ppp_2020"] == 0.0
+
+
+# ------------------------------- tool 3d: point layers into one layer
+def _merged_rows(path):
+    lyr = QgsVectorLayer(str(path), "back", "ogr")
+    assert lyr.isValid(), path
+    names = lyr.fields().names()
+    rows = []
+    for f in lyr.getFeatures():
+        p = f.geometry().asPoint()
+        row = dict(zip(names, f.attributes()))
+        row["x"], row["y"] = p.x(), p.y()
+        rows.append(row)
+    return lyr.crs().authid(), names, rows
+
+
+def _empty(v):
+    return v is None or (hasattr(v, "isNull") and v.isNull())
+
+
+def test_point_layers_become_one_layer_in_the_first_one_s_system(tmp_path):
+    """Tool 3d (BACKLOG 549; R-70 to R-74) through processing.run: the
+    five population points of a GeoPackage in degrees and seven places
+    in UTM 35 S become twelve rows of a NEW GeoPackage in degrees.
+    Each has its own values; where its layer has no such field a
+    number is 0 and a text is empty - values, not NULL. The places are
+    placed by QGIS, to where pyproj puts them. The two layers are as
+    they were. Then a third layer is added to the result."""
+    from pyproj import Transformer
+    grid_path = tmp_path / "grid.gpkg"
+    grid = _grid_file(grid_path)
+    pois = _pois_utm()
+    before = _grid_rows(grid_path)
+    out = tmp_path / "merged.gpkg"
+    got = processing.run("equipop:mergepoints", dict(
+        mergelayers=[grid, pois], mergenames="pop, poi",
+        out_merged=str(out)))
+    assert str(got["out_merged"]).startswith(str(out))
+    crs, names, rows = _merged_rows(out)
+    assert crs == "EPSG:4326"
+    assert names == ["fid", "layer", "CellId", "gx", "gy", "ppp_2020",
+                     "iso3", "fclass"]
+    assert [r["layer"] for r in rows] == ["pop"] * 5 + ["poi"] * 7
+    assert [r["ppp_2020"] for r in rows] == [10.0, 20, 30, 40, 50] + [0.0] * 7
+    assert [r["CellId"] for r in rows] == [0, 1, 2, 3, 4] + [0] * 7
+    assert all(isinstance(r["CellId"], int) for r in rows)
+    assert [r["fclass"] for r in rows] == [""] * 5 + [
+        "pharmacy", "pharmacy", "school", "school", "cafe", "pharmacy",
+        "school"]
+    assert [r["iso3"] for r in rows] == ["BDI"] * 5 + [""] * 7
+    assert not [r for r in rows if _empty(r["fclass"]) or _empty(r["iso3"])]
+    # the population points where they were; the places where pyproj
+    # puts them
+    assert (rows[0]["x"], rows[0]["y"]) == pytest.approx(_cell(0, 0),
+                                                         abs=1e-12)
+    back = Transformer.from_crs("EPSG:32735", "EPSG:4326", always_xy=True)
+    for r, f in zip(rows[5:], pois.getFeatures()):
+        p = f.geometry().asPoint()
+        assert (r["x"], r["y"]) == pytest.approx(
+            back.transform(p.x(), p.y()), abs=1e-8)
+    # the layers themselves were only read
+    assert _grid_rows(grid_path) == before
+    assert pois.featureCount() == 7 and pois.fields().names() == ["fclass"]
+    assert pois.crs().authid() == "EPSG:32735"
+
+    # one more layer, into a new result: the earlier rows keep `layer`
+    schools = QgsVectorLayer("Point?crs=EPSG:4326&field=pupils:integer"
+                             "&field=fclass:string(20)", "schools",
+                             "memory")
+    f = QgsFeature(schools.fields())
+    f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(*_cell(1, 1))))
+    f.setAttributes([310, "school"])
+    assert schools.dataProvider().addFeatures([f])
+    merged = QgsVectorLayer(str(out), "merged", "ogr")
+    out2 = tmp_path / "merged2.gpkg"
+    processing.run("equipop:mergepoints", dict(
+        mergelayers=[merged, schools], mergenames="",
+        out_merged=str(out2)))
+    del merged
+    _crs, names, rows = _merged_rows(out2)
+    assert [r["layer"] for r in rows] == ["pop"] * 5 + ["poi"] * 7 + [
+        "schools"]
+    assert "merged_fclass" in names and "schools_fclass" in names
+    assert [r["pupils"] for r in rows] == [0] * 12 + [310]
+    assert rows[5]["merged_fclass"] == "pharmacy"
+    assert rows[12]["schools_fclass"] == "school"
+    assert rows[12]["merged_fclass"] == "" and rows[12]["ppp_2020"] == 0.0
+    assert len(_merged_rows(out)[2]) == 12          # the first result kept
+
+
+def test_point_layers_into_a_shapefile_and_a_multipoint(tmp_path):
+    """A shapefile holds ten characters of field name: a longer one is
+    refused before anything is written, short ones go in - 0 and empty
+    as in a GeoPackage. And a multipoint of two points is one row at
+    their middle, said in a warning."""
+    grid = _grid_file(tmp_path / "grid.gpkg")
+    multi = QgsVectorLayer("MultiPoint?crs=EPSG:4326&field=name:string(20)"
+                           "&field=iso3:string(3)", "places", "memory")
+    feats = []
+    for wkt, name in (("MultiPoint ((30.0 -3.0),(30.02 -3.0))", "two"),
+                      ("MultiPoint ((30.01 -3.01))", "one")):
+        f = QgsFeature(multi.fields())
+        f.setGeometry(QgsGeometry.fromWkt(wkt))
+        f.setAttributes([name, "RWA"])
+        feats.append(f)
+    assert multi.dataProvider().addFeatures(feats)
+    out = tmp_path / "merged.shp"
+    with pytest.raises(QgsProcessingException, match="SHAPEFILE"):
+        processing.run("equipop:mergepoints", dict(
+            mergelayers=[grid, multi], mergenames="population, places",
+            out_merged=str(out)))
+    assert not out.exists()
+
+    from qgis.core import QgsProcessingFeedback
+
+    class Heard(QgsProcessingFeedback):
+        def __init__(self):
+            super().__init__()
+            self.warned = []
+
+        def pushWarning(self, text):
+            self.warned.append(text)
+
+    fb = Heard()
+    processing.run("equipop:mergepoints", dict(
+        mergelayers=[grid, multi], mergenames="pop, pl",
+        out_merged=str(out)), feedback=fb)
+    _crs, names, rows = _merged_rows(out)
+    assert names == ["layer", "CellId", "gx", "gy", "ppp_2020",
+                     "pop_iso3", "name", "pl_iso3"]
+    assert [r["layer"] for r in rows] == ["pop"] * 5 + ["pl", "pl"]
+    assert (rows[5]["x"], rows[5]["y"]) == pytest.approx((30.01, -3.0))
+    assert (rows[6]["x"], rows[6]["y"]) == pytest.approx((30.01, -3.01))
+    assert [r["ppp_2020"] for r in rows[5:]] == [0.0, 0.0]
+    assert [r["pop_iso3"] for r in rows[:5]] == ["BDI"] * 5
+    # a shapefile cannot tell an empty text from none: QGIS reads
+    # either back
+    assert all(_empty(r["pop_iso3"]) or r["pop_iso3"] == ""
+               for r in rows[5:])
+    assert any("1 features of 'pl' hold several points" in w
+               for w in fb.warned)
