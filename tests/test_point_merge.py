@@ -137,6 +137,34 @@ def test_short_names_typed_or_the_layers_own():
     assert M.short_names(["a", "b"], "pop; poi") == ["pop", "poi"]
 
 
+def test_a_layer_s_own_name_is_read_as_its_program_calls_it():
+    """BACKLOG 550. Pro calls a GeoPackage's tables main.workers and
+    main.workplaces; everything after the last dot was taken for a
+    file's ending, and both were 'main'."""
+    assert M.layer_name("main.workers") == "workers"
+    assert M.layer_name(r"C:\data\gridby.gpkg\main.workplaces") == \
+        "workplaces"
+    assert M.layer_name("points.shp") == "points"
+    assert M.layer_name(r"C:\data\osm\gis_osm_pois_free_1.SHP") == \
+        "gis_osm_pois_free_1"
+    assert M.layer_name("C:/work/proj.gdb/grid_area") == "grid_area"
+    # a dot that is no file's ending stays, and becomes an underscore
+    assert M.layer_name("roads.2020") == "roads.2020"
+    assert M.short_names(["main.workers", "main.workplaces",
+                          "roads.2020"]) == ["workers", "workplaces",
+                                             "roads_2020"]
+    # a layer that is called main, or .shp, keeps its name
+    assert M.layer_name("main") == "main"
+    assert M.layer_name("main.") == "main."
+    assert M.layer_name(".shp") == ".shp"
+
+
+def test_the_refusal_of_one_short_name_for_two_says_whose():
+    with pytest.raises(M.MergeError) as bad:
+        M.short_names([r"C:\a\places.shp", "main.places"])
+    assert r"'places': C:\a\places.shp and main.places" in str(bad.value)
+
+
 @pytest.mark.parametrize("names, typed, words", [
     (["a", "b"], "pop", "1 names for 2 layers"),
     (["a", "b"], "pop, 2poi", "starts with a letter"),
@@ -490,6 +518,30 @@ def test_pro_a_second_run_replaces_the_first_whole():
     assert got.layer.tolist() == ["people", "people", "places"]
     assert not [k for k in state["created"] if "_eqp_new" in k]
     assert any("existed and was replaced" in m for m in msg.log)
+
+
+def test_pro_a_geopackage_s_layers_need_no_short_names():
+    """BACKLOG 550 - John's first run in Pro, 7 December 2026: Gridby's
+    workers and workplaces, the short names box empty, refused with
+    "Two layers would have the same short name ('main')"."""
+    from test_arcgis_stub import _install_fake_arcpy, _load_pyt, _Messages
+    pop, poi = _pop(), _poi()
+
+    def as_arc(t):
+        out = t.rename(columns={"x": "SHAPE@X", "y": "SHAPE@Y"})
+        out.insert(0, "OBJECTID", np.arange(1, len(out) + 1))
+        return out
+    state = _install_fake_arcpy(as_arc(pop))
+    state["layers"] = {"main.workplaces": as_arc(poi)}
+    state["crs_codes"] = {"main.workers": 25833, "main.workplaces": 25833}
+    pyt, msg = _load_pyt(), _Messages()
+    _pro_run(pyt.MergePoints(), msg,
+             mergelayers="main.workers;main.workplaces", mergenames=None)
+    got = state["created"]["memory/merged"]
+    assert got.layer.tolist() == ["workers", "workers", "workplaces"]
+    assert "workers_name" in got.columns
+    assert "workplaces_name" in got.columns
+    assert any("Layer 1, 'workers' (main.workers)" in m for m in msg.log)
 
 
 def test_pro_dates_travel_and_other_kinds_are_named():
