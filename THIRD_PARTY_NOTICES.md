@@ -52,6 +52,24 @@ within 0.05 years.
 The United Nations has not reviewed or endorsed EquiPop or anything
 EquiPop computes from this data.
 
+## Citation File Format 1.2.0: the schema the tests check against
+
+**File:** `tests/data/cff-1.2.0.schema.json`, in the source archive
+only, not in the installed package.
+
+**Used for:** checking `CITATION.cff` against the schema in
+`tests/test_citation.py` (since issue 60).
+
+**Source.** Druskat, S., Spaaks, J. H., Chue Hong, N., Haines, R.,
+Baker, J., Bliven, S., Willighagen, E., Pérez-Suárez, D. and
+Konovalov, A. (2021). *Citation File Format* (version 1.2.0).
+<https://doi.org/10.5281/zenodo.5171937>. `schema.json` at tag 1.2.0 of
+<https://github.com/citation-file-format/citation-file-format>,
+copied unchanged.
+
+**Licence.** Creative Commons Attribution 4.0 International (CC BY
+4.0), <https://creativecommons.org/licenses/by/4.0/>.
+
 ## Methods named in the code
 
 These are methods EquiPop uses, not third-party material it contains.

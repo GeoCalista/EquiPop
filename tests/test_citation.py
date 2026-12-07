@@ -36,12 +36,52 @@ def test_it_is_valid_yaml():
     assert isinstance(yaml.safe_load(_text()), dict)
 
 
+SCHEMA = ROOT / "tests" / "data" / "cff-1.2.0.schema.json"
+# citation-file-format/citation-file-format, tag 1.2.0, schema.json,
+# unchanged; source and licence in THIRD_PARTY_NOTICES.md.
+
+
+def _cff_errors(data):
+    """Every way `data` breaks the CFF 1.2.0 schema, one line each.
+
+    Issue 60: this used to need cffconvert, which pins jsonschema<4 and
+    is kept out of the test extra (BACKLOG 428), so the check skipped
+    in every CI job. jsonschema itself comes with the test extra
+    (through mcp), so the check now runs wherever the suite does.
+    YAML reads an unquoted date as a date, the schema wants text: the
+    data goes through JSON first, as it would leave GitHub.
+    """
+    import json
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    data = json.loads(json.dumps(data, default=str))
+    validator = jsonschema.Draft7Validator(
+        schema, format_checker=jsonschema.Draft7Validator.FORMAT_CHECKER)
+    return [f"{'/'.join(map(str, e.path)) or '(top)'}: {e.message}"
+            for e in validator.iter_errors(data)]
+
+
 def test_it_is_valid_CFF_not_merely_valid_yaml():
-    """The check that would have caught John's edit."""
-    cffconvert = pytest.importorskip(
-        "cffconvert", reason="pip install cffconvert to check the schema")
-    from cffconvert import Citation
-    Citation(_text()).validate()
+    """The check that would have caught John's edit.
+
+    BROKEN WITH: `type: presentation` on any reference."""
+    yaml = pytest.importorskip("yaml")
+    bad = _cff_errors(yaml.safe_load(_text()))
+    assert not bad, "CITATION.cff breaks the CFF 1.2.0 schema:\n" + (
+        "\n".join(bad))
+
+
+def test_the_schema_check_finds_a_wrong_type_and_a_bare_conference():
+    """A check that cannot fail proves nothing. Each fault of BACKLOG
+    233, put back into a copy of the file, must be found."""
+    yaml = pytest.importorskip("yaml")
+    typed = yaml.safe_load(_text())
+    typed["references"][0]["type"] = "presentation"
+    assert any("presentation" in e for e in _cff_errors(typed))
+    bare = yaml.safe_load(_text())
+    bare["references"][0]["conference"] = "a conference as plain text"
+    assert any(e.startswith("references/0/conference")
+               for e in _cff_errors(bare))
 
 
 def test_every_reference_type_is_in_the_schema():
@@ -94,8 +134,9 @@ def test_every_licence_is_one_the_schema_accepts():
     bad = [lic for lic in found if lic not in known]
     assert not bad, (
         f"licence ids CFF 1.2.0 may not accept: {bad}. Put such a "
-        "licence in the entry's notes, or check it with cffconvert and "
-        "add it to `known` here.")
+        "licence in the entry's notes, or check it with "
+        "test_it_is_valid_CFF_not_merely_valid_yaml and add it to "
+        "`known` here.")
 
 
 def test_conference_and_institution_are_entities_not_strings():

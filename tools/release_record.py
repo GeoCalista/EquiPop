@@ -31,7 +31,7 @@ import tempfile
 import zipfile
 
 #: Optional packages the suite can use; absent, their tests skip.
-OPTIONAL = ("geopandas", "rasterio", "esda", "libpysal", "cffconvert",
+OPTIONAL = ("geopandas", "rasterio", "esda", "libpysal", "jsonschema",
             "yaml", "openpyxl", "pyreadstat", "matplotlib")
 CORE = ("numpy", "pandas", "scipy", "pytest")
 
