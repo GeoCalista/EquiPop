@@ -18,6 +18,52 @@ Text moved unchanged from arcgis/make_help_xml.py in 1.18.0.
 """
 
 HELP = {
+    # -- tool 3c, layers onto the population grid (BACKLOG 548; R-66
+    #    to R-69) ------------------------------------------------------
+    "gridtable":
+        "THE GRID TABLE: a point layer with one point per grid cell - "
+        "tool 3's output when its k box is left empty, every population "
+        "raster a field - or a table this tool has already added to. "
+        "The tool reads the grid from the points themselves, so they "
+        "must be as tool 3 wrote them, in the rasters' own coordinate "
+        "system, not reprojected. THE NEW COLUMNS ARE WRITTEN INTO THIS "
+        "TABLE, not into a copy: keep a copy yourself if the table took "
+        "long to make.",
+    "gridlayer":
+        "THE LAYER TO ADD: points, lines or areas - points of interest, "
+        "roads, rivers, land use, buildings. It may be in any "
+        "coordinate system: it is placed in the table's for the run, "
+        "and the layer itself is not changed. One layer per run; run "
+        "the tool again for the next layer.",
+    "gridclass":
+        "THE CLASS FIELD: the field that says what each feature is - "
+        "fclass in a Geofabrik download of OpenStreetMap, or highway, "
+        "amenity, landuse. Leave it empty to take the whole layer as "
+        "ONE column, named by the short name.",
+    "gridclasses":
+        "THE CLASSES YOU WANT, separated by commas: pharmacy, school, "
+        "hospital. Each becomes one column. Several classes can share a "
+        "column under a name of your own: food=cafe+restaurant+"
+        "fast_food. Capital letters count. Leave the box empty to find "
+        "out what the layer holds: the run stops, changes nothing, and "
+        "lists the classes with their numbers of features. A class the "
+        "layer does not hold is refused, not written as a column of "
+        "zeros.",
+    "gridname":
+        "A SHORT NAME for this layer, such as pois or roads. It starts "
+        "the name of each new column - pois_pharmacy, roads_primary - "
+        "so the columns of different layers cannot collide and you can "
+        "see where each came from. Letters, digits and underscores, "
+        "beginning with a letter. A column name the table already has "
+        "is refused: nothing is overwritten.",
+    "gridhow":
+        "WHAT A CELL GETS from the features of a class. By default a "
+        "point is counted in its cell, a line gives the METRES of it "
+        "inside the cell - true metres, also when the table is in "
+        "degrees - and an area gives the SHARE of the cell it covers, "
+        "from 0 to 1. 'Count' counts features by their midpoint "
+        "instead: buildings per cell, say. 'Present' gives 1 where the "
+        "class touches the cell at all, and 0 elsewhere.",
     # -- tool 1b, summaries by area (BACKLOG 521; R-61, R-62) ----------
     "areapoints":
         "THE POINTS to summarise: people, addresses, the cells of a "
@@ -1334,6 +1380,9 @@ LABELS = {
     # v1.65.0, BACKLOG 509. 3b: it belongs with raster curation, and the
     # board's first target (image analysis) starts here.
     "PixelReach": "3b. Pixels as mass: green reach and share",
+    # v1.70.0, BACKLOG 548: John, 7 December 2026 - WorldPop and
+    # OpenStreetMap in one table, "under the C-tool".
+    "GridLayers": "3c. Layers onto the population grid",
     # v1.66.0, BACKLOG 515: machine 7, step 1 (PROPOSALS.md section 3).
     "Assignment": "7. Who goes where: destinations that fill up",
     # v1.69.0, BACKLOG 534: machine 7, step 2 - a day, one activity per
@@ -1350,6 +1399,20 @@ LABELS = {
 
 
 SUMMARY = {
+    "GridLayers":
+        "Puts another layer onto a population grid. OpenStreetMap's "
+        "points of interest, roads or land use - any points, lines or "
+        "areas - become columns of the grid table, which has one row "
+        "per grid cell. You list the classes you want - pharmacy, "
+        "school, primary - and each becomes a column: points are "
+        "counted in their cell, lines give the metres of line in the "
+        "cell, areas the share of the cell they cover. A cell with "
+        "none of a class gets a real 0, and a cell with something of "
+        "the layer but no row in the table gets a new row, with 0 "
+        "people. The columns are written INTO the grid table itself, "
+        "so layer after layer can be added to one table. The layer may "
+        "be in any coordinate system; it is placed in the table's for "
+        "the run.",
     "AreaSummaries":
         "Summarises points over areas - wards, census tracts, DeSO, "
         "municipalities, counties - the way an area-based statistic is "
@@ -1515,6 +1578,24 @@ SUMMARY = {
 }
 
 USAGE = {
+    "GridLayers":
+        "First make the grid table: run tool 3 on your folder of "
+        "population rasters with its k box left empty, and keep the "
+        "points in {container}. Then run this tool once per layer: the "
+        "table, the layer, its class field, the classes you want and a "
+        "short name. If you do not know the classes, leave that box "
+        "empty the first time: the run stops without changing anything "
+        "and lists what the layer holds. A name the table already has "
+        "is refused, so nothing is overwritten - type another short "
+        "name, or delete the old column first. Read the messages: how "
+        "many features each column took, how many cells are new, and "
+        "whether anything lay outside the table's area. A new row has "
+        "0 people because the table had no row for the cell: inside "
+        "your country that means nobody was counted there. What lies "
+        "outside the rectangle the table's cells span is left out, "
+        "because the table says nothing about who lives there. The "
+        "tool changes the table in place: keep a copy before the first "
+        "run if the table took long to make.",
     "AreaSummaries":
         "Start with the points, the areas and one value field: you get "
         "N and the mean and median per area. Add count fields for "

@@ -150,6 +150,19 @@ MATRIX = {
             "Stata users need machine 7, after step 3.", 534,
             absent=("stata/equipop.ado", "tier1")),
     },
+    # BACKLOG 548, 7 December 2026: tool 3c - another layer's classes
+    # as columns of a grid table, written into the table. Both GIS
+    # doors, hidden with tool 3 until tool 0 shows it.
+    "tool 3c - layers onto the population grid": {
+        "python": door("equipop/doors/griddoor.py", "def run("),
+        "qgis": door("qgis/equipop_qgis/alg_gridlayers.py", "griddoor"),
+        "pro": door("arcgis/EquiPop.pyt", "class GridLayers"),
+        "stata": not_yet(
+            "Not planned yet: a Stata user has no layers to read; to be "
+            "asked of the board whether a table of cells and a table "
+            "of points would do.", 548,
+            absent=("stata/equipop.ado", "gridlayers")),
+    },
     # BACKLOG 521, 27 November 2026: tool 1b - points summarised over
     # areas. Both GIS doors; Stata gets its own solution later (John,
     # "B5").
@@ -576,6 +589,10 @@ INTERNAL = {
     # v1.69.0, BACKLOG 533: tool 1b's hexagons, EquiPop's own and H3
     # (its capability is the matrix row "tool 1b on hexagons")
     "hexareas",
+    # v1.70.0, BACKLOG 548: tool 3c's arithmetic and the half both GIS
+    # doors share (its capability is the matrix row "tool 3c - layers
+    # onto the population grid")
+    "gridmerge", "doors.griddoor",
     # v1.68.0, BACKLOG 522: the MCP server and the `equipop` command
     "mcp", "mcp.server", "mcp.files", "cli", "cite",
     "doors.help", "doors.report", "doors.fields", "doors.loader",

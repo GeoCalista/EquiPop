@@ -99,6 +99,10 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-63 | What leaves the computer through the MCP server: descriptions and summaries, never rows; results to a new file; only allowed folders, never an archive | In force, amended 528, 539 and 544 |
 | R-64 | Tool 1b's hexagons: a point counts in the one hexagon it lies in - EquiPop's own of a width, or H3 at a resolution - and only hexagons that hold a point are made | In force |
 | R-65 | A day (tool 7b): tier 1 first, from home, for its hours; a stop between two anchors costs the detour and must fit in the free time of its slot; a timetable; at home outside the tier-1 hours, the way there taking no time; days weighed 5:2; runs are possible worlds | In force, amended 536 and 540 |
+| R-66 | Layers onto a grid (tool 3c): one row per grid cell, the layer's classes as columns | In force |
+| R-67 | Tool 3c's table holds every cell with people or with something of a listed class, and what a cell lacks is a real 0 | In force |
+| R-68 | Tool 3c makes one column per class the user lists, never one per class the layer happens to hold | In force |
+| R-69 | Another layer goes into the same table as new columns: the old columns stay, a new cell gets 0 in them, and no name is used twice | In force |
 
 ---
 
@@ -629,3 +633,33 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 **Source.** BACKLOG 534; amended in 536 and 540.
 **Pinned by.** `tests/test_day.py::test_everyone_is_placed_unmet_or_out_of_time_and_no_place_overflows`, `tests/test_day.py::test_unlimited_capacity_puts_everyone_at_their_nearest_whatever_the_seed`, `tests/test_day.py::test_a_stop_costs_the_detour_between_its_anchors`, `tests/test_day.py::test_the_lunch_break_keeps_a_stop_near_work`, `tests/test_day.py::test_a_slot_after_the_hours_starts_at_home_the_way_home_takes_no_time`, `tests/test_day.py::test_the_timetable_moves_a_group_and_later_stops_use_what_is_left`, `tests/test_day.py::test_days_have_their_own_places_and_weigh_five_to_two`, `tests/test_day.py::test_a_run_continues_its_own_run`, `tests/test_day.py::test_a_group_has_one_tier1_place_a_day`, `tests/test_day.py::test_tier1_after_a_stop_is_refused_for_those_who_stopped`, `tests/test_day.py::test_a_second_tier1_activity_s_trips_are_its_own`, `tests/test_day.py::test_the_columns_are_named_for_every_format`, `tests/test_day.py::test_flows_are_not_offered_in_a_day`, `tests/test_day_doors.py::test_every_run_says_the_way_to_work_takes_no_time`, `tests/test_day_doors.py::test_pro_writes_a_day_into_a_file_geodatabase`, `tests/test_day.py::test_a_runs_speed_is_only_for_those_taking_part_on_its_days`
 **Status.** In force, amended 536 and 540.
+
+## M. Layers onto a population grid (tool 3c)
+
+### R-66 · Layers onto a grid (tool 3c): one row per grid cell, the layer's classes as columns
+**Rule.** Tool 3c puts another layer - points of interest, roads, land use, in any coordinate system - onto the grid of a population table. The result has ONE ROW PER GRID CELL: the population the table had, and a column for each class of the layer that was asked for. A feature is reduced to what it gives its cell; its own position and its own fields are not kept. The grid is the table's own, read from its points, and the layer is placed in the table's coordinate system for the run.
+**Why.** John, 7 December 2026: "assume we have the worldpop dataset (any) from a country, and we have OSM data with POI and roads, etc., they may even be in different CRS - What I want is to union/merge the two datasets so that there are x,y for population, and x,y for the POI's". Asked whether a row is a grid cell with the points of interest counted in it, or the cells plus each point of interest as a row of its own at its exact place, he chose "One row per grid cell".
+**Source.** BACKLOG 548.
+**Pinned by.** `tests/test_grid_doors.py::test_one_row_per_cell_with_zeros_and_the_cell_that_is_new`, `tests/test_grid_doors.py::test_both_doors_write_the_same_table`
+**Status.** In force.
+
+### R-67 · Tool 3c's table holds every cell with people or with something of a listed class, and what a cell lacks is a real 0
+**Rule.** After a run the table has a row for every cell that had one - the cells with people - and for every cell that something of a listed class falls in. A cell with people and none of a class has 0 in that class's column; a cell with something of the layer and no row in the table gets a NEW ROW, in which the table's own numbers are 0. Zero is written as 0, never left empty. Cells with nothing at all are not made. (Tool 3's own join box keeps its older rule, cells with people only: BACKLOG 220.)
+**Why.** John, 7 December 2026: "for grid cells having no POI or person I want the values to be zero". Of three choices - cells with anything, every cell in the country, only cells with people - he chose "Cells with anything".
+**Source.** BACKLOG 548.
+**Pinned by.** `tests/test_gridmerge.py::test_every_cell_with_people_or_a_feature_is_a_row_with_real_zeros`, `tests/test_grid_doors.py::test_one_row_per_cell_with_zeros_and_the_cell_that_is_new`, `tests/test_grid_doors.py::test_qgis_writes_the_shared_numbers_into_the_table_itself`, `tests/test_grid_doors.py::test_pro_writes_the_shared_numbers_into_the_table_itself`
+**Status.** In force.
+
+### R-68 · Tool 3c makes one column per class the user lists, never one per class the layer happens to hold
+**Rule.** A layer becomes one column for each class the user lists in the classes box - `pharmacy, school` - and several classes may share a column under a name of the user's own (`food=cafe+restaurant`). A feature of a class that is not listed is in no column. An empty classes box is refused, with the list of the classes the layer holds; a listed class the layer does not hold is refused rather than written as a column of zeros. A layer with no class field chosen is taken whole, as one column.
+**Why.** John, 7 December 2026, asked what a layer such as OpenStreetMap's points of interest or roads should become - one total per layer, one column per class he lists, or one per class for all classes (the points of interest have over a hundred) - chose "One per class I list". The refusals, and the layer taken whole when it has no classes to list, are Claude's, in the spirit of house rule 4 (refuse, don't ignore).
+**Source.** BACKLOG 548.
+**Pinned by.** `tests/test_grid_doors.py::test_only_the_classes_listed_become_columns`, `tests/test_grid_doors.py::test_an_empty_classes_box_is_refused_with_what_the_layer_holds`, `tests/test_grid_doors.py::test_a_class_the_layer_does_not_hold_is_refused_not_zeroed`
+**Status.** In force.
+
+### R-69 · Another layer goes into the same table as new columns: the old columns stay, a new cell gets 0 in them, and no name is used twice
+**Rule.** Tool 3c writes INTO the grid table: a run adds its columns to the table it was given, not to a copy, so that layer after layer is added to one table. The columns already there are not changed. A cell that a later layer makes new gets 0 in the earlier columns. Each new column is named by a short name the user types for the layer, an underscore and the class - `pois_pharmacy`, `roads_primary` - and a name the table already has, compared without regard to capital letters, is refused: nothing is overwritten and nothing is renamed. A write that fails takes its new rows and columns away again.
+**Why.** John, 7 December 2026: "I want to be able to add more datasets as I go on. This means that we need to make sure that some fields are not in conflict (GIS-files usually have the same name of at least some fields)". Asked where a later dataset should go - new columns in the same file, or a new file each time, with a short name per dataset in front of its columns either way - he chose "New columns in the same file".
+**Source.** BACKLOG 548.
+**Pinned by.** `tests/test_grid_doors.py::test_a_second_layer_adds_columns_and_leaves_the_old_alone`, `tests/test_grid_doors.py::test_qgis_adds_roads_in_metres_to_the_same_table`, `tests/test_grid_doors.py::test_pro_adds_roads_in_metres_to_the_same_table`, `tests/test_grid_doors.py::test_qgis_a_write_that_fails_takes_the_new_columns_away`, `tests/test_grid_doors.py::test_pro_a_failed_write_takes_its_rows_and_columns_away`
+**Status.** In force.

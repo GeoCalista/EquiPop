@@ -570,12 +570,21 @@ def _install_fake_arcpy(table: pd.DataFrame):
             self.df = _tab()
             self.fields = list(fields)
             self.i = -1
+            self.gone = []
 
         def __enter__(self):
             return self
 
         def __exit__(self, *a):
+            # v1.70.0, BACKLOG 548: rows deleted through the cursor
+            # (tool 3c taking back the rows of a failed write)
+            if self.gone:
+                _settab(self.df.drop(index=self.gone)
+                        .reset_index(drop=True))
             return False
+
+        def deleteRow(self):
+            self.gone.append(self.df.index[self.i])
 
         def __iter__(self):
             return self
@@ -723,12 +732,61 @@ def _install_fake_arcpy(table: pd.DataFrame):
         def __init__(self, table, fields):
             self.key, self.fields, self.rows = (table_key(table),
                                                 list(fields), [])
+            # v1.70.0, BACKLOG 548: rows added to a layer that EXISTS
+            # (tool 3c writes into the grid table itself). As arcpy:
+            # every field must be there; a row is in the table as soon
+            # as it is inserted, so a later failure leaves it behind;
+            # insertRow gives the new row's object id; text into a
+            # number is refused. state["fail_insert_at"] = n makes the
+            # n-th insert of a run fail.
+            self.live = self.key not in state.get("field_types", {})
+            if self.live:
+                have = list(_tab().columns) + ["SHAPE@XY"]
+                missing = [f for f in self.fields if f not in have]
+                if missing:
+                    raise RuntimeError(
+                        f"Cannot find field {missing[0]!r}")
+                self.count = 0
+                return
             types_ = state["field_types"][self.key]
             missing = [f for f in self.fields if f not in types_]
             if missing:
                 raise RuntimeError(f"Cannot find field {missing[0]!r}")
 
+        def _insert_live(self, row):
+            t = _tab()
+            self.count += 1
+            if state.get("fail_insert_at") == self.count:
+                raise RuntimeError(
+                    "ERROR 999999: Something unexpected caused the "
+                    "tool to fail.")
+            if len(row) != len(self.fields):
+                raise TypeError("sequence size must match size of "
+                                "the row")
+            new = {c: None for c in t.columns}
+            new["OBJECTID"] = int(t["OBJECTID"].max()) + 1 if len(t) \
+                else 1
+            for f, v in zip(self.fields, row):
+                if f == "SHAPE@XY":
+                    if not (isinstance(v, tuple) and len(v) == 2 and all(
+                            np.isfinite(float(c)) for c in v)):
+                        raise TypeError("SHAPE@XY takes a tuple (x, y)")
+                    new["SHAPE@X"], new["SHAPE@Y"] = map(float, v)
+                    continue
+                if v is not None and isinstance(v, str) and \
+                        pd.api.types.is_numeric_dtype(t[f]):
+                    raise TypeError(f"value type is incompatible with "
+                                    f"the field type [{f}]")
+                new[f] = v
+            state.setdefault("inserted", []).append(dict(new))
+            _settab(pd.concat([t, pd.DataFrame([new], columns=t.columns)
+                               .astype(object)], ignore_index=True)
+                    .infer_objects())
+            return new["OBJECTID"]
+
         def insertRow(self, row):
+            if self.live:
+                return self._insert_live(row)
             for f, v in zip(self.fields, row):
                 ftype, length = state["field_types"][self.key][f]
                 if v is None:
@@ -749,6 +807,8 @@ def _install_fake_arcpy(table: pd.DataFrame):
             return self
 
         def __exit__(self, *a):
+            if self.live:
+                return False
             new = pd.DataFrame(self.rows, columns=self.fields,
                                dtype=object)
             old = state["created"][self.key]

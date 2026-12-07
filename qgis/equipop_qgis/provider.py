@@ -10,6 +10,7 @@ from .alg_catalogue import (FetchSelected, OsmCatalogue,
 from .alg_continental import ContinentalRasters
 from .alg_demography import SpatialDemography
 from .alg_fetch import SpatialDataFetch
+from .alg_gridlayers import GridLayers
 from .alg_inventory import FolderInventory
 from .alg_counts import CountsAndShares
 from .alg_pixels import PixelReach
@@ -26,6 +27,8 @@ class EquipopProvider(QgsProcessingProvider):
         for alg in (ShowTools(), CountsAndShares(), AreaSummaries(),
                     ValueStatistics(),
                     ContinentalRasters(), PixelReach(),
+                    # v1.70.0, BACKLOG 548: tool 3c
+                    GridLayers(),
                     SpatialDemography(),
                     WorldPopCatalogue(), OsmCatalogue(),
                     FetchSelected(), SpatialDataFetch(),

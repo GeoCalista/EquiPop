@@ -94,12 +94,13 @@ def test_the_toolbox_offers_every_registered_tool():
     that had shipped in 1.45.0 reachable from nowhere at all. v1.59.0
     added machine 5 (BACKLOG 414), which Pro had never had. v1.65.0
     added tool 3b, pixels as mass (BACKLOG 509); v1.67.0 tool 1b,
-    summaries by area (BACKLOG 521)."""
+    summaries by area (BACKLOG 521); v1.70.0 tool 3c, layers onto the
+    population grid (BACKLOG 548)."""
     pyt = _pyt()
     names = [t.__name__ for t in pyt.Toolbox().all_tools]
     assert names == ["ShowTools", "CountsShares", "AreaSummaries",
                      "ValueStatistics",
-                     "ContinentalRasters", "PixelReach",
+                     "ContinentalRasters", "PixelReach", "GridLayers",
                      "SpatialDemography",
                      "WorldPopCatalogue", "OsmCatalogue", "FetchSelected",
                      "FolderInventory", "Assignment", "Day"], names

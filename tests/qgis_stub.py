@@ -64,6 +64,14 @@ class QgsGeometry:
             raise ValueError("geometry is empty")
         return self._pt
 
+    def asMultiPoint(self):
+        """v1.70.0, BACKLOG 548. A single point is NOT a multipoint,
+        and real PyQGIS raises on the mismatch in both directions."""
+        if getattr(self, "_multi", None) is None:
+            raise TypeError("Point geometry cannot be converted to a "
+                            "multipoint.")
+        return list(self._multi)
+
     def centroid(self):
         """Real PyQGIS has this on every geometry; the simulator did
         not, so a door taking the centroid of an input feature - which
@@ -212,6 +220,13 @@ class QgsField:
 
     def type(self):
         return self._type
+
+    def isNumeric(self):
+        """v1.70.0, BACKLOG 548: as real PyQGIS - whole numbers and
+        decimals, not text, dates or true/false."""
+        return self._type in (_MetaTypes.Double, _MetaTypes.Int,
+                              _MetaTypes.LongLong, _MetaTypes.UInt,
+                              _MetaTypes.ULongLong)
 
 
 class QgsFields:
@@ -411,6 +426,12 @@ class _ShapeSource:
     def fields(self):
         return self._fields
 
+    def sourceName(self):
+        """v1.70.0, BACKLOG 548: every real source has one; this one
+        had none, so a door that named its layer could not be run on
+        lines or areas."""
+        return getattr(self, "_name", "")
+
     def sourceCrs(self):
         return self._crs
 
@@ -585,6 +606,221 @@ class QgsFeatureSink:
     FastInsert = 1
 
 
+# ------------------------------------------- a layer that can be edited
+class _TableProvider:
+    """The data provider of FakeVectorLayer (v1.70.0, BACKLOG 548):
+    tool 3c writes INTO a layer through it. Built to be stricter than
+    QGIS where a door could go wrong unnoticed: a shapefile cuts a long
+    field name to ten characters as OGR does; values for a field index
+    the provider does not have are refused, and so is a row with the
+    wrong number of attributes, or one that repeats a primary key."""
+
+    def __init__(self, layer):
+        self._l = layer
+
+    def storageType(self):
+        return self._l._storage
+
+    def pkAttributeIndexes(self):
+        return [self._l._names().index(n) for n in self._l._pk]
+
+    def fields(self):
+        return self._l._provider_fields()
+
+    def addAttributes(self, fields):
+        L = self._l
+        L.calls.append("addAttributes")
+        if not L.can_add_fields:
+            return False
+        for f in fields:
+            name = f.name()
+            if "shapefile" in L._storage.lower():
+                name = name[:10]
+            low = [n.lower() for n in L._names()]
+            if name.lower() in low:
+                name = name[:8] + "_1"
+            L._fields.append(QgsField(name, f.type()))
+            for row in L._rows:
+                row["attrs"].append(None)
+        return True
+
+    def deleteAttributes(self, idxs):
+        L = self._l
+        L.calls.append("deleteAttributes")
+        for k in sorted(set(int(i) for i in idxs), reverse=True):
+            if not 0 <= k < len(L._fields):
+                return False
+            del L._fields[k]
+            for row in L._rows:
+                del row["attrs"][k]
+        return True
+
+    def changeAttributeValues(self, changes):
+        L = self._l
+        L.calls.append("changeAttributeValues")
+        if L.refuse_values:
+            return False
+        by_id = {row["id"]: row for row in L._rows}
+        for fid, vals in changes.items():
+            if fid not in by_id:
+                return False
+            for k, v in vals.items():
+                if not 0 <= int(k) < len(L._fields):
+                    return False
+                by_id[fid]["attrs"][int(k)] = v
+        return True
+
+    def addFeatures(self, feats):
+        L = self._l
+        L.calls.append("addFeatures")
+        if L.refuse_rows:
+            return False, []
+        pk = self.pkAttributeIndexes()
+        new = []
+        for f in feats:
+            attrs = f.attributes()
+            g = f.geometry()
+            if len(attrs) != len(L._fields) or g is None or g.isEmpty():
+                return False, []
+            keys = {tuple(r["attrs"][k] for k in pk)
+                    for r in L._rows + new} if pk else set()
+            mine = tuple(attrs[k] for k in pk)
+            if pk and all(v is not None for v in mine) and mine in keys:
+                return False, []          # a primary key used twice
+            nid = max([r["id"] for r in L._rows + new] + [0]) + 1
+            if pk and all(v is None for v in mine):
+                for k in pk:
+                    attrs[k] = nid        # the provider numbers it
+            p = g.asPoint()
+            new.append({"id": nid, "x": p.x(), "y": p.y(),
+                        "attrs": list(attrs)})
+            f._id = nid
+        L._rows.extend(new)
+        return True, list(feats)
+
+    def deleteFeatures(self, ids):
+        L = self._l
+        L.calls.append("deleteFeatures")
+        gone = set(ids)
+        L._rows = [r for r in L._rows if r["id"] not in gone]
+        return True
+
+
+class FakeVectorLayer:
+    """A point layer a door can write into, over a DataFrame with x, y
+    and one column per field (v1.70.0, BACKLOG 548).
+
+    fields() is the LAYER's view and, as in QGIS, it does not see what
+    the provider added until updateFields() is called - a door that
+    forgets the call finds index -1 here as it would there.
+    """
+
+    def __init__(self, table: pd.DataFrame, crs="EPSG:4326",
+                 storage="GPKG", name="grid", pk=(), editable=False,
+                 first_id=1):
+        t = table.reset_index(drop=True)
+        self._crs = QgsCoordinateReferenceSystem(crs)
+        self._storage, self._name = storage, name
+        self._pk = tuple(pk)
+        self._editable = editable
+        self._fields = []
+        for c in t.columns:
+            if c in ("x", "y"):
+                continue
+            if pd.api.types.is_integer_dtype(t[c]):
+                kind = _MetaTypes.Int
+            elif pd.api.types.is_numeric_dtype(t[c]):
+                kind = _MetaTypes.Double
+            else:
+                kind = _MetaTypes.QString
+            self._fields.append(QgsField(c, kind))
+        names = self._names()
+        self._rows = [{"id": first_id + i, "x": row["x"], "y": row["y"],
+                       "attrs": [None if (v is None or v != v) else v
+                                 for v in (row[c] for c in names)]}
+                      for i, row in t.iterrows()]
+        self._seen = list(self._fields)
+        self.can_add_fields = True
+        self.refuse_values = False
+        self.refuse_rows = False
+        self.calls = []
+        self.repaints = 0
+        self.reloads = 0
+
+    def _names(self):
+        return [f.name() for f in self._fields]
+
+    def _as_fields(self, fields):
+        out = QgsFields()
+        for f in fields:
+            out.append(f)
+        return out
+
+    def _provider_fields(self):
+        return self._as_fields(self._fields)
+
+    # -- what a door reads ----------------------------------------
+    def id(self):
+        return f"{self._name}_layer_id"
+
+    def name(self):
+        return self._name
+
+    def crs(self):
+        return self._crs
+
+    def wkbType(self):
+        return _WkbType(1)
+
+    def isEditable(self):
+        return self._editable
+
+    def featureCount(self):
+        return len(self._rows)
+
+    def dataProvider(self):
+        return _TableProvider(self)
+
+    def fields(self):
+        return self._as_fields(self._seen)
+
+    def updateFields(self):
+        self._seen = list(self._fields)
+
+    def updateExtents(self):
+        pass
+
+    def reload(self):
+        self.reloads += 1
+
+    def triggerRepaint(self):
+        self.repaints += 1
+
+    def getFeatures(self, *a):
+        fields = self.fields()
+        n = len(fields)
+        for row in self._rows:
+            f = QgsFeature(fields)
+            f._id = row["id"]
+            f.setAttributes([NULL if v is None else v
+                             for v in row["attrs"][:n]])
+            x, y = row["x"], row["y"]
+            if x is None or y is None or x != x or y != y:
+                f.setGeometry(QgsGeometry())
+            else:
+                f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(x, y)))
+            yield f
+
+    # -- what a test reads ----------------------------------------
+    def to_frame(self) -> pd.DataFrame:
+        names = self._names()
+        df = pd.DataFrame([r["attrs"] for r in self._rows],
+                          columns=names)
+        df.insert(0, "y", [r["y"] for r in self._rows])
+        df.insert(0, "x", [r["x"] for r in self._rows])
+        return df
+
+
 # ------------------------------------------------------- parameters
 class QgsProcessingParameterDefinition:
     # BACKLOG 464: no FlagAdvanced / FlagOptional here any more. The
@@ -657,6 +893,19 @@ class QgsProcessingParameterEnum(_Param):
 
 class QgsProcessingParameterMatrix(_Param):
     pass
+
+
+class QgsProcessingParameterVectorLayer(_Param):
+    """v1.70.0, BACKLOG 548: a layer itself, not a source of features -
+    what a tool takes when it writes into the layer."""
+
+
+class QgsProcessingOutputVectorLayer:
+    def __init__(self, name, description=""):
+        self.name_, self.description_ = name, description
+
+    def name(self):
+        return self.name_
 
 
 class QgsProcessingParameterFeatureSink(_Param):
@@ -925,12 +1174,30 @@ class QgsProcessingAlgorithm:
     def parameterDefinitions(self):
         return list(self._params)
 
+    def addOutput(self, output):
+        """v1.70.0, BACKLOG 548: an output that is not a sink - tool
+        3c hands back the layer it wrote into."""
+        if not hasattr(self, "_outputs"):
+            self._outputs = []
+        self._outputs.append(output)
+        return True
+
+    def outputDefinitions(self):
+        return list(getattr(self, "_outputs", []))
+
     def initAlgorithm(self, config=None):
         pass
 
     # -- readers -------------------------------------------------
     def parameterAsSource(self, parameters, name, context):
         return parameters.get(name)
+
+    def parameterAsVectorLayer(self, parameters, name, context):
+        """The layer itself (v1.70.0, BACKLOG 548). A feature SOURCE is
+        not one: real QGIS gives None for what is not a vector layer,
+        so a test cannot pass a source where a layer is needed."""
+        v = parameters.get(name)
+        return v if isinstance(v, FakeVectorLayer) else None
 
     def parameterAsString(self, parameters, name, context):
         v = parameters.get(name)
@@ -1073,6 +1340,8 @@ _NAMES = [
     "QgsProcessingParameterNumber", "QgsProcessingParameterBoolean",
     "QgsProcessingParameterEnum", "QgsProcessingParameterMatrix",
     "QgsProcessingParameterFeatureSink",
+    "QgsProcessingParameterVectorLayer",
+    "QgsProcessingOutputVectorLayer",
     "QgsProcessingParameterDefinition",
     "QgsProcessingParameterRasterLayer", "QgsProcessingParameterBand",
     "QgsProcessingParameterMultipleLayers",

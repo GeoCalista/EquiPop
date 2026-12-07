@@ -68,10 +68,12 @@ def test_the_provider_offers_both_tools():
     # v1.66.0 added 7, assignment (BACKLOG 515).
     # v1.67.0 added 1b, areasummaries (BACKLOG 521).
     # v1.69.0 added 7b, day (BACKLOG 534).
+    # v1.70.0 added 3c, gridlayers (BACKLOG 548).
     assert sorted(a.name() for a in prov.algorithms()) == [
         "areasummaries", "assignment",
         "continentalrasters", "countsandshares", "day", "fetchselected",
-        "folderinventory", "osmcatalogue", "pixelreach", "showtools",
+        "folderinventory", "gridlayers", "osmcatalogue", "pixelreach",
+        "showtools",
         "spatialdatafetch", "spatialdemography", "valuestatistics",
         "worldpopcatalogue"]
     assert prov.id() == "equipop"
@@ -869,6 +871,7 @@ names = sorted(a.name() for a in prov._algs)
 assert sorted(names) == ["areasummaries", "assignment",
                          "continentalrasters", "countsandshares", "day",
                          "fetchselected", "folderinventory",
+                         "gridlayers",
                          "osmcatalogue", "pixelreach", "showtools",
                          "spatialdatafetch",
                          "spatialdemography",
@@ -938,8 +941,9 @@ sys.meta_path.insert(0, _Old())
 from equipop_qgis.provider import EquipopProvider
 prov = EquipopProvider()
 prov.loadAlgorithms()
-# 0: 1.62.0, 3b: 1.65.0, 7: 1.66.0, 1b: 1.67.0, 7b: 1.69.0
-assert len(prov._algs) == 14, prov._algs
+# 0: 1.62.0, 3b: 1.65.0, 7: 1.66.0, 1b: 1.67.0, 7b: 1.69.0,
+# 3c: 1.70.0
+assert len(prov._algs) == 15, prov._algs
 for alg in prov._algs:
     alg.initAlgorithm()
     assert alg.parameterDefinitions(), "no boxes built"
