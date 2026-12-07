@@ -136,6 +136,7 @@ GROUP_OF = {
     "valuestatistics": "B. Statistics",
     "continentalrasters": "C. Rasters and pixels",
     "pixelreach": "C. Rasters and pixels",
+    "gridlayers": "C. Rasters and pixels",       # BACKLOG 548
     "spatialdemography": "D. Demography",
     "worldpopcatalogue": "E. Finding and fetching data",
     "osmcatalogue": "E. Finding and fetching data",
@@ -618,3 +619,187 @@ def test_summaries_by_area_refuse_points_for_overlapping_areas(tmp_path):
             areapoints=pts, areas=areas, areapeople="pop",
             out_areas=str(tmp_path / "a.gpkg"),
             out_points=str(tmp_path / "p.gpkg")))
+
+
+# ------------------------------------- tool 3c: layers onto the grid
+A_CELL = 0.01
+
+
+def _cell(gx, gy):
+    """Centre of the little country's cell (tests/test_grid_doors.py):
+    column gx from 30 E, row gy counted DOWN from 2.99 S."""
+    return 30.0 + (gx + 0.5) * A_CELL, -2.99 - (gy + 0.5) * A_CELL
+
+
+def _grid_file(path, driver="GPKG"):
+    """Tool 3's points for five cells, written to a real file and
+    opened from it - so the layer tool 3c writes into is OGR's, with a
+    GeoPackage's own fid, not a memory layer."""
+    from qgis.core import QgsCoordinateTransformContext, QgsVectorFileWriter
+    mem = QgsVectorLayer(
+        "Point?crs=EPSG:4326&field=CellId:integer&field=gx:double"
+        "&field=gy:double&field=ppp_2020:double&field=iso3:string(3)",
+        "grid", "memory")
+    feats = []
+    for k, ((gx, gy), pop) in enumerate(zip(
+            [(0, 0), (1, 0), (2, 0), (0, 1), (2, 2)],
+            [10.0, 20.0, 30.0, 40.0, 50.0])):
+        f = QgsFeature(mem.fields())
+        f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(*_cell(gx, gy))))
+        f.setAttributes([k, float(gx), float(gy), pop, "BDI"])
+        feats.append(f)
+    assert mem.dataProvider().addFeatures(feats)
+    opts = QgsVectorFileWriter.SaveVectorOptions()
+    opts.driverName = driver
+    err = QgsVectorFileWriter.writeAsVectorFormatV3(
+        mem, str(path), QgsCoordinateTransformContext(), opts)
+    assert err[0] == QgsVectorFileWriter.WriterError.NoError, err
+    lyr = QgsVectorLayer(str(path), "grid", "ogr")
+    assert lyr.isValid() and lyr.featureCount() == 5
+    return lyr
+
+
+def _pois_utm():
+    """The points of interest of tests/test_grid_doors.py, in UTM 35 S:
+    QGIS has to place them on the degree grid itself."""
+    from pyproj import Transformer
+    to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32735",
+                                  always_xy=True)
+    lyr = QgsVectorLayer("Point?crs=EPSG:32735&field=fclass:string(20)",
+                         "pois", "memory")
+    feats = []
+    for (gx, gy, dx, dy), cls in zip(
+            [(0, 0, -0.3, 0.2), (0, 0, 0.4, -0.4), (0, 0, 0, 0),
+             (2, 0, 0.1, 0.1), (1, 0, 0.2, 0.2), (1, 1, 0, 0.3),
+             (40, 40, 0, 0)],
+            ["pharmacy", "pharmacy", "school", "school", "cafe",
+             "pharmacy", "school"]):
+        x, y = _cell(gx, gy)
+        f = QgsFeature(lyr.fields())
+        f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(*to_utm.transform(
+            x + dx * A_CELL, y + dy * A_CELL))))
+        f.setAttributes([cls])
+        feats.append(f)
+    assert lyr.dataProvider().addFeatures(feats)
+    return lyr
+
+
+def _grid_rows(path):
+    """The file as it is on disk now: rows in file order."""
+    lyr = QgsVectorLayer(str(path), "back", "ogr")
+    assert lyr.isValid()
+    names = lyr.fields().names()
+    rows = []
+    for f in lyr.getFeatures():
+        p = f.geometry().asPoint()
+        row = dict(zip(names, f.attributes()))
+        row["x"], row["y"] = p.x(), p.y()
+        rows.append(row)
+    return names, rows
+
+
+def test_layers_onto_the_grid_write_into_the_geopackage_itself(tmp_path):
+    """Tool 3c (BACKLOG 548; R-66 to R-69) through processing.run on a
+    real GeoPackage: the classes listed become columns of the SAME
+    file, a real 0 where a cell has none, and the pharmacy where nobody
+    lives becomes a new row - numbered by the GeoPackage, with tool 3's
+    CellId, gx and gy continued. The layer comes in UTM and is placed
+    by QGIS. Then roads are added to the same file, in metres."""
+    from pyproj import Geod
+    path = tmp_path / "grid.gpkg"
+    grid = _grid_file(path)
+    out = processing.run("equipop:gridlayers", dict(
+        gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
+        gridclasses="pharmacy, school", gridname="pois", gridhow=0))
+    assert out["OUTPUT"] == grid.id()
+    del grid
+    names, rows = _grid_rows(path)
+    assert names[-2:] == ["pois_pharmacy", "pois_school"]
+    assert [r["pois_pharmacy"] for r in rows] == [2.0, 0, 0, 0, 0, 1]
+    assert [r["pois_school"] for r in rows] == [1.0, 0, 1, 0, 0, 0]
+    assert [r["ppp_2020"] for r in rows] == [10.0, 20, 30, 40, 50, 0]
+    new = rows[5]
+    assert (new["CellId"], new["gx"], new["gy"]) == (5, 1.0, 1.0)
+    assert (new["x"], new["y"]) == pytest.approx(_cell(1, 1), abs=1e-9)
+    v = new["iso3"]                   # no text: NULL, not the word
+    assert v is None or (hasattr(v, "isNull") and v.isNull())
+    fids = [r["fid"] for r in rows]
+    assert len(set(fids)) == 6 and all(isinstance(i, int) for i in fids)
+
+    # a second layer into the same file: a road along the top row
+    x0, y0 = _cell(0, 0)
+    x2, _ = _cell(2, 0)
+    roads = QgsVectorLayer("LineString?crs=EPSG:4326"
+                           "&field=fclass:string(20)", "roads", "memory")
+    feats = []
+    for line, cls in (([(x0, y0), (x2, y0)], "primary"),
+                      ([(x0, y0), (x0, y0 - A_CELL)], "track")):
+        f = QgsFeature(roads.fields())
+        f.setGeometry(QgsGeometry.fromPolylineXY(
+            [QgsPointXY(*p) for p in line]))
+        f.setAttributes([cls])
+        feats.append(f)
+    assert roads.dataProvider().addFeatures(feats)
+    grid = QgsVectorLayer(str(path), "grid", "ogr")
+    processing.run("equipop:gridlayers", dict(
+        gridtable=grid, gridlayer=roads, gridclass="fclass",
+        gridclasses="primary", gridname="roads", gridhow=0))
+    del grid
+    names, rows = _grid_rows(path)
+    true = Geod(ellps="WGS84").line_length([x0, x2], [y0, y0])
+    got = [r["roads_primary"] for r in rows]
+    assert sum(got) == pytest.approx(true, rel=1e-9)
+    assert got[:3] == pytest.approx([true / 4, true / 2, true / 4],
+                                    rel=1e-6)
+    assert got[3:] == [0.0, 0.0, 0.0]
+    assert [r["pois_pharmacy"] for r in rows] == [2.0, 0, 0, 0, 0, 1]
+
+
+def test_layers_onto_the_grid_refuse_without_touching_the_file(tmp_path):
+    """Refusals leave the file as it was: an empty classes box (answered
+    with what the layer holds), a column name the table has, a table
+    being edited."""
+    path = tmp_path / "grid.gpkg"
+    grid = _grid_file(path)
+    before = _grid_rows(path)
+    with pytest.raises(QgsProcessingException,
+                       match=r"pharmacy \(3\), school \(3\), cafe \(1\)"):
+        processing.run("equipop:gridlayers", dict(
+            gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
+            gridclasses="", gridname="pois", gridhow=0))
+    with pytest.raises(QgsProcessingException,
+                       match="already has a column 'ppp_2020'"):
+        processing.run("equipop:gridlayers", dict(
+            gridtable=grid, gridlayer=_pois_utm(), gridclass="",
+            gridclasses="", gridname="PPP_2020", gridhow=0))
+    assert grid.startEditing()
+    with pytest.raises(QgsProcessingException, match="being edited"):
+        processing.run("equipop:gridlayers", dict(
+            gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
+            gridclasses="school", gridname="pois", gridhow=0))
+    grid.rollBack()
+    del grid
+    assert _grid_rows(path) == before
+
+
+def test_layers_onto_the_grid_in_a_shapefile(tmp_path):
+    """A shapefile holds ten characters of field name: a longer one is
+    refused before anything is written, a short one goes in - and the
+    new row with it."""
+    path = tmp_path / "grid.shp"
+    grid = _grid_file(path, driver="ESRI Shapefile")
+    with pytest.raises(QgsProcessingException,
+                       match="at most 10 characters"):
+        processing.run("equipop:gridlayers", dict(
+            gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
+            gridclasses="pharmacy, school", gridname="pois", gridhow=0))
+    assert "pois_pharm" not in grid.fields().names()
+    processing.run("equipop:gridlayers", dict(
+        gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
+        gridclasses="ph=pharmacy, school", gridname="p", gridhow=1))
+    del grid
+    names, rows = _grid_rows(path)
+    assert names[-2:] == ["p_ph", "p_school"]
+    assert [r["p_ph"] for r in rows] == [2.0, 0, 0, 0, 0, 1]
+    assert [r["p_school"] for r in rows] == [1.0, 0, 1, 0, 0, 0]
+    assert rows[5]["CellId"] == 5 and rows[5]["ppp_2020"] == 0.0

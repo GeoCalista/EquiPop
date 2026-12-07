@@ -48,6 +48,11 @@ and designs may be talked through alongside, but they wait in this
 queue for their turn. Done items LEAVE the list (the rule above);
 their story is in the detail below.*
 
+*7 December 2026: tool 3c, layers onto the population grid (548), was
+built AHEAD of this queue at John's word - "This is a thing I would
+prioritize" - and is not in it. The queue is otherwise as it was; what
+could follow on tool 3c is item 12, for John to place.*
+
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
    5 December 2026: "let us use the UN definition"), beside the total
@@ -112,6 +117,11 @@ their story is in the detail below.*
    the years and set beside what is observed every year - climate
    first, then roads, buildings, night lights, and registers of deaths
    and violence. To be discussed before anything is built.
+12. **Rasters as layers in tool 3c** (548) - night lights, the drought
+   days of 547, any raster on another grid, as columns of the same grid
+   table: the value at the cell's centre, or the mean over the cell.
+   With it the panel of 547 would have its table. Not started; John to
+   say whether, and where in this queue.
 
 ### After the code review of 1.63.7 — a work order, for John to change
 *Written at 1.63.8, 11 November 2026; item B done at 1.64.0; the
@@ -3792,6 +3802,117 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 548 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3c,
+  LAYERS ONTO THE POPULATION GRID - WorldPop and OpenStreetMap in one
+  table. John, 7 December 2026, between examinations: "assume we have
+  the worldpop dataset (any) from a country, and we have OSM data with
+  POI and roads, etc., they may even be in different CRS - What I want
+  is to union/merge the two datasets so that there are x,y for
+  population, and x,y for the POI's - for grid cells having no POI or
+  person I want the values to be zero - and I want to be able to add
+  more datasets as I go on. This means that we need to make sure that
+  some fields are not in conflict (GIS-files usually have the same name
+  of at least some fields)... This is a thing I would prioritize - let
+  us place it under the C-tool". He answered four questions by tapping,
+  and they are rulings R-66 to R-69: ONE ROW PER GRID CELL; EVERY CELL
+  WITH PEOPLE OR WITH SOMETHING OF A LISTED CLASS, A REAL 0 FOR WHAT A
+  CELL LACKS; ONE COLUMN PER CLASS HE LISTS; ANOTHER LAYER INTO THE
+  SAME TABLE AS NEW COLUMNS.
+  WHAT WAS THERE. Tool 3's join box (220, 238, 298) puts ONE layer on
+  the rasters' grid as ONE column, and keeps only the cells with
+  people: a pharmacy where nobody lives is dropped. It is left as it
+  is; its numbers do not move.
+  WHAT WAS BUILT. Tool 3c in group C, in QGIS and Pro, hidden with
+  tool 3 until tool 0 shows it. Boxes: the grid table; the layer to
+  add; its class field; the classes wanted (`pharmacy, school`, and
+  several under a name of one's own, `food=cafe+restaurant`); a short
+  name that starts each new column (`pois_pharmacy`); what a cell gets.
+  equipop/gridmerge.py is the arithmetic, equipop/doors/griddoor.py
+  the half both doors share - every refusal and every sentence of the
+  report - and the doors only read and write.
+  THE GRID IS READ FROM THE TABLE, not from the rasters again: the
+  smallest step between its columns and between its rows, held against
+  every point. So the tool takes tool 3's points (k left empty) and
+  any other regular grid of points - John's points.shp of the world
+  too - and refuses points that were reprojected after they were made,
+  two rows in one cell (the long shape), or a single line of cells.
+  THE LAYER MAY BE IN ANY COORDINATE SYSTEM: QGIS and Pro place it in
+  the table's as they read it.
+  CHOICES THAT ARE CLAUDE'S, MADE WHILE JOHN WAS IN EXAMINATIONS, FOR
+  HIM TO CONFIRM OR CHANGE (he was sent them at 09:50 with "write stop
+  and the number"):
+  (a) WHAT A CELL GETS. A point is counted in its cell. A line gives
+  the METRES of it inside the cell - on the ellipsoid when the table
+  is in degrees, so WorldPop's degree grid gets metres, which tool 3's
+  join does not give (it leaves cell widths there). An area gives the
+  SHARE of the cell it covers, 0 to 1, overlaps of one class stopping
+  at 1. Or, chosen: a count of features by their midpoint (buildings
+  per cell), or 1 where the class touches the cell.
+  (b) THE RECTANGLE. What lies outside the rectangle the table's cells
+  span is left out and counted in the messages: the table says nothing
+  about who lives there, and a layer of a whole continent must not
+  fill a country's table with rows. Inside the rectangle every cell a
+  listed class touches becomes a row (R-67).
+  (c) A NEW ROW. The table's own numbers are 0 in it (R-67); a column
+  that only says where the cell is - exactly a step per column or per
+  row of the grid on every row: tool 3's gx and gy, a coordinate - goes
+  on in step; tool 3's CellId goes on counting; text is left empty; a
+  GeoPackage's own fid is left to the GeoPackage.
+  (d) THE FIRST TABLE COMES FROM TOOL 3, not from a folder box in 3c.
+  John was first told a folder of rasters would start a new table
+  here; that would have copied tool 3's raster boxes into a second
+  tool. Tool 3 with k left empty makes the points; 3c adds to them.
+  (e) IN PLACE MEANS IN PLACE. QGIS writes through the layer's own
+  provider, on the main thread (the NoThreading flag), and refuses a
+  table that is being edited; Pro writes the columns as tools 1 and 2
+  write theirs and then inserts the new rows. Nothing is written until
+  everything is worked out, and a write that fails takes its rows and
+  columns away again. The help says to keep a copy of a table that
+  took long to make.
+  TESTED. tests/test_gridmerge.py (34) and tests/test_grid_doors.py
+  (40): the little country worked by hand, both doors writing the same
+  table. The cutting of lines at cell edges is new code - it has to
+  give metres on a degree grid - and is held to
+  friction.feature_cells, the barrier code, cell by cell to 1e-9 (120:
+  one rule in two places must stay one rule); the metres over all cells
+  add up to the geodesic length of the lines to 1e-9. BROKEN ON
+  PURPOSE, 21 ways - the new rows dropped, empty for 0, a taken name
+  accepted, a piece of line given to the cell of its start, degrees
+  measured as metres, feet as metres, the rectangle ignored, gx and gy
+  0 in a new row, an off-grid table accepted, a class the layer lacks
+  written as zeros, a fid written, columns left after a failed write in
+  either door, a table written while being edited - and 20 went red;
+  the 21st, Pro reading classes nobody asked for, changes no number
+  (the arithmetic drops them too). THE STAND-INS were taught what the
+  tool needs, stricter than the programs: a QGIS layer whose fields()
+  does not see new columns until updateFields(), a shapefile that cuts
+  a name at ten characters, a primary key that refuses to repeat;
+  arcpy's InsertCursor on a layer that exists, a row in the table the
+  moment it is inserted, a failure at the n-th. tools/stub_audit.py
+  asks a real QGIS for every method the new stand-in has.
+  IN A REAL QGIS (tests_real_qgis): the tool through processing.run on
+  a GeoPackage on disk - the layer in UTM 35 S placed on the degree
+  grid by QGIS, the new row numbered by the GeoPackage, roads added to
+  the same file in metres - on a shapefile, and its refusals leaving
+  the file as it was. Run on QGIS 4.4.0 before the push; CI runs them
+  on 3.38, 3.44 and 4.x.
+  AT REAL SIZE, in that QGIS: a GeoPackage of 834,290 cells (a piece of
+  John's points.shp of the world, 1 km cells in degrees) took 250,000
+  points in EPSG:3857 in 12 seconds, 150,000 lines in 21 and 60,000
+  areas in 26, and grew to 1,044,485 rows and 122 MB; the sums in the
+  file are the layers' own (4,159 points of a class in and out; 104,081
+  km of line against 104,114 km drawn, the rest outside the table's
+  rectangle and said so).
+  NOT IN IT, AND KNOWN. Areas are cut by feature_cells, a polygon at a
+  time in Python: a land-use layer of a large country will be slow.
+  The whole table is held in memory, as tool 3's points are. No record
+  of the run is written beside the table (293's provenance): the
+  messages are the record for now. No Stata door (the Python functions
+  are there). RASTERS as layers - night lights, the drought days of
+  547 - are the next step on this tool (queue item 12).
+  NUMBERS THAT CHANGE: none - a new tool; tool 3's join is untouched.
+  RUNS THAT NOW STOP: none in existing tools.
 
 - 547 | AN IDEA, NOT A PLAN - JOHN, 6 DECEMBER 2026; TO BE DISCUSSED
   BEFORE ANYTHING IS BUILT | A PANEL, AND A WORLD MODEL WITH CASE

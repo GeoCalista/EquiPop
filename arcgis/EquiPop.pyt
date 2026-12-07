@@ -4923,8 +4923,15 @@ def _join_points(layer, sr, field, name, lat, table, messages,
     return join_to_points(table, snapped, name)
 
 
-def read_shapes(layer, class_field, value_field, sr, messages):
+def read_shapes(layer, class_field, value_field, sr, messages,
+                keep=None, seen=None):
     """A feature layer as friction.feature_cells' `parts` shape.
+
+    v1.70.0, BACKLOG 548 (tool 3c): with `keep`, a feature whose class
+    it does not accept is not kept at all - a country's roads are
+    millions of features and a run asks for a few classes - and `seen`
+    counts the features of every class, kept or not. Classes are then
+    read as equipop.doors.griddoor.class_text reads them.
 
     EXTRACTED IN v1.47.11 from the barrier reader above, which had
     done exactly this since 1.15 - multipart lines, polygon rings
@@ -4948,6 +4955,13 @@ def read_shapes(layer, class_field, value_field, sr, messages):
                                spatial_reference=sr) as cur:
         for row in cur:
             geom = row[0]
+            if keep is not None:
+                from equipop.doors.griddoor import class_text
+                c = class_text(row[1]) if class_field else ""
+                if seen is not None and class_field:
+                    seen[c] = seen.get(c, 0) + 1
+                if not keep(c):
+                    continue
             if geom is None:
                 bad += 1
                 continue
@@ -4977,7 +4991,11 @@ def read_shapes(layer, class_field, value_field, sr, messages):
             at = 1
             if class_field:
                 c = row[at]
-                classes.append("" if c is None else str(c))
+                if keep is not None:
+                    from equipop.doors.griddoor import class_text
+                    classes.append(class_text(c))
+                else:
+                    classes.append("" if c is None else str(c))
                 at += 1
             if value_field:
                 v = row[at]
@@ -6005,6 +6023,271 @@ def _write_day_layer(out, sr, frame, shape, texts, messages, what):
     messages.addMessage(f"Wrote {len(frame):,} {what} to {out}.")
 
 
+class GridLayers:
+    """Tool 3c, LAYERS ONTO THE POPULATION GRID (BACKLOG 548; rulings
+    R-66 to R-69): another layer's classes as columns of a grid table,
+    one row per grid cell.
+
+    THIN, as the QGIS tool is. What a cell gets, which cells are new
+    and every sentence of the report are equipop.doors.griddoor's,
+    which the QGIS tool calls with the same arguments. Pro's own here:
+    reading the table and the layer - the layer placed in the table's
+    coordinate system by arcpy as it is read - and WRITING INTO THE
+    TABLE ITSELF (R-69): the new columns on the rows it has, the way
+    tools 1 and 2 write theirs, then the rows that are new. A write
+    that fails takes its rows and columns away again.
+    """
+
+    def __init__(self):
+        self.label = "3c. Layers onto the population grid"
+        self.category = "C. Rasters and pixels"  # BACKLOG 548
+        from equipop.doors.help import SUMMARY
+        self.description = SUMMARY["GridLayers"]
+
+    def getParameterInfo(self):
+        from equipop.doors.griddoor import HOW_LABELS
+        table = _p("gridtable", "The grid table - tool 3's points (its "
+                                "k box left empty), or a table this "
+                                "tool has added to. The new columns go "
+                                "INTO it", "GPFeatureLayer")
+        table.filter.list = ["Point"]
+        klass = _p("gridclass", "The class field - fclass, highway, "
+                                "landuse (empty = the layer whole, as "
+                                "one column)", "Field", required=False)
+        klass.parameterDependencies = ["gridlayer"]
+        how = _p("gridhow", "What a cell gets", "GPString")
+        how.filter.type = "ValueList"
+        how.filter.list = list(HOW_LABELS)
+        how.value = HOW_LABELS[0]
+        return [table,
+                _p("gridlayer", "The layer to add - points, lines or "
+                                "areas, in any coordinate system",
+                   "GPFeatureLayer"),
+                klass,
+                _p("gridclasses", "The classes you want, separated by "
+                                  "commas - pharmacy, school; several "
+                                  "under a name of your own: "
+                                  "food=cafe+restaurant", "GPString",
+                   required=False),
+                _p("gridname", "Short name for this layer - it starts "
+                               "each new column: pois gives "
+                               "pois_pharmacy", "GPString"),
+                how]
+
+    def updateMessages(self, parameters):
+        """Boxes that contradict each other, said on the box. An empty
+        short name waits for Pro's own 'required' mark."""
+        if _doors(strict=False) is None:
+            return
+        from equipop.doors.griddoor import box_problem
+        pm = _byname(parameters)
+        if not _txt(pm, "gridname").strip():
+            return
+        text = box_problem(_txt(pm, "gridclass"),
+                           _txt(pm, "gridclasses"), _txt(pm, "gridname"))
+        if not text:
+            return
+        box = ("gridname" if "short name" in text.lower()
+               else "gridclass" if "no class field" in text
+               else "gridclasses")
+        if pm.get(box) is not None:
+            pm[box].setErrorMessage(text)
+
+    def execute(self, parameters, messages):
+        _announce_version(messages)
+        _doors()
+        from equipop.doors.griddoor import (GridMergeError, as_whole,
+                                            check_found, class_text,
+                                            how_of, plan, run, written)
+
+        pm = _byname(parameters)
+        ch = _channel(messages)
+        table, layer = _txt(pm, "gridtable"), _txt(pm, "gridlayer")
+        for value, box in ((table, "the grid table"),
+                           (layer, "the layer to add")):
+            if not value:
+                raise arcpy.ExecuteError(f"Choose {box}.")
+        desc, desc_l = arcpy.Describe(table), arcpy.Describe(layer)
+        if _kind(desc) != "point":
+            raise arcpy.ExecuteError(
+                "The grid table box takes POINTS, one per grid cell - "
+                "tool 3's output with its k box left empty.")
+        kind = _kind(desc_l)
+        if kind not in ("point", "line", "polygon"):
+            raise arcpy.ExecuteError(
+                "The layer to add has to hold points, lines or areas."
+                + (" A multipoint layer is not read: make single "
+                   "points of it first (Multipart To Singlepart)."
+                   if kind == "multipoint" else ""))
+        sr = _require_crs(desc, "The grid table")
+        sr_l = _require_crs(desc_l, "The layer to add")
+        target = _ref(table)
+        oid = str(desc.OIDFieldName)
+        every = list(arcpy.ListFields(target))
+        own = _grid_fields(every, desc)
+        names = [f.name for f in own]
+        class_f = _txt(pm, "gridclass")
+        try:
+            how = how_of(_txt(pm, "gridhow"))
+            pl = plan(class_f, _txt(pm, "gridclasses"),
+                      _txt(pm, "gridname"), [f.name for f in every],
+                      cap=10 if str(target).lower().endswith(
+                          (".shp", ".dbf")) else None)
+        except GridMergeError as bad:
+            raise arcpy.ExecuteError(str(bad))
+        ws = os.path.dirname(str(target))
+        for n in pl.names:
+            v = arcpy.ValidateFieldName(n, ws)
+            if v != n:
+                raise arcpy.ExecuteError(
+                    f"The table's format would turn the column name "
+                    f"'{n}' into '{v}'. Type another short name. "
+                    "Nothing was changed.")
+
+        same = _same_crs(sr_l, sr)
+        if not same:
+            messages.addMessage(
+                f"The layer is in {sr_l.name}; it is placed in the "
+                f"table's system ({sr.name}) by Pro for this run. The "
+                "layer itself is not changed.")
+        to_sr = None if same else sr
+        counts = {}
+        with _stage(messages, "reading the layer to add"):
+            if kind == "point":
+                cols = ["SHAPE@X", "SHAPE@Y"] + ([class_f] if class_f
+                                                 else [])
+                xs, ys, classes = [], [], []
+                with arcpy.da.SearchCursor(
+                        layer, cols, spatial_reference=to_sr) as cur:
+                    for row in cur:
+                        c = class_text(row[2]) if class_f else ""
+                        if class_f:
+                            counts[c] = counts.get(c, 0) + 1
+                            if not pl.wants(c):
+                                continue
+                        xs.append(np.nan if row[0] is None
+                                  else float(row[0]))
+                        ys.append(np.nan if row[1] is None
+                                  else float(row[1]))
+                        classes.append(c)
+                shapes = (np.asarray(xs, float), np.asarray(ys, float))
+            else:
+                feats, _v, classes, _bad = read_shapes(
+                    layer, class_f or None, None, to_sr, messages,
+                    keep=pl.wants, seen=counts)
+                shapes = [f["parts"] for f in feats]
+                classes = classes or []
+        try:
+            check_found(pl, counts, class_f)
+        except GridMergeError as bad:
+            raise arcpy.ExecuteError(str(bad))
+
+        numbers = ("SmallInteger", "Integer", "BigInteger", "Single",
+                   "Double")
+        numeric = {f.name: str(f.type) in numbers for f in own}
+        ids, x, y = [], [], []
+        cols = {n: [] for n in names}
+        with _stage(messages, "reading the grid table"):
+            with arcpy.da.SearchCursor(
+                    target, [oid, "SHAPE@X", "SHAPE@Y"] + names) as cur:
+                for row in cur:
+                    if row[1] is None or row[2] is None:
+                        raise arcpy.ExecuteError(
+                            "The grid table has a row without a point, "
+                            "so its cell is not known. Remove the rows "
+                            "without geometry first.")
+                    ids.append(int(row[0]))
+                    x.append(float(row[1]))
+                    y.append(float(row[2]))
+                    for n, v in zip(names, row[3:]):
+                        if numeric[n]:
+                            cols[n].append(np.nan if v is None
+                                           else float(v))
+                        else:
+                            cols[n].append("" if v is None else str(v))
+        columns = {n: (np.asarray(cols[n], float) if numeric[n]
+                       else np.asarray(cols[n], object)) for n in names}
+        try:
+            with _stage(messages, "calculating"):
+                res = run(pl, x, y, columns, kind, shapes,
+                          classes if class_f else None, how=how,
+                          crs=_pyproj_crs(sr), counts=counts,
+                          layer_name=os.path.basename(str(layer)),
+                          say=ch.info, warn=ch.warning)
+        except GridMergeError as bad:
+            raise arcpy.ExecuteError(str(bad))
+
+        before = _field_names(target)
+        sub = np.empty(len(ids), dtype=[(oid, "<i8")] + [
+            (n, "<f8") for n in res.names])
+        sub[oid] = np.asarray(ids, np.int64)
+        for n in res.names:
+            sub[n] = res.old[n]
+        whole = {f.name for f in own if str(f.type) in numbers[:3]}
+        with _stage(messages, "writing into the table"):
+            _add_columns(table, oid, sub, list(res.names), messages)
+            made = []
+            try:
+                if len(res.new_x):
+                    put = names + list(res.names)
+                    with arcpy.da.InsertCursor(
+                            target, ["SHAPE@XY"] + put) as cur:
+                        for r in range(len(res.new_x)):
+                            row = [(float(res.new_x[r]),
+                                    float(res.new_y[r]))]
+                            for n in put:
+                                v = res.rows[n][r]
+                                if n in numeric and not numeric[n]:
+                                    row.append(str(v) if str(v) != ""
+                                               else None)
+                                elif n in whole:
+                                    row.append(as_whole(v))
+                                else:
+                                    row.append(float(v))
+                            made.append(cur.insertRow(row))
+            except Exception as exc:
+                _take_back_rows(target, oid, made, messages)
+                _undo_partial(target, before, messages)
+                raise _write_failure(exc, "add the new rows", target)
+        for line in written(res, len(ids)):
+            ch.info(line)
+
+
+def _grid_fields(fields, desc):
+    """The table's own fields: not its row number, not its shape, not
+    what the format keeps for itself."""
+    skip = {str(getattr(desc, "OIDFieldName", "") or "").lower(),
+            str(getattr(desc, "shapeFieldName", "") or "").lower()}
+    out = []
+    for f in fields:
+        if f.name.lower() in skip or "@" in f.name:
+            continue
+        if str(getattr(f, "type", "")) in ("OID", "Geometry", "GlobalID",
+                                           "Blob", "Raster"):
+            continue
+        if getattr(f, "editable", True) is False:
+            continue
+        out.append(f)
+    return out
+
+
+def _take_back_rows(target, oid, made, messages):
+    """Delete the rows a failed write had already added."""
+    gone = {int(i) for i in made if i is not None}
+    if not gone:
+        return
+    try:
+        with arcpy.da.UpdateCursor(target, [oid]) as cur:
+            for row in cur:
+                if int(row[0]) in gone:
+                    cur.deleteRow()
+    except Exception:
+        messages.addWarningMessage(
+            f"{len(gone):,} rows the failed write had added could not "
+            "be removed again. They are the last rows of the table: "
+            "delete them before running again.")
+
+
 class ContinentalRasters:
     """BACKLOG 38. A folder of population rasters, at continental scale.
 
@@ -6971,9 +7254,10 @@ class Toolbox:
         # v1.66.0, BACKLOG 517: each tool names its toolset in its own
         # self.category (equipop.doors.toolset.GROUPS is the table, a
         # test pins it). Tool 0 has none, so it stays at the top.
+        # v1.70.0, BACKLOG 548: GridLayers, tool 3c
         self.all_tools = [ShowTools, CountsShares, AreaSummaries,
                           ValueStatistics,
-                          ContinentalRasters, PixelReach,
+                          ContinentalRasters, PixelReach, GridLayers,
                           SpatialDemography,
                           WorldPopCatalogue, OsmCatalogue, FetchSelected,
                           FolderInventory, Assignment, Day]

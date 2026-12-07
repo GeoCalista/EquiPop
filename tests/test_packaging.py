@@ -645,13 +645,16 @@ def test_the_arcgis_guide_names_the_files_it_says_it_names():
             "EquiPop.Assignment.pyt.xml",             # BACKLOG 515
             # v1.69.0: tool 1b's file, missing from the guide's list
             # since 1.67.0 (BACKLOG 521), and tool 7b's (BACKLOG 534)
-            "EquiPop.AreaSummaries.pyt.xml", "EquiPop.Day.pyt.xml"}
+            "EquiPop.AreaSummaries.pyt.xml", "EquiPop.Day.pyt.xml",
+            "EquiPop.GridLayers.pyt.xml"}             # BACKLOG 548
     assert must <= listed, f"the guide does not name {sorted(must - listed)}"
     words = {"TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5, "SIX": 6,
              "SEVEN": 7, "EIGHT": 8, "NINE": 9, "TEN": 10, "ELEVEN": 11,
-             "TWELVE": 12, "THIRTEEN": 13, "FOURTEEN": 14}
+             "TWELVE": 12, "THIRTEEN": 13, "FOURTEEN": 14,
+             "FIFTEEN": 15}
     claim = re.search(r"\*\*(TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|"
-                      r"ELEVEN|TWELVE|THIRTEEN|FOURTEEN) files must sit",
+                      r"ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN) files "
+                      r"must sit",
                       guide)
     assert claim, "the guide no longer states how many files travel together"
     assert words[claim.group(1)] == len(must), (
@@ -678,15 +681,15 @@ def test_the_guide_does_not_undercount_the_toolbox():
     assert set(registered) <= set(STANDARD) | set(EXTENDED), registered
     words = {"TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5, "SIX": 6,
              "SEVEN": 7, "EIGHT": 8, "NINE": 9, "TEN": 10, "ELEVEN": 11,
-             "TWELVE": 12, "THIRTEEN": 13}
+             "TWELVE": 12, "THIRTEEN": 13, "FOURTEEN": 14}
     claim = re.search(r"pick the \.pyt\. (TWO|THREE|FOUR|FIVE|SIX|SEVEN|"
                       r"EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN) tools "
                       r"appear", guide)
     assert claim, "the guide no longer says how many tools appear"
     assert words[claim.group(1)] == len(shown)
     every = re.search(r"\(or restart Pro\)\. (TWO|THREE|FOUR|FIVE|SIX|"
-                      r"SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN) "
-                      r"tools then appear", guide)
+                      r"SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN|"
+                      r"FOURTEEN) tools then appear", guide)
     assert every, "the guide no longer says how many tools tool 0 shows"
     assert words[every.group(1)] == len(registered)
 

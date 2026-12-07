@@ -1,5 +1,5 @@
 # =====================================================================
-# EquiPop - stub audit  (surface brought up to v1.63.8)
+# EquiPop - stub audit  (surface brought up to v1.70.0)
 #
 # WHERE: QGIS -> Plugins -> Python Console, as ONE line:
 #   exec(open(r"C:\\Data\\EQP\\stub_audit.py", encoding="utf-8").read())
@@ -33,11 +33,11 @@ SURFACE = [
     ('QgsCoordinateReferenceSystem', 'QgsCoordinateReferenceSystem', ['authid', 'description', 'isGeographic'], {}),
     ('QgsCoordinateTransform', 'QgsCoordinateTransform', ['transform'], {}),
     ('QgsFeature', 'QgsFeature', ['attribute', 'attributes', 'fields', 'geometry', 'hasGeometry', 'setAttributes', 'setGeometry'], {}),
-    ('QgsField', 'QgsField', ['name'], {}),
-    ('QgsFields', 'QgsFields', ['append', 'names'], {}),
-    ('QgsGeometry', 'QgsGeometry', ['asMultiPolygon', 'asMultiPolyline', 'asPoint', 'asPolygon', 'asPolyline', 'isEmpty', 'isMultipart', 'transform', 'wkbType'], {}),
+    ('QgsField', 'QgsField', ['isNumeric', 'name', 'type'], {}),
+    ('QgsFields', 'QgsFields', ['append', 'field', 'indexFromName', 'names'], {}),
+    ('QgsGeometry', 'QgsGeometry', ['asMultiPoint', 'asMultiPolygon', 'asMultiPolyline', 'asPoint', 'asPolygon', 'asPolyline', 'centroid', 'isEmpty', 'isMultipart', 'transform', 'wkbType'], {}),
     ('QgsPointXY', 'QgsPointXY', ['x', 'y'], {}),
-    ('QgsProcessingAlgorithm', 'QgsProcessingAlgorithm', ['addParameter', 'parameterAsBool', 'parameterAsDouble', 'parameterAsEnums', 'parameterAsMatrix', 'parameterAsRasterLayer', 'parameterAsSink', 'parameterAsSource', 'parameterAsString', 'parameterDefinitions', 'parameterAsStrings'], {}),
+    ('QgsProcessingAlgorithm', 'QgsProcessingAlgorithm', ['addOutput', 'addParameter', 'outputDefinitions', 'parameterAsBool', 'parameterAsDouble', 'parameterAsEnums', 'parameterAsMatrix', 'parameterAsRasterLayer', 'parameterAsSink', 'parameterAsSource', 'parameterAsString', 'parameterAsStrings', 'parameterAsVectorLayer', 'parameterDefinitions'], {}),
     ('QgsProcessingFeedback', 'QgsProcessingFeedback', ['setProgress'], {}),
     ('QgsProcessingParameterDefinition', 'QgsProcessingParameterDefinition', [], {}),
     # v1.63.8: what the plugin spells its enums as since 1.63.7
@@ -72,6 +72,15 @@ SURFACE = [
     ('_Provider', 'QgsRasterDataProvider', ['block', 'sourceNoDataValue'], {}),
     ('_Sink', 'QgsFeatureSink', ['addFeature'], {}),
     ('_Source', 'QgsProcessingFeatureSource', ['featureCount', 'fields', 'getFeatures', 'sourceCrs', 'wkbType'], {}),
+    # v1.70.0, BACKLOG 548: tool 3c writes INTO a layer. What it asks
+    # of the layer and of its provider, and the two classes its dialog
+    # is built from besides the ones above.
+    ('FakeVectorLayer', 'QgsVectorLayer', ['crs', 'dataProvider', 'featureCount', 'fields', 'getFeatures', 'id', 'isEditable', 'name', 'reload', 'triggerRepaint', 'updateExtents', 'updateFields', 'wkbType'], {}),
+    ('_TableProvider', 'QgsVectorDataProvider', ['addAttributes', 'addFeatures', 'changeAttributeValues', 'deleteAttributes', 'deleteFeatures', 'fields', 'pkAttributeIndexes', 'storageType'], {}),
+    ('QgsProcessingParameterVectorLayer', 'QgsProcessingParameterVectorLayer', ['name'], {}),
+    ('QgsProcessingOutputVectorLayer', 'QgsProcessingOutputVectorLayer', ['name'], {}),
+    ('_ShapeSource', 'QgsProcessingFeatureSource', ['sourceName'], {}),
+    ('Qgis.ProcessingAlgorithmFlag', 'Qgis.ProcessingAlgorithmFlag', [], {'HideFromToolbox': 2, 'HideFromModeler': 4, 'SupportsBatch': 8, 'CanCancel': 16, 'NoThreading': 64}),
 ]
 
 import sys
