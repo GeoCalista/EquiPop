@@ -142,20 +142,3 @@ def test_pyyaml_is_needed_and_named_as_pip_knows_it(monkeypatch, tmp_path,
     assert wc.main(report_dir=str(tmp_path)) == 2
     out = capsys.readouterr().out
     assert "pip install pyyaml" in out and "pip install yaml" not in out
-
-
-def test_cffconvert_is_reported_but_never_suggested(monkeypatch, tmp_path,
-                                                    capsys):
-    """The full schema check needs cffconvert, which would downgrade
-    jsonschema in Pro's or Anaconda's Python. So its absence is in the
-    report, and the advice says why it is not offered.
-
-    BROKEN WITH: cffconvert left out of the report's package line."""
-    wc = _checker(monkeypatch, {"cffconvert"})
-    assert wc.main(report_dir=str(tmp_path)) == 0
-    out = capsys.readouterr().out
-    assert "pip install cffconvert" not in out
-    assert "not suggested for this Python" in out
-    report = next(tmp_path.glob("*_windows_check_*.txt")).read_text(
-        encoding="utf-8")
-    assert "cffconvert MISSING" in report

@@ -134,8 +134,9 @@ def test_every_licence_is_one_the_schema_accepts():
     bad = [lic for lic in found if lic not in known]
     assert not bad, (
         f"licence ids CFF 1.2.0 may not accept: {bad}. Put such a "
-        "licence in the entry's notes, or check it with cffconvert and "
-        "add it to `known` here.")
+        "licence in the entry's notes, or check it with "
+        "test_it_is_valid_CFF_not_merely_valid_yaml and add it to "
+        "`known` here.")
 
 
 def test_conference_and_institution_are_entities_not_strings():
