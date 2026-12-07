@@ -99,10 +99,15 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-63 | What leaves the computer through the MCP server: descriptions and summaries, never rows; results to a new file; only allowed folders, never an archive | In force, amended 528, 539 and 544 |
 | R-64 | Tool 1b's hexagons: a point counts in the one hexagon it lies in - EquiPop's own of a width, or H3 at a resolution - and only hexagons that hold a point are made | In force |
 | R-65 | A day (tool 7b): tier 1 first, from home, for its hours; a stop between two anchors costs the detour and must fit in the free time of its slot; a timetable; at home outside the tier-1 hours, the way there taking no time; days weighed 5:2; runs are possible worlds | In force, amended 536 and 540 |
-| R-66 | Layers onto a grid (tool 3c): one row per grid cell, the layer's classes as columns | In force |
-| R-67 | Tool 3c's table holds every cell with people or with something of a listed class, and what a cell lacks is a real 0 | In force |
-| R-68 | Tool 3c makes one column per class the user lists, never one per class the layer happens to hold | In force |
-| R-69 | Another layer goes into the same table as new columns: the old columns stay, a new cell gets 0 in them, and no name is used twice | In force |
+| R-66 | Layers onto a grid (tool 3c): one row per grid cell, the layer's classes as columns | To confirm |
+| R-67 | Tool 3c's table holds every cell with people or with something of a listed class, and what a cell lacks is a real 0 | To confirm |
+| R-68 | Tool 3c makes one column per class the user lists, never one per class the layer happens to hold | To confirm |
+| R-69 | Another layer goes into the same table as new columns: the old columns stay, a new cell gets 0 in them, and no name is used twice | To confirm |
+| R-70 | Point layers into one layer (tool 3d): one row per point, and nothing counted or added up | In force |
+| R-71 | Tool 3d writes a new layer and leaves the layers it merges as they are; another layer is added later by merging the result with it | In force |
+| R-72 | Tool 3d's result is in the first layer's coordinate system, whatever systems and file types the layers have | In force |
+| R-73 | In tool 3d's result a number that a point's own layer does not have is 0, and a text is empty | In force |
+| R-74 | A field name that two layers have gets its layer's short name in front in both, and a column `layer` says which layer a row came from | In force |
 
 ---
 
@@ -636,30 +641,71 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 
 ## M. Layers onto a population grid (tool 3c)
 
+*7 December 2026, the same evening. John ran tool 3c, and wrote: "Now I think we are on two different routes ... It is my bad - I didn't fully understand your description." What he had asked for is the merge of section N. The four rules below are what tool 3c does; they were his answers to four questions put in the abstract, and they are TO CONFIRM until he has said whether tool 3c stays, changes or goes (BACKLOG 549).*
+
 ### R-66 · Layers onto a grid (tool 3c): one row per grid cell, the layer's classes as columns
 **Rule.** Tool 3c puts another layer - points of interest, roads, land use, in any coordinate system - onto the grid of a population table. The result has ONE ROW PER GRID CELL: the population the table had, and a column for each class of the layer that was asked for. A feature is reduced to what it gives its cell; its own position and its own fields are not kept. The grid is the table's own, read from its points, and the layer is placed in the table's coordinate system for the run.
 **Why.** John, 7 December 2026: "assume we have the worldpop dataset (any) from a country, and we have OSM data with POI and roads, etc., they may even be in different CRS - What I want is to union/merge the two datasets so that there are x,y for population, and x,y for the POI's". Asked whether a row is a grid cell with the points of interest counted in it, or the cells plus each point of interest as a row of its own at its exact place, he chose "One row per grid cell".
 **Source.** BACKLOG 548.
 **Pinned by.** `tests/test_grid_doors.py::test_one_row_per_cell_with_zeros_and_the_cell_that_is_new`, `tests/test_grid_doors.py::test_both_doors_write_the_same_table`
-**Status.** In force.
+**Status.** To confirm - an answer given before the description was understood (John, 7 December 2026, the same evening); the rule is what tool 3c does, and whether the tool stays is his to say (BACKLOG 549).
 
 ### R-67 · Tool 3c's table holds every cell with people or with something of a listed class, and what a cell lacks is a real 0
 **Rule.** After a run the table has a row for every cell that had one - the cells with people - and for every cell that something of a listed class falls in. A cell with people and none of a class has 0 in that class's column; a cell with something of the layer and no row in the table gets a NEW ROW, in which the table's own numbers are 0. Zero is written as 0, never left empty. Cells with nothing at all are not made. (Tool 3's own join box keeps its older rule, cells with people only: BACKLOG 220.)
 **Why.** John, 7 December 2026: "for grid cells having no POI or person I want the values to be zero". Of three choices - cells with anything, every cell in the country, only cells with people - he chose "Cells with anything".
 **Source.** BACKLOG 548.
 **Pinned by.** `tests/test_gridmerge.py::test_every_cell_with_people_or_a_feature_is_a_row_with_real_zeros`, `tests/test_grid_doors.py::test_one_row_per_cell_with_zeros_and_the_cell_that_is_new`, `tests/test_grid_doors.py::test_qgis_writes_the_shared_numbers_into_the_table_itself`, `tests/test_grid_doors.py::test_pro_writes_the_shared_numbers_into_the_table_itself`
-**Status.** In force.
+**Status.** To confirm - an answer given before the description was understood (John, 7 December 2026, the same evening); the rule is what tool 3c does, and whether the tool stays is his to say (BACKLOG 549).
 
 ### R-68 · Tool 3c makes one column per class the user lists, never one per class the layer happens to hold
 **Rule.** A layer becomes one column for each class the user lists in the classes box - `pharmacy, school` - and several classes may share a column under a name of the user's own (`food=cafe+restaurant`). A feature of a class that is not listed is in no column. An empty classes box is refused, with the list of the classes the layer holds; a listed class the layer does not hold is refused rather than written as a column of zeros. A layer with no class field chosen is taken whole, as one column.
 **Why.** John, 7 December 2026, asked what a layer such as OpenStreetMap's points of interest or roads should become - one total per layer, one column per class he lists, or one per class for all classes (the points of interest have over a hundred) - chose "One per class I list". The refusals, and the layer taken whole when it has no classes to list, are Claude's, in the spirit of house rule 4 (refuse, don't ignore).
 **Source.** BACKLOG 548.
 **Pinned by.** `tests/test_grid_doors.py::test_only_the_classes_listed_become_columns`, `tests/test_grid_doors.py::test_an_empty_classes_box_is_refused_with_what_the_layer_holds`, `tests/test_grid_doors.py::test_a_class_the_layer_does_not_hold_is_refused_not_zeroed`
-**Status.** In force.
+**Status.** To confirm - an answer given before the description was understood (John, 7 December 2026, the same evening); the rule is what tool 3c does, and whether the tool stays is his to say (BACKLOG 549).
 
 ### R-69 · Another layer goes into the same table as new columns: the old columns stay, a new cell gets 0 in them, and no name is used twice
 **Rule.** Tool 3c writes INTO the grid table: a run adds its columns to the table it was given, not to a copy, so that layer after layer is added to one table. The columns already there are not changed. A cell that a later layer makes new gets 0 in the earlier columns. Each new column is named by a short name the user types for the layer, an underscore and the class - `pois_pharmacy`, `roads_primary` - and a name the table already has, compared without regard to capital letters, is refused: nothing is overwritten and nothing is renamed. A write that fails takes its new rows and columns away again.
 **Why.** John, 7 December 2026: "I want to be able to add more datasets as I go on. This means that we need to make sure that some fields are not in conflict (GIS-files usually have the same name of at least some fields)". Asked where a later dataset should go - new columns in the same file, or a new file each time, with a short name per dataset in front of its columns either way - he chose "New columns in the same file".
 **Source.** BACKLOG 548.
 **Pinned by.** `tests/test_grid_doors.py::test_a_second_layer_adds_columns_and_leaves_the_old_alone`, `tests/test_grid_doors.py::test_qgis_adds_roads_in_metres_to_the_same_table`, `tests/test_grid_doors.py::test_pro_adds_roads_in_metres_to_the_same_table`, `tests/test_grid_doors.py::test_qgis_a_write_that_fails_takes_the_new_columns_away`, `tests/test_grid_doors.py::test_pro_a_failed_write_takes_its_rows_and_columns_away`
+**Status.** To confirm - an answer given before the description was understood (John, 7 December 2026, the same evening); the rule is what tool 3c does, and whether the tool stays is his to say (BACKLOG 549).
+
+---
+
+## N. Point layers into one layer (tool 3d)
+
+### R-70 · Point layers into one layer (tool 3d): one row per point, and nothing counted or added up
+**Rule.** Tool 3d makes one point layer of several. EVERY POINT OF EVERY LAYER IS ONE ROW of the result, at its own place, with its own values; the columns are all the layers' fields together. Nothing is counted, added up or moved to a grid cell: a place does not get the population of the cell it lies in, and two points at one spot are two rows. Points only, for now: a layer of lines or areas is refused.
+**Why.** John, 7 December 2026, after his first run of tool 3c: "Let us start with points only, and these may be of different projection and type, but when you merge them they all become one layer - in this layer - the missing fields renders a 0" (his typing tidied). He had been shown three rows of an example - two population points and a pharmacy - and five things Claude would assume, and answered: "1,2,3 = correct, 4 = good point . should be empty, 5=yes". Point 1: "One row per point, and nothing is added up. A place does not get the population of its cell."
+**Source.** BACKLOG 549.
+**Pinned by.** `tests/test_point_merge.py::test_the_columns_are_all_the_layers_fields_together`, `tests/test_point_merge.py::test_qgis_writes_john_s_example`, `tests/test_point_merge.py::test_pro_writes_john_s_example`, `tests/test_point_merge.py::test_both_doors_write_the_same_table`
+**Status.** In force.
+
+### R-71 · Tool 3d writes a new layer and leaves the layers it merges as they are; another layer is added later by merging the result with it
+**Rule.** The result is a NEW layer. The layers that are merged are only read: no column and no row is written into them. A dataset is added later by running the tool again with the earlier result and the new layer; the earlier result's points keep what its `layer` column says. (Tool 3c's rule is the other one, R-69: it writes into the table it is given.)
+**Why.** John, 7 December 2026. He had been shown three rows of an example - two population points and a pharmacy - and five things Claude would assume, and answered: "1,2,3 = correct, 4 = good point . should be empty, 5=yes". Point 2: "A new layer is written and the inputs stay untouched. Adding another dataset later means merging the result with it." That the earlier result's `layer` values are carried through is Claude's, so that the second sentence gives what it promises.
+**Source.** BACKLOG 549.
+**Pinned by.** `tests/test_point_merge.py::test_qgis_writes_john_s_example`, `tests/test_point_merge.py::test_pro_writes_john_s_example`, `tests/test_point_merge.py::test_qgis_one_more_layer_is_added_to_an_earlier_result`
+**Status.** In force.
+
+### R-72 · Tool 3d's result is in the first layer's coordinate system, whatever systems and file types the layers have
+**Rule.** The layers may be in different coordinate systems and of different file types - shapefile, GeoPackage, geodatabase. The result is in the coordinate system of the FIRST layer in the list; the points of the others are placed in it for the run, by QGIS or by Pro, and the layers themselves are not reprojected. A layer without a coordinate system is refused.
+**Why.** John, 7 December 2026: "these may be of different projection and type". He had been shown three rows of an example - two population points and a pharmacy - and five things Claude would assume, and answered: "1,2,3 = correct, 4 = good point . should be empty, 5=yes". Point 3: "Everything is placed in the first layer's coordinate system. By 'type' you mean file type (shapefile, GeoPackage, geodatabase)."
+**Source.** BACKLOG 549.
+**Pinned by.** `tests/test_point_merge.py::test_qgis_the_first_layer_gives_the_coordinate_system`, `tests/test_point_merge.py::test_pro_the_first_layer_gives_the_coordinate_system`
+**Status.** In force.
+
+### R-73 · In tool 3d's result a number that a point's own layer does not have is 0, and a text is empty
+**Rule.** Where a point's own layer has no such field, the result holds 0 in a column of numbers and the empty text in a column of text - a value, not a gap. A date has no zero and is left without a value. This is about fields a layer does not have: where a layer has the field and one of its points has no value in it, a number stays without a value, because a 0 there would be a number the layer never held; a text is written empty like every other empty text of the result.
+**Why.** John, 7 December 2026: "in this layer - the missing fields renders a 0". Asked whether a missing text should be the text 0 or empty, he answered: "good point . should be empty". What happens to a date, and to a layer's own empty values, is Claude's.
+**Source.** BACKLOG 549.
+**Pinned by.** `tests/test_point_merge.py::test_a_missing_number_is_0_and_a_missing_text_is_empty`, `tests/test_point_merge.py::test_a_layer_s_own_values_are_written_as_they_are`, `tests/test_point_merge.py::test_qgis_a_layer_s_own_gaps_are_not_filled_with_numbers`
+**Status.** In force.
+
+### R-74 · A field name that two layers have gets its layer's short name in front in both, and a column `layer` says which layer a row came from
+**Rule.** A field that only one layer has keeps its name. A field name that two or more layers have - compared without regard to capital letters - is not shared: in each of them it gets the layer's short name and an underscore in front, `pop_name` and `poi_name`. The result's first column, `layer`, holds the short name of the layer each row came from. A short name is typed, one per layer, or else is the layer's own name. Two columns that would still get one name are refused; nothing is overwritten.
+**Why.** John, 7 December 2026 (morning): "we need to make sure that some fields are not in conflict (GIS-files usually have the same name of at least some fields)". He had been shown three rows of an example - two population points and a pharmacy - and five things Claude would assume, and answered: "1,2,3 = correct, 4 = good point . should be empty, 5=yes". Point 5: "A field name that is in two layers (`name`, `id`) gets its layer's short name in front in both (`poi_name`, `pop_name`). A column `layer` says where each row came from."
+**Source.** BACKLOG 549.
+**Pinned by.** `tests/test_point_merge.py::test_the_columns_are_all_the_layers_fields_together`, `tests/test_point_merge.py::test_names_that_differ_only_in_capitals_are_one_name`, `tests/test_point_merge.py::test_a_field_called_layer_does_not_take_the_result_s_own_column`, `tests/test_point_merge.py::test_two_columns_of_one_name_are_refused_not_written`
 **Status.** In force.

@@ -12,6 +12,7 @@ from .alg_demography import SpatialDemography
 from .alg_fetch import SpatialDataFetch
 from .alg_gridlayers import GridLayers
 from .alg_inventory import FolderInventory
+from .alg_mergepoints import MergePoints
 from .alg_counts import CountsAndShares
 from .alg_pixels import PixelReach
 from .alg_show import ShowTools
@@ -29,6 +30,8 @@ class EquipopProvider(QgsProcessingProvider):
                     ContinentalRasters(), PixelReach(),
                     # v1.70.0, BACKLOG 548: tool 3c
                     GridLayers(),
+                    # v1.70.0, BACKLOG 549: tool 3d
+                    MergePoints(),
                     SpatialDemography(),
                     WorldPopCatalogue(), OsmCatalogue(),
                     FetchSelected(), SpatialDataFetch(),

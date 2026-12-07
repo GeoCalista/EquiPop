@@ -18,6 +18,32 @@ Text moved unchanged from arcgis/make_help_xml.py in 1.18.0.
 """
 
 HELP = {
+    # -- tool 3d, point layers into one layer (BACKLOG 549; R-70 to
+    #    R-74) ---------------------------------------------------------
+    "mergelayers":
+        "THE POINT LAYERS: two or more layers of points - population "
+        "points, places from OpenStreetMap, addresses - of any file "
+        "types and in any coordinate systems. Every point of every "
+        "layer becomes one row of the result; nothing is counted or "
+        "added up. THE FIRST LAYER GIVES THE RESULT ITS COORDINATE "
+        "SYSTEM: the others are placed in it for the run. The layers "
+        "themselves are only read. Points only for now: a layer of "
+        "lines or areas is refused.",
+    "mergenames":
+        "SHORT NAMES, one per layer in the layers' order, separated by "
+        "commas: pop, poi. A layer's short name is what the result's "
+        "'layer' column says for its points, and what is put in front "
+        "of a field name that two layers have - name becomes pop_name "
+        "and poi_name - so that no column is shared by mistake. Empty "
+        "= the layers' own names. A short name starts with a letter "
+        "and holds letters, digits and underscores.",
+    "out_merged":
+        "THE MERGED LAYER, a new point layer: one row per point, a "
+        "column 'layer' that says which layer the point came from, "
+        "then every layer's fields. Where a point's own layer has no "
+        "such field, a number is 0 and a text is empty. To add one "
+        "more layer later, run the tool again with this result and "
+        "the new layer: the result's points keep what 'layer' says.",
     # -- tool 3c, layers onto the population grid (BACKLOG 548; R-66
     #    to R-69) ------------------------------------------------------
     "gridtable":
@@ -1383,6 +1409,10 @@ LABELS = {
     # v1.70.0, BACKLOG 548: John, 7 December 2026 - WorldPop and
     # OpenStreetMap in one table, "under the C-tool".
     "GridLayers": "3c. Layers onto the population grid",
+    # v1.70.0, BACKLOG 549: John, the same evening - "Let us start
+    # with points only ... when you merge them they all become one
+    # layer - in this layer - the missing fields renders a 0".
+    "MergePoints": "3d. Point layers into one layer",
     # v1.66.0, BACKLOG 515: machine 7, step 1 (PROPOSALS.md section 3).
     "Assignment": "7. Who goes where: destinations that fill up",
     # v1.69.0, BACKLOG 534: machine 7, step 2 - a day, one activity per
@@ -1399,6 +1429,17 @@ LABELS = {
 
 
 SUMMARY = {
+    "MergePoints":
+        "Makes one point layer of several. Every point of every layer "
+        "becomes one row of a new layer - population points and "
+        "places from OpenStreetMap, say - with all the layers' fields "
+        "as its columns. A field that a point's own layer does not "
+        "have is 0 if it holds numbers and empty if it holds text, so "
+        "the table has no gaps. A column called layer says which layer "
+        "each point came from. The layers may be of different file "
+        "types and coordinate systems; the result takes the first "
+        "layer's. Nothing is counted or added up, and the layers "
+        "themselves are not changed.",
     "GridLayers":
         "Puts another layer onto a population grid. OpenStreetMap's "
         "points of interest, roads or land use - any points, lines or "
@@ -1578,6 +1619,19 @@ SUMMARY = {
 }
 
 USAGE = {
+    "MergePoints":
+        "Choose the layers, and put first the one whose coordinate "
+        "system the result should have. Leave the short names empty "
+        "to use the layers' own names, or type one per layer - pop, "
+        "poi. Read the messages: how many points each layer gave, "
+        "which field names got a short name in front because two "
+        "layers had them, and whether any rows had no point and were "
+        "left out. A point of the population layer has 0 in the "
+        "places' number fields and an empty text in their text "
+        "fields, and the other way round. To add one more layer "
+        "later, run the tool again with the result and the new layer. "
+        "Keep the result in {container}: a shapefile cuts field names "
+        "at ten characters, and the tool refuses a name it would cut.",
     "GridLayers":
         "First make the grid table: run tool 3 on your folder of "
         "population rasters with its k box left empty, and keep the "

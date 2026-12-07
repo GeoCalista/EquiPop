@@ -51,7 +51,10 @@ their story is in the detail below.*
 *7 December 2026: tool 3c, layers onto the population grid (548), was
 built AHEAD of this queue at John's word - "This is a thing I would
 prioritize" - and is not in it. The queue is otherwise as it was; what
-could follow on tool 3c is item 12, for John to place.*
+could follow on tool 3c is item 12, for John to place. The same
+evening he ran it, and it was not what he had asked for: the merge of
+point layers, tool 3d (549), followed at once, also ahead of the queue.
+What becomes of tool 3c is item 13.*
 
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
@@ -122,6 +125,11 @@ could follow on tool 3c is item 12, for John to place.*
    table: the value at the cell's centre, or the mean over the cell.
    With it the panel of 547 would have its table. Not started; John to
    say whether, and where in this queue.
+13. **Tool 3c: keep, change or take out** (548, 549) - built from
+   answers John gave before he had understood the description; its
+   rulings R-66 to R-69 are TO CONFIRM. A correction - a table that is
+   not a grid refused in plain words - is written and put aside until
+   he has said. Also waiting on this: lines and areas in tool 3d.
 
 ### After the code review of 1.63.7 — a work order, for John to change
 *Written at 1.63.8, 11 November 2026; item B done at 1.64.0; the
@@ -3802,6 +3810,98 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 549 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3d,
+  POINT LAYERS INTO ONE LAYER - the merge John had asked for in the
+  morning. Tool 3c (548) was built from four answers he tapped between
+  examinations; that evening he ran it in Pro, was refused, and wrote:
+  "Now I think we are on two different routes - so I wonder I can pause
+  you. It is my bad - I didn't fully understand your description. Let us
+  start with points only, and these may be of different projection and
+  type, but when you merge them they all become one layer - in this
+  layer - the missing fields renders a 0" (his typing tidied). THE FAULT
+  WAS IN THE QUESTIONS, put in the abstract: "one row per grid cell" was
+  Claude's framing of "union/merge the two datasets", and 3c counts
+  places per cell where he wanted the places themselves. This time he
+  was shown THREE ROWS OF AN EXAMPLE - two population points and a
+  pharmacy in one table - and five things Claude would assume, and
+  answered "1,2,3 = correct, 4 = good point . should be empty, 5=yes".
+  They are rulings R-70 to R-74: ONE ROW PER POINT, NOTHING COUNTED; A
+  NEW LAYER, THE INPUTS UNTOUCHED; THE FIRST LAYER'S COORDINATE SYSTEM;
+  A MISSING NUMBER 0, A MISSING TEXT EMPTY; A NAME TWO LAYERS HAVE GETS
+  ITS LAYER'S SHORT NAME IN FRONT, AND A COLUMN `layer`.
+  WHAT WAS BUILT. Tool 3d in group C, in QGIS and Pro, hidden with tools
+  3 to 7: "3d. Point layers into one layer". Three boxes - the point
+  layers (two or more, in order), short names (optional), the merged
+  layer. equipop/pointmerge.py decides once for both doors which columns
+  the result has, what each is called and what fills a gap; the doors
+  read the layers, place the points in the first layer's system (QGIS's
+  transform; arcpy as it reads) and write the new layer a point at a
+  time, so a table of any size is never held in memory. In Pro the new
+  feature class is written beside an old one of the name and swapped in
+  when complete (541), and a layer's selection is honoured.
+  CLAUDE'S OWN, for John to confirm or change. (a) ANY NUMBER OF LAYERS
+  IN ONE RUN, in one box; the first gives the coordinate system. (b)
+  SHORT NAMES ARE OPTIONAL: left empty, the layers' own names are used
+  (gis_osm_pois_free_1_name). (c) AN EARLIER RESULT KEEPS WHAT ITS
+  `layer` COLUMN SAYS when it is merged with one more layer (R-71's
+  "adding later"); a field of its own that the new layer also has is
+  prefixed like any other (merged_fclass, schools_fclass) - merging
+  everything in one run gives the tidier names. (d) A LAYER'S OWN EMPTY
+  VALUES ARE NOT FILLED WITH NUMBERS: 0 means "this layer has no such
+  field"; a point with no value in a field its layer has keeps none, and
+  a text there is written empty. (e) NOT CARRIED: a format's own row
+  number (OBJECTID, a GeoPackage's fid), and fields that hold neither
+  numbers, text nor dates - these are named in a warning. A date has no
+  zero and stays without a value. In Pro a BigInteger is written as a
+  decimal number, and said. (f) A ROW WITHOUT A POINT is left out and
+  counted. (g) POINTS ONLY: lines and areas are refused; in QGIS a
+  multipoint of one point is that point, one of several is one row at
+  their middle, with a warning; Pro refuses a multipoint layer, with the
+  tool that makes single points of it. (h) A SHAPEFILE result is refused
+  when a name would be cut at ten characters, as everywhere.
+  TOOL 3c IS LEFT AS IT WAS MERGED (pull request #59), and its four
+  rulings R-66 to R-69 are marked TO CONFIRM: whether it stays, changes
+  or goes is John's to say (queue item 13). A correction to it - a table
+  that is not a grid refused in plain words, after his run with the
+  boxes the other way round - was written the same evening and put
+  aside, unpushed, when he paused the work; it waits on that decision.
+  TESTS. tests/test_point_merge.py, 40: the shared half - the columns
+  and their names, 0 and empty, capitals, a field called layer, short
+  names typed or the layers' own and the ones that cannot work, a
+  layer's own values; the QGIS door and the Pro door each writing John's
+  example and leaving the layers as they were, the first layer's system,
+  a row without a point, dates and other kinds, one more layer added to
+  an earlier result, a second run replacing the first whole, a
+  selection, the refusals before anything is written; and both doors
+  writing the same table. BROKEN ON PURPOSE, 30 ways - a missing number
+  left empty, a missing text written as the text 0, a shared name
+  shared, capitals making two names, the layer column not carried, a
+  layer's own gap made 0, the last layer's system, the other layers not
+  placed, a row number carried, a long name into a shapefile, a refused
+  point passed over, a selection ignored, whole numbers written as
+  decimals, a text's width forgotten, a field dropped without a word, a
+  multipoint layer taken in Pro, a refusal under the engine's traceback
+  - and 30 went red. THE STAND-INS learned field types a table cannot
+  express: a date, a true/false, an Integer beside a Double.
+  IN A REAL QGIS (4.4.0; CI runs 3.38, 3.44 and 4.x): five population
+  points of a GeoPackage in degrees and seven places in UTM 35 S become
+  twelve rows of a new GeoPackage, the places where pyproj puts them to
+  1e-8 of a degree, 0 and empty as values and not NULL, the two layers
+  as they were; a third layer added to that result; a shapefile, with
+  its ten characters; a multipoint of two points.
+  AT REAL SIZE, in that QGIS: 834,290 population points (a piece of
+  John's points.shp) and 250,000 places in EPSG:3857 became 1,084,290
+  rows of a 121 MB GeoPackage in 14 seconds. The people in the file add
+  up to the layer's own 184,885,167.16; the places have 0 people, the
+  population points an empty class and 0 in the places' numbers, and no
+  value is NULL.
+  NOT IN IT, AND KNOWN. Pro itself is John's hand check: only its
+  stand-in ran here. Lines and areas. No Stata door - Stata has append
+  for tables. No record of the run is written beside the result (293):
+  the messages are the record for now.
+  NUMBERS THAT CHANGE: none - a new tool.
+  RUNS THAT NOW STOP: none in existing tools.
 
 - 548 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3c,
   LAYERS ONTO THE POPULATION GRID - WorldPop and OpenStreetMap in one
