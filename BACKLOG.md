@@ -51,10 +51,10 @@ their story is in the detail below.*
 *7 December 2026: tool 3c, layers onto the population grid (548), was
 built AHEAD of this queue at John's word - "This is a thing I would
 prioritize" - and is not in it. The queue is otherwise as it was; what
-could follow on tool 3c is item 12, for John to place. The same
+could follow on tool 3c is item 13, for John to place. The same
 evening he ran it, and it was not what he had asked for: the merge of
 point layers, tool 3d (549), followed at once, also ahead of the queue.
-What becomes of tool 3c is item 13.*
+What becomes of tool 3c is item 14.*
 
 *8 December 2026: tool 3 at the size of a country (551) was done ahead
 of this queue at John's word - two runs over the United Kingdom had
@@ -69,7 +69,15 @@ queue.*
    dependency ratio and the ageing index that are there. Small; first
    in the queue because John agreed the order on 5 December ("all
    great"): the plan recorded, then this index, ahead of the review.
-2. **The rest of the review of 1.69.0.dev7** (and of dev9), in three
+2. **Typed groups counted as places, in tool 1** (553) - one box,
+   *Count each typed group as*: the count field (as now, the default:
+   people of that type, and R_ a share) or one per row (places of that
+   type, and R_ places per person). John met the need on 8 December
+   2026, in Pro, on people and OpenStreetMap's places merged into one
+   layer: with a population count field, every typed group of places
+   came out zero. Small; QGIS and Pro. Queued second by Claude, after
+   the first item John agreed - John to move it.
+3. **The rest of the review of 1.69.0.dev7** (and of dev9), in three
    pull requests: output writing and names (F06 Pro's copies matched
    by position; F07 Stata's replace with shortened names; F15 field
    names that differ only in case); edge cases in the numbers (F08
@@ -81,7 +89,7 @@ queue.*
    H3 outlines across the 180 degree meridian or round a pole and (e)
    the fixture that assumes pandas 3. F01, F02, F03, F04, F05 and
    F15's derived files went into 1.69.0 (537 to 545).
-3. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
+4. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
    of the output question ("if we do tier by tier why do we have so
    much output?"): a table with one row per activity - Tier,
    Destinations, How many each takes a day, Who takes part, From, To,
@@ -93,46 +101,46 @@ queue.*
    with an example row to edit and matches the typed names without
    regard to case, in any language - the merged layer if that fails
    (John, 5 December 2026). PROPOSALS.md section 3.
-4. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
+5. **Arriving on time** - decided 5 December 2026 (PROPOSALS.md
    section 3): tier 1 timed by arrival; a margin as a share of the
    trip, default 5%; all on time, or trip times that vary; a late
    agent starts late and ends at the planned time, its minutes late
    counted. With it: From from a field, and one limit for every
    place. R-65 is amended when it is built.
-5. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
+6. **Friction and barriers in tools 7 and 7b** (step 3 of machine 7):
    tool 1's Barriers and terrain; trip times for each chosen pair.
    Two ways of travel, with a car and without; car access as one
    optional share field; an agent keeps its way all day; public
    transport left out (John, 5 December 2026; PROPOSALS.md section 3).
-6. **Activity spaces and times** (step 2b): the radius of gyration,
+7. **Activity spaces and times** (step 2b): the radius of gyration,
    the ellipse, the directions and the prism, each run a possible
    world - in the day's results, on a day with real times in it.
-7. **Several tier-1 activities a day** (John, 4 December 2026; every
+8. **Several tier-1 activities a day** (John, 4 December 2026; every
    trip from the agent's last known place).
-8. **After the board of 9 December 2026:** the hosted server and the
+9. **After the board of 9 December 2026:** the hosted server and the
    Navigator's next phase (the concept note "EquiPop and MCP" and the
    Navigator note), the behind-walls question and a `--metadata-only`
    switch (522), removing the tool numbers (520, A3), and a Zenodo DOI
    if John wants one (522). John orders these after the meeting.
-9. **UCDP's georeferenced events in machine 5** (538) - the download
+10. **UCDP's georeferenced events in machine 5** (538) - the download
    files, the GED only, precise places only by default. No rush
    (John, 5 December 2026: "we can return to this later").
-10. **The world in one run, inside EquiPop** (413, 546) - the world
+11. **The world in one run, inside EquiPop** (413, 546) - the world
    script's tiles, margins and local projections brought into the
    package, with tests, so that a run of the planet is a tool and not
    a script beside the data. It would close 413 for counts and for the
    demographic indices. No date.
-11. **A panel, and a world model with case studies** (547) - AN IDEA,
+12. **A panel, and a world model with case studies** (547) - AN IDEA,
    NOT A PLAN (John, 6 December 2026): the same places measured over
    the years and set beside what is observed every year - climate
    first, then roads, buildings, night lights, and registers of deaths
    and violence. To be discussed before anything is built.
-12. **Rasters as layers in tool 3c** (548) - night lights, the drought
+13. **Rasters as layers in tool 3c** (548) - night lights, the drought
    days of 547, any raster on another grid, as columns of the same grid
    table: the value at the cell's centre, or the mean over the cell.
    With it the panel of 547 would have its table. Not started; John to
    say whether, and where in this queue.
-13. **Tool 3c: keep, change or take out** (548, 549) - built from
+14. **Tool 3c: keep, change or take out** (548, 549) - built from
    answers John gave before he had understood the description; its
    rulings R-66 to R-69 are TO CONFIRM. A correction - a table that is
    not a grid refused in plain words - is written and put aside until
@@ -3818,6 +3826,43 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 553 | QUEUED - JOHN, 8 DECEMBER 2026 ("Yes - please queue") | TYPED
+  GROUPS COUNTED AS PLACES, IN TOOL 1. John ran tool 1 in Pro on a layer
+  of people and OpenStreetMap's places merged into one (tool 3d's kind
+  of layer: a population column, 0 in the place rows; poi_fclass empty
+  in the people rows), over Northern Ireland. He asked why the places'
+  types cannot be counted there when they can on the places alone: "we
+  make this work when we are running it on the POI alone - and since
+  we can classify combinations, this must be stored outside the file
+  field - so the information should be available?"
+  WHY THEY CANNOT, TODAY. The information is there: the tool reads the
+  type field, checks every row against the groups table and marks it 1
+  or 0 for each group (equipop.categorical.categories_to_binary). It
+  then MULTIPLIES that by the reference population's count field -
+  John's rule of 1.23, that k belongs to the reference population and
+  the treatment is counted in the same units, so that every R_ is a
+  share. On the places alone there is no count field, every row counts
+  as one, and a group counts places. In the merged layer the count
+  field is people and a place row holds 0 of them: 1 x 0, and every T_
+  is 0. The rule is right where the types belong to the people (country
+  of birth); it is wrong where the types belong to places and the count
+  to people.
+  WHAT IS TO BE BUILT. One box, *Count each typed group as*: (1) the
+  count field - as now and the default, T_ people of that type, R_ a
+  share between 0 and 1; (2) one per row - T_ places of that type, R_
+  places per person, with the warning Pro already has for a ratio that
+  is not a share. In QGIS and Pro (Stata and the MCP server have no
+  typed route). The slot exists: Pro's _run_tool takes a
+  treat_value_field ("its own field, or the reference's if none was
+  given", 1.22) that no box has ever filled; QGIS sets tvf = pop. A
+  ruling, R-75, is written when it is built, with its pinned test.
+  MEANWHILE, the same numbers: a column holding 1 in every place row
+  (Calculate Field, `1 if !poi_code! > 0 else 0`), given to tool 1 as a
+  group count field under *one column per group, counts inside*.
+  Checked on Gridby (people and workplaces merged): a group count
+  column is counted among each point's k nearest people, the 0-people
+  rows included.
+
 - 552 | AN IDEA FOR A PAPER, NOT A PLAN - JOHN, 8 DECEMBER 2026; NOT TO
   BE BUILT UNTIL IT HAS BEEN DISCUSSED | CENTRAL PLACE THEORY, MEASURED
   IN PEOPLE. John: "If we have people (and we do) in rasters and points
@@ -4105,7 +4150,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   when a name would be cut at ten characters, as everywhere.
   TOOL 3c IS LEFT AS IT WAS MERGED (pull request #59), and its four
   rulings R-66 to R-69 are marked TO CONFIRM: whether it stays, changes
-  or goes is John's to say (queue item 13). A correction to it - a table
+  or goes is John's to say (queue item 14). A correction to it - a table
   that is not a grid refused in plain words, after his run with the
   boxes the other way round - was written the same evening and put
   aside, unpushed, when he paused the work; it waits on that decision.
@@ -4253,7 +4298,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   of the run is written beside the table (293's provenance): the
   messages are the record for now. No Stata door (the Python functions
   are there). RASTERS as layers - night lights, the drought days of
-  547 - are the next step on this tool (queue item 12).
+  547 - are the next step on this tool (queue item 13).
   NUMBERS THAT CHANGE: none - a new tool; tool 3's join is untouched.
   RUNS THAT NOW STOP: none in existing tools.
 
@@ -4346,7 +4391,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   series that is comparable across its satellites, and which registers
   of deaths can be had at which geography. NOT DESIGNED: the "google
   earth" delivery - what is served, to whom, and from where; it
-  touches the hosted server and the Navigator (queue item 8).
+  touches the hosted server and the Navigator (queue item 9).
 
 - 546 | THE WORLD RUN STARTED 6 DECEMBER 2026, ON A SCRIPT OUTSIDE THE
   REPOSITORY; THE NAMED INDEX IS OPEN (queue 1) | TFR AND OLD-AGE
