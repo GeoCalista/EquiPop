@@ -3922,10 +3922,25 @@ because machine 3 stores tiles that way and says so in its manifest.
   lattice numbers, several countries on one pixel, points with no
   country, signed values, NaN, rasters with nothing in them, labels
   given by hand) and 600 with shared labels. 0 differ, under pandas
-  3.0 and under 2.2: the same rows in the same order, the same last
+  2.2, 3.0 and 3.1: the same rows in the same order, the same last
   digit, the same manifest, the same printed lines, and the 206
   refusals of an overlap word for word - their count of rows and the
   order the labels are named in.
+  ONE THING WAS NOT THE SAME, AND IS NOW WRITTEN DOWN: HOW COLUMNS ARE
+  ADDED ALONG A ROW. The checks of the pull request, under pandas 3.1.2,
+  went red on thirty cohort columns added by "add all cohorts": the
+  last digit differed, 2 parts in 10 to the 16th. The long list left
+  the adding to pandas (`frame[cols].sum(axis=1)`, in three places: a
+  composed column, "add all cohorts", the people of a weight), and
+  pandas does not add in one order: pandas 2 adds the columns one after
+  the other; pandas 3 does that or adds each row in pairs, depending on
+  how the table lies in memory - for the tables the long list made, in
+  order for "add all cohorts" under 3.0 and in pairs for the rest, and
+  in pairs for all three under 3.1. So THE SAME FOLDER GAVE A
+  DIFFERENT LAST DIGIT UNDER DIFFERENT PANDAS, before this change too.
+  All three now add the columns one after the other, in their order,
+  under every pandas: what pandas 2 gives. Checked under 2.2, 2.3, 3.0
+  and 3.1.
   MEASURED AFTER. 20 rasters of a million pixels: 3,175 MB before, 380
   MB now, and 2 s where it took 17. 40 rasters of 490,000: 3,092 MB,
   now 334. One raster of 20 million pixels: 4,799 MB, now 1,856. A
@@ -3968,10 +3983,14 @@ because machine 3 stores tiles that way and says so in its manifest.
   text, a shapefile's names and limits, a write that stops, an earlier
   output kept, the door writing from the loader's own table.
   tests/test_qgis_continental.py: batches give the same layer, and the
-  same for the table. BROKEN ON PURPOSE, 42 ways - 18 in the loader, 19
-  in Pro's writer, 5 in QGIS's - and 42 went red. A 43rd, forgetting
-  which raster was first on a pixel, cannot change the refusal it
-  serves and is not counted.
+  same for the table. BROKEN ON PURPOSE, 49 ways - 18 in the loader, 7
+  in the adding along a row, 19 in Pro's writer, 5 in QGIS's - and 48
+  went red. The 49th, "add all cohorts" handed back to pandas, gives
+  the same digits wherever it was tried (pandas 2.2, 3.0, 3.1), because
+  the new table lies a column at a time and pandas then adds in order
+  too; the test pins the result, which is what matters. Not counted: a
+  50th, forgetting which raster was first on a pixel, cannot change
+  the refusal it serves.
   NOT IN IT, AND KNOWN. PRO ITSELF RAN NONE OF THIS HERE: its stand-in
   keeps what a geodatabase would refuse, and John's run decides. The
   rows go in one at a time, which is slower than the one call was; how
@@ -3983,7 +4002,11 @@ because machine 3 stores tiles that way and says so in its manifest.
   A point with no country still gets the text 'nan'. A new output that
   stops half way stays under its name (the stop now says so, and to
   delete it).
-  NUMBERS THAT CHANGE: none - the table is the same to the last digit.
+  NUMBERS THAT CHANGE: under pandas 2, none - the table is the same to
+  the last digit. Under pandas 3, a sum of nine or more columns (a
+  composed column, "add all cohorts", the people of a weight) can
+  differ from main's in the last digit, 2 parts in 10 to the 16th: it
+  is now pandas 2's sum everywhere. Smaller sums do not change.
   In Pro's layer a result that is not a number (a rate with nobody to
   compute it from) is written as no value, NULL, as tools 1b, 7 and 7b
   write it; what the one-call writer put there was not checked. The

@@ -358,6 +358,36 @@ def _tif_paths(folders) -> list[str]:
     return sorted(set(out))
 
 
+def _row_sum(frame, cols):
+    """The sum of `cols` along each row: the columns added ONE AFTER THE
+    OTHER, in the order given, a missing value counting as nothing.
+
+    BACKLOG 551. This was `frame[cols].sum(axis=1)`, three times - a
+    composed column, "add all cohorts", the people of a weight - and
+    what that gives in the last digit is NOT one thing: pandas 2 adds
+    the columns in their order; pandas 3 does that or adds each row in
+    pairs, depending on how the table happens to lie in memory - for
+    the tables the long list made, in order for "add all cohorts" under
+    3.0 and in pairs for everything else. Measured on thirty cohort
+    columns: 2 parts in 10 to the 16th between them. The order is now
+    written here, the one pandas 2 has, so the same folder gives the
+    same sum under every pandas - and no copy of the columns is made to
+    add them.
+
+    Whole numbers have no such order and are left to pandas, which
+    keeps them whole.
+    """
+    cols = list(cols)
+    if not cols or any(frame[c].dtype != np.float64 for c in cols):
+        return frame[cols].sum(axis=1).to_numpy()
+    out = None
+    for c in cols:
+        v = frame[c].to_numpy()
+        v = np.where(np.isnan(v), 0.0, v)
+        out = v if out is None else out + v
+    return out
+
+
 def apply_compose(pts, compose, tag="folder"):
     """COMPOSE: named columns built from existing ones, once, as loaded.
 
@@ -379,7 +409,7 @@ def apply_compose(pts, compose, tag="folder"):
                 f"Cannot build {name!r}: no such column(s) "
                 f"{', '.join(missing)}.")
         if not isinstance(spec, dict):
-            pts[name] = pts[cols].sum(axis=1)
+            pts[name] = _row_sum(pts, cols)
             print(f"[{tag}] {name} = {len(cols)} columns, "
                   f"{pts[name].sum():,.1f} people")
             continue
@@ -487,19 +517,6 @@ def _columns_in_order(frame, cols):
             and ix.step == 1):
         return frame[cols].reset_index(drop=True)
     return pd.DataFrame({c: frame[c] for c in cols}, copy=False)
-
-
-def _row_sum(frame, cols):
-    """`frame[cols].sum(axis=1)` without the copy of those columns: the
-    columns added one after the other, in their order - which is the
-    order pandas adds them in, so the last digit is the same. For the
-    loader's own columns, which hold no missing value: a pixel that is
-    not a finite number never becomes a row."""
-    out = np.zeros(len(frame))
-    for i, c in enumerate(cols):
-        v = np.asarray(frame[c], dtype=float)
-        out = v.copy() if i == 0 else out + v
-    return out
 
 
 def load_folder(folders, compose: dict | None = None,
@@ -1290,7 +1307,7 @@ def folder_to_cells(folders, weight: str | None = None,
             raise ValueError(
                 f"No {weight} columns here. Found: {value_cols[:6]}"
                 f"{' ...' if len(value_cols) > 6 else ''}")
-        pts["_people"] = pts[picked].sum(axis=1)
+        pts["_people"] = _row_sum(pts, picked)
         print(f"[folder] weight '{weight}' = the sum of {len(picked)} "
               f"columns, {pts['_people'].sum():,.0f} people")
         picked_for_record = (weight.lower(), list(picked))

@@ -13,6 +13,13 @@ and holds little more than the finished table. THE TABLE MUST BE THE
 SAME ONE, to the last digit and the last refusal, because every
 published result came through the long list. `_the_long_list` below IS
 that loader, kept here as the thing to compare with.
+
+ONE THING IS NOT COPIED FROM IT: how columns are added along a row.
+The long list left that to pandas (`frame[cols].sum(axis=1)`), and
+pandas 2 and pandas 3 do not add in the same order - the checks of this
+change found it, under pandas 3.1. The loader now adds the columns in
+their own order under every pandas, which is what pandas 2 gives, and
+`_in_order` below says so independently.
 """
 from __future__ import annotations
 
@@ -101,11 +108,21 @@ def _the_long_list(folder, labels=None, keep_zero=False, keep_index=False,
     pts = pts[front + RF.measurement_columns(pts)].reset_index(drop=True)
     if sum_cohorts:
         lab_cols = RF.measurement_columns(pts, derived=(compose or {}))
-        pts["pop"] = pts[lab_cols].sum(axis=1)
+        # pandas 2's sum, written out (see the top of this file)
+        pts["pop"] = (_in_order(pts, lab_cols) if lab_cols
+                      else np.zeros(len(pts)))
         keep = [c for c in ("lon", "lat", "iso3", "gx", "gy")
                 if c in pts.columns]
         pts = pts[keep + ["pop"]]
     return pts
+
+
+def _in_order(frame, cols):
+    """The columns added one after the other, as written."""
+    out = frame[cols[0]].to_numpy().copy()
+    for c in cols[1:]:
+        out = out + frame[c].to_numpy()
+    return out
 
 
 def _quiet(fn, *a, **kw):
@@ -320,22 +337,57 @@ def test_a_raster_with_nothing_in_it_gets_no_column(tmp_path):
     assert "f_15_2026" in pts.columns and "m_15_2026" not in pts.columns
 
 
-def test_adding_the_cohorts_gives_the_same_last_digit(tmp_path):
-    """`sum_cohorts` no longer copies every cohort column to add them.
-    Thirty columns of very different sizes: any other order of adding
-    shows in the last digit, and the comparison is exact."""
-    rng = np.random.default_rng(3)
+def _thirty_cohorts(d, rng):
     for s in "fm":
         for age in range(0, 75, 5):
             a = rng.random((6, 7)) * 10.0 ** rng.integers(-6, 7, (6, 7))
-            _tif(tmp_path / f"bdi_{s}_{age:02d}_2026_CN_100m.tif", 0, 0, a)
+            _tif(d / f"bdi_{s}_{age:02d}_2026_CN_100m.tif", 0, 0, a)
+
+
+def test_columns_are_added_in_their_own_order_under_every_pandas(
+        tmp_path, monkeypatch):
+    """Thirty cohort columns of very different sizes, added three ways:
+    "add all cohorts", a composed column, the people of a weight. Each
+    is the columns added one after the other - not what the installed
+    pandas would make of them, which differs in the last digit between
+    pandas 2, 3.0 and 3.1. BROKEN WITH: any of the three handed back to
+    `frame[cols].sum(axis=1)` (red under pandas 3.1, as the checks of
+    this change were), or the columns added from the last one."""
+    _thirty_cohorts(tmp_path, np.random.default_rng(3))
     wide = _same(tmp_path)
-    assert wide.shape[1] == 3 + 30
+    cols = list(wide.columns[3:])
+    assert len(cols) == 30 and cols == sorted(cols)
+    want = _in_order(wide, cols)
+    assert not np.array_equal(want, _in_order(wide, cols[::-1])), (
+        "the order would not show on these numbers")
     pop = _same(tmp_path, sum_cohorts=True)["pop"].to_numpy()
-    back = np.zeros(len(wide))
-    for c in reversed(wide.columns[3:]):
-        back += wide[c].to_numpy()
-    assert not np.array_equal(pop, back), "the order would not show"
+    assert np.array_equal(pop, want)
+    made = _same(tmp_path, compose={"everyone": cols})["everyone"]
+    assert np.array_equal(made.to_numpy(), want)
+    # the people of a weight are added by the same function
+    real, asked = RF._row_sum, []
+
+    def looking(frame, cols):
+        asked.append(list(cols))
+        return real(frame, cols)
+    monkeypatch.setattr(RF, "_row_sum", looking)
+    _quiet(RF.folder_to_cells, tmp_path, weight="sexes", unit_size=1000.0,
+           epsg=32735)
+    assert asked == [cols]
+
+
+def test_adding_along_a_row_treats_gaps_and_whole_numbers_as_pandas_does():
+    """A missing value counts as nothing; whole numbers stay whole; one
+    column comes back as a copy, not as the column itself."""
+    t = pd.DataFrame({"a": [1.5, np.nan, np.nan], "b": [2.0, 3.0, np.nan],
+                      "i": [1, 2, 3], "j": [10, 20, 30]})
+    assert RF._row_sum(t, ["a", "b"]).tolist() == [3.5, 3.0, 0.0]
+    whole = RF._row_sum(t, ["i", "j"])
+    assert whole.tolist() == [11, 22, 33] and whole.dtype.kind == "i"
+    assert RF._row_sum(t, []).tolist() == [0.0, 0.0, 0.0]
+    one = RF._row_sum(t, ["b"])
+    one[0] = 99.0
+    assert t["b"].tolist()[0] == 2.0
 
 
 # ------------------------------------------------------- and its size
