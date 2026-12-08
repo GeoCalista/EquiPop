@@ -4270,26 +4270,120 @@ def _sr_of(param):
     return val
 
 
-def _write_points(table, man, target, messages):
-    """The results table as a point feature class in the working CRS.
+#: BACKLOG 551: how many rows _write_points hands to Pro at a time.
+_WRITE_BATCH = 100_000
 
-    NumPyArrayToFeatureClass is arcpy's one call for exactly this, and
-    it wants a structured array with an (x, y) field pair.
+
+def _text_width(col):
+    """The longest text a column holds, as it is written (at least 1)."""
+    import pandas as pd
+    if isinstance(col.dtype, pd.CategoricalDtype):
+        codes = np.unique(np.asarray(col.cat.codes))
+        longest = [len(str(col.cat.categories[i])) for i in codes if i >= 0]
+        if (codes < 0).any():
+            longest.append(len(str(float("nan"))))
+        return max(longest + [1])
+    return max([len(str(v)) for v in col] + [1])
+
+
+def _shapefile_names(names):
+    """Field names as a shapefile's table can hold them: the first ten
+    characters, numbered where two names would become one. The one-call
+    writer left the cutting to Pro; a field added by name has to be
+    asked for by the name it gets."""
+    out, used = [], set()
+    for nm in names:
+        cand, i = nm[:10], 0
+        while cand.lower() in used:
+            i += 1
+            cand = nm[:10 - len(str(i))] + str(i)
+        used.add(cand.lower())
+        out.append(cand)
+    return out
+
+
+#: A shapefile's parts cannot be larger than 2 GB each. A point costs
+#: 28 bytes in the .shp; in the .dbf every number is written as text,
+#: 19 characters in a field Pro adds as DOUBLE.
+_SHP_LIMIT = 2 ** 31 - 1
+_SHP_POINT, _DBF_NUMBER = 28, 19
+
+
+def _shapefile_room(target, n, widths, messages):
+    """Refuse a shapefile that cannot hold n points, and say so when
+    its table looks too large - before anything is written."""
+    if not str(target).lower().endswith(".shp"):
+        return
+    if 100 + _SHP_POINT * n > _SHP_LIMIT:
+        raise arcpy.ExecuteError(
+            f"A shapefile cannot hold {n:,} points: its .shp part would "
+            f"be {(100 + _SHP_POINT * n) / 2 ** 30:.1f} GB, and the "
+            "format stops at 2 GB (about 76 million points). Write to a "
+            "feature class in a file geodatabase instead.")
+    table = n * (1 + sum(widths))
+    if table > _SHP_LIMIT:
+        messages.addWarningMessage(
+            f"The shapefile's table (.dbf) will be about "
+            f"{table / 2 ** 30:.1f} GB for {n:,} rows and {len(widths)} "
+            "fields, and the format stops at 2 GB. If the writing "
+            "stops, write to a feature class in a file geodatabase "
+            "instead.")
+
+
+def _point_rows(table, cols, text, x, y, a, b):
+    """Rows a to b of the table as InsertCursor takes them: the point,
+    then each column's value - a text as it stands, a number as a
+    float, and no value (NULL) where the number is not finite."""
+    out = [list(zip(x[a:b].tolist(), y[a:b].tolist()))]
+    for c in cols:
+        part = table[c].iloc[a:b]
+        if c in text:
+            # a missing text goes in as the word it prints as ('nan'),
+            # as the one-call writer put it there
+            out.append([str(v) for v in part.tolist()])
+            continue
+        v = part.to_numpy(dtype=float)
+        values = v.tolist()
+        for i in np.flatnonzero(~np.isfinite(v)).tolist():
+            values[i] = None
+        out.append(values)
+    return zip(*out)
+
+
+def _write_points(table, man, target, messages):
+    """The results table as a NEW point feature class, in the rasters'
+    own projection: tools 3 and 4.
+
+    BACKLOG 551. Until 1.70.0 this made a second copy of the whole
+    table as one array and gave it to arcpy.da.NumPyArrayToFeatureClass
+    in a single call. On John's points over the United Kingdom (8
+    December 2026) that call "returned NULL without setting an
+    exception" - Pro's writer stopped and gave no reason. So the table
+    is written as tools 1b, 7 and 7b write theirs: the feature class is
+    made, its fields are added one by one, and the rows go in through
+    an InsertCursor, _WRITE_BATCH at a time, with no copy of the table.
+    A long write says how far it is; a write that stops says at which
+    row and what Pro said. An output of the name is replaced only when
+    the new one is complete (BACKLOG 541) - this writer deleted it
+    first.
     """
-    import numpy as np
+    import pandas.api.types as pdt
     cols = [c for c in table.columns
             if c not in ("EastWest", "NorthSouth", "CellId")]
-    names = _short_names(cols) if "_short_names" in globals() else {
-        c: c[:31] for c in cols}
+    names = [c[:31] for c in cols]
+    if str(target).lower().endswith(".shp"):
+        short = _shapefile_names(names)
+        cut = [f"{a} -> {b}" for a, b in zip(names, short) if a != b]
+        if cut:
+            messages.addMessage(
+                "A shapefile's field names hold 10 characters, so these "
+                "are cut: " + ", ".join(cut) + ".")
+        names = short
     # NOT EVERY COLUMN IS A NUMBER - iso3 is text in the point table.
     # The QGIS writer has decided per column since 1.43; this one cast
     # the lot to float, which nothing reached while Pro's k box was
     # Required (v1.59.1: the point table is reachable from Pro now).
-    import pandas.api.types as pdt
     text = {c for c in cols if not pdt.is_numeric_dtype(table[c])}
-    dt = [("EastWest", "<f8"), ("NorthSouth", "<f8")]
-    dt += [(names[c], (f"<U{max([len(str(v)) for v in table[c]] + [1])}"
-                       if c in text else "<f8")) for c in cols]
     # WRITE IN THE RASTERS' OWN PROJECTION, as the QGIS door does.
     # BACKLOG 235: the two doors had DRIFTED. The false-northing fix
     # (227) went into the QGIS writer and was never carried here, so
@@ -4303,22 +4397,54 @@ def _write_points(table, man, target, messages):
     src = str(man.get("crs") or "")
     epsg = (int(src.split(":", 1)[1])
             if src.upper().startswith("EPSG:") else work)
-    gx, gy = to_output_crs(table, work, epsg)
-
-    arr = np.empty(len(table), dtype=dt)
-    arr["EastWest"] = np.asarray(gx, dtype=float)
-    arr["NorthSouth"] = np.asarray(gy, dtype=float)
-    for c in cols:
-        arr[names[c]] = (table[c].astype(str).to_numpy() if c in text
-                         else table[c].to_numpy(dtype=float))
-
+    x, y = to_output_crs(table, work, epsg)
     sr = arcpy.SpatialReference(int(epsg)) if epsg else None
-    if arcpy.Exists(target):
-        arcpy.management.Delete(target)
-    arcpy.da.NumPyArrayToFeatureClass(
-        arr, target, ("EastWest", "NorthSouth"), sr)
+    n = len(table)
+    width = {c: _text_width(table[c]) for c in cols if c in text}
+    _shapefile_room(target, n, [width.get(c, _DBF_NUMBER) for c in cols],
+                    messages)
+    said_every = max(_WRITE_BATCH, -(-n // 10 // _WRITE_BATCH)
+                     * _WRITE_BATCH)
+    with _staged_feature_class(target, "POINT", sr, messages) as fc:
+        fields = _names_for(fc, names, messages)
+        _note_step(f"adding {len(fields)} fields to {fc}")
+        for c, f in zip(cols, fields):
+            if c in text:
+                arcpy.management.AddField(fc, f, "TEXT",
+                                          field_length=width[c])
+            else:
+                arcpy.management.AddField(fc, f, "DOUBLE")
+        _note_step(f"writing {n:,} points to {fc}")
+        done = 0
+        try:
+            with arcpy.da.InsertCursor(fc, ["SHAPE@XY"] + fields) as cur:
+                for a in range(0, n, _WRITE_BATCH):
+                    b = min(a + _WRITE_BATCH, n)
+                    for row in _point_rows(table, cols, text, x, y, a, b):
+                        cur.insertRow(row)
+                        done += 1
+                    if b < n and b % said_every == 0:
+                        _note_step(f"{b:,} of {n:,} points written")
+                        messages.addMessage(
+                            f"{b:,} of {n:,} rows written.")
+        except Exception as exc:
+            first = (str(exc).strip().splitlines()
+                     or [exc.__class__.__name__])[0]
+            left = ("" if _same_path(fc, target) else
+                    " The new output was not finished and is removed.")
+            raise arcpy.ExecuteError(
+                f"The writing stopped at row {done + 1:,} of {n:,}: "
+                f"{first}.{left}"
+                + ("" if left else
+                   f" {target} holds the first {done:,} rows only: "
+                   "delete it, and run again."))
     messages.addMessage(
-        f"{len(table):,} rows written to {target}.")
+        f"{n:,} rows written to {target}.")
+
+
+def _same_path(a, b):
+    return (str(a).replace("\\", "/").lower()
+            == str(b).replace("\\", "/").lower())
 
 
 class FolderInventory:
@@ -6615,8 +6741,12 @@ class ContinentalRasters:
             # NO k: the rasters as one point layer, every cohort a
             # field - written where the rasters are, in THEIR OWN CRS,
             # exactly as the QGIS door has written it since 1.43.
-            table = man["points_table"].rename(
-                columns={"lon": "EastWest", "lat": "NorthSouth"})
+            # its two coordinate columns renamed where they stand:
+            # `rename` gave a COPY, one more whole table in memory
+            # (BACKLOG 551)
+            table = man["points_table"]
+            table.columns = [{"lon": "EastWest", "lat": "NorthSouth"}.get(c, c)
+                             for c in table.columns]
             src = str(man.get("crs") or "EPSG:4326")
             code = (int(src.split(":", 1)[1])
                     if src.upper().startswith("EPSG:")

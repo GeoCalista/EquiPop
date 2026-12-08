@@ -402,6 +402,106 @@ def apply_compose(pts, compose, tag="folder"):
     return pts
 
 
+# ------------------------------------------- the table, column by column
+# BACKLOG 551. A pixel's place on the shared lattice as ONE whole number:
+# its row of the lattice times _SPAN, plus its column, each moved by
+# _HALF so that neither is negative. A raster's data pixels come out of
+# numpy row by row, so their numbers are already in rising order, and
+# two rasters' pixels are the same pixel exactly when the numbers are
+# equal.
+_SPAN = 1 << 31
+_HALF = 1 << 30
+
+
+def _data_pixels(arr, nod, keep_zero):
+    """Which pixels of one raster are data: the array with everything
+    else set to 0.0 (IN PLACE - hand over an array of your own), the
+    mask of what was observed, and the rows and columns of the pixels
+    that become rows of the table. Both readings of a raster go
+    through here, so they cannot pick differently."""
+    observed = np.isfinite(arr)
+    if nod is not None:
+        observed &= (arr != nod)
+    # in the array itself, which is this reading's own: a second array
+    # of the raster's size, to hold the same numbers, was the largest
+    # thing in memory while a big raster with few people was read
+    arr[~observed] = 0.0
+    # keep_zero decides ONLY whether an observed zero earns a row.
+    # The default keeps every non-zero pixel, which for a
+    # population raster with no negatives is exactly the old
+    # `arr > 0` - asserted as a bit-identity in the tests, because
+    # every published result came through the old line.
+    pick = observed if keep_zero else (observed & (arr != 0.0))
+    rows, cols = np.nonzero(pick)
+    return arr, observed, rows, cols
+
+
+def _pixel_keys(rows, cols, ox, oy, shape, stem):
+    """The lattice numbers of one raster's data pixels, rising."""
+    if not (-_HALF <= ox and ox + shape[1] < _HALF
+            and -_HALF <= oy and oy + shape[0] < _HALF):
+        raise ValueError(
+            f"{stem} lies {max(abs(ox), abs(oy)):,} pixels from the first "
+            "raster read. That is further apart than one table of "
+            "points can span; load them as separate runs.")
+    return ((rows.astype(np.int64, copy=False) + oy + _HALF) * _SPAN
+            + (cols.astype(np.int64, copy=False) + ox + _HALF))
+
+
+def _merge_keys(union, country, keys, code):
+    """One more raster's pixels into the list of every pixel met so far.
+
+    `union` holds each pixel once, rising; `country` says for each which
+    country's file first held it (-1: none has yet). A pixel met before
+    keeps its country - the first file that names one wins, as the first
+    ROW did when the rows were one long list.
+    """
+    if not keys.size:
+        return union, country
+    if not union.size:
+        return keys, np.full(keys.size, code, dtype=np.int32)
+    if keys.size == union.size and np.array_equal(keys, union):
+        if code >= 0:                    # the usual folder: one footprint
+            country[country < 0] = code
+        return union, country
+    at = np.searchsorted(union, keys)
+    known = np.zeros(keys.size, dtype=bool)
+    inside = at < union.size
+    known[inside] = union[at[inside]] == keys[inside]
+    if code >= 0:
+        hit = at[known]
+        country[hit[country[hit] < 0]] = code
+    if not known.all():
+        new = ~known
+        union = np.insert(union, at[new], keys[new])
+        country = np.insert(country, at[new], np.int32(code))
+    return union, country
+
+
+def _columns_in_order(frame, cols):
+    """`frame[cols]` on a fresh 0..n-1 index. When no row was dropped
+    the columns are handed over as they are: `frame[cols]` and
+    `reset_index` each made another copy of the whole table."""
+    ix = frame.index
+    if not (isinstance(ix, pd.RangeIndex) and ix.start == 0
+            and ix.step == 1):
+        return frame[cols].reset_index(drop=True)
+    return pd.DataFrame({c: frame[c] for c in cols}, copy=False)
+
+
+def _row_sum(frame, cols):
+    """`frame[cols].sum(axis=1)` without the copy of those columns: the
+    columns added one after the other, in their order - which is the
+    order pandas adds them in, so the last digit is the same. For the
+    loader's own columns, which hold no missing value: a pixel that is
+    not a finite number never becomes a row."""
+    out = np.zeros(len(frame))
+    for i, c in enumerate(cols):
+        v = np.asarray(frame[c], dtype=float)
+        out = v.copy() if i == 0 else out + v
+    return out
+
+
 def load_folder(folders, compose: dict | None = None,
                 keep_index: bool = False,
                 convention: str | None = None,
@@ -454,8 +554,23 @@ def load_folder(folders, compose: dict | None = None,
         raise FileNotFoundError(f"No rasters found under {folders}")
 
     ref = None
-    frames, seen = [], {}
+    seen = {}
     man: dict = {"files": {}, "labels": {}, "unparsed": []}
+    # BACKLOG 551. WHAT IS KEPT WHILE THE RASTERS ARE READ. Until
+    # 1.70.0 every data pixel of every raster went into one long list -
+    # its two lattice numbers, its label, its value, its country - and
+    # the list was then turned round into one row per pixel. Measured:
+    # about 160 bytes at the peak for every value, so John's folder over
+    # the United Kingdom (8 December 2026: 631,008,726 values) needed
+    # about 100 GB and stopped inside the turning round. The finished
+    # table needs 8 bytes a value. So the rasters are now read TWICE:
+    # here, to learn which pixels there are (each kept once) and to
+    # check and report every file as before; and below, once the rows
+    # are known, to put each raster's values straight into its column.
+    union = np.empty(0, dtype=np.int64)
+    country = np.empty(0, dtype=np.int32)
+    countries: list = []
+    plan: list = []
 
     for p in paths:
         stem = os.path.splitext(os.path.basename(p))[0]
@@ -577,17 +692,7 @@ def load_folder(folders, compose: dict | None = None,
         # So: OBSERVED is the mask, and what counts as a row is then a
         # question about zeros alone. `nod is None` is handled
         # explicitly rather than relying on `arr != None` broadcasting.
-        observed = np.isfinite(arr)
-        if nod is not None:
-            observed &= (arr != nod)
-        arr = np.where(observed, arr, 0.0)
-        # keep_zero decides ONLY whether an observed zero earns a row.
-        # The default keeps every non-zero pixel, which for a
-        # population raster with no negatives is exactly the old
-        # `arr > 0` - asserted as a bit-identity in the tests, because
-        # every published result came through the old line.
-        pick = observed if keep_zero else (observed & (arr != 0.0))
-        rows, cols = np.nonzero(pick)
+        arr, observed, rows, cols = _data_pixels(arr, nod, keep_zero)
         # SAY WHEN A RASTER IS SIGNED. Silence here is what let the
         # temperature field above come back with the wrong sign. A
         # count cannot be negative, so this is either an exposure
@@ -604,61 +709,124 @@ def load_folder(folders, compose: dict | None = None,
                   "with missing(), or the run will be refused when "
                   "these become a population. If it is a CHANGE or an "
                   "exposure surface, that is what this is for.")
-        gx = cols + int(round(ox))
-        gy = rows + int(round(oy))
-        frames.append(pd.DataFrame({
-            "gx": gx, "gy": gy, "_lab": lab, "_val": arr[rows, cols],
-            # BACKLOG 215, John: "the iso/country identifier should be
-            # ROW and not column". Countries already stacked as rows -
-            # that was right - but the country did not survive to the
-            # point table at all, so it could not be selected on in
-            # QGIS or Pro. It is well defined per point because
-            # countries share no data pixel; categorical so that
-            # eleven million rows cost almost nothing.
-            "_iso": pd.Categorical([fields.get("iso3") or ""]
-                                   * int(rows.size))}))
+        # BACKLOG 215, John: "the iso/country identifier should be
+        # ROW and not column". Countries already stacked as rows -
+        # that was right - but the country did not survive to the
+        # point table at all, so it could not be selected on in
+        # QGIS or Pro. It is well defined per point because
+        # countries share no data pixel; kept as a small whole number
+        # per pixel so that eleven million rows cost almost nothing.
+        iso = fields.get("iso3") or ""
+        code = -1
+        if iso and rows.size:
+            if iso not in countries:
+                countries.append(iso)
+            code = countries.index(iso)
+        keys = _pixel_keys(rows, cols, int(round(ox)), int(round(oy)),
+                           arr.shape, stem)
+        vals = arr[rows, cols]
+        union, country = _merge_keys(union, country, keys, code)
+        plan.append({"path": p, "stem": stem, "label": lab,
+                     "ox": int(round(ox)), "oy": int(round(oy)),
+                     "at": len(plan), "pixels": int(rows.size)})
         man["files"][stem] = {"label": lab, "pixels": int(rows.size),
-                              "total": float(arr[rows, cols].sum()),
+                              "total": float(vals.sum()),
                               "convention": fields["_convention"],
                               "iso3": fields.get("iso3")}
         seen.setdefault(lab, []).append(stem)
         print(f"[folder] {stem}: {rows.size:,} pixels, "
-              f"{arr[rows, cols].sum():,.1f} -> column '{lab}'")
-        del arr
+              f"{vals.sum():,.1f} -> column '{lab}'")
+        del arr, observed, rows, cols, keys, vals
 
-    long = pd.concat(frames, ignore_index=True)
-    del frames
+    # ONE ROW PER PIXEL, in the order the long list's turning round
+    # gave them: by gx, and within one gx by gy.
+    n = int(union.size)
+    gy = union // _SPAN - _HALF
+    gx = union % _SPAN - _HALF
+    order = np.lexsort((gy, gx))
+    gx, gy = gx[order], gy[order]
+    row_of = np.empty(n, dtype=np.int64)
+    row_of[order] = np.arange(n, dtype=np.int64)
+    country = country[order]
+    del order
 
-    # THE SAFETY NET. Two files sharing a LABEL claim to be the same
-    # cohort on different ground, so they must never both hold data at
-    # one pixel - if they do, a straight merge double-counts.
-    dup = long.duplicated(subset=["gx", "gy", "_lab"], keep=False)
-    if dup.any():
-        bad = long.loc[dup, "_lab"].unique()[:3]
+    # A COLUMN FOR EVERY LABEL THAT HOLDS A PIXEL, in the labels' order,
+    # with a real 0.0 wherever its rasters had nothing (John: KEEP THE
+    # ZEROS). A label whose rasters are empty gets none, as before.
+    wanted = sorted({e["label"] for e in plan if e["pixels"]})
+    if len(plan) > 1:
+        print(f"[folder] {n:,} points. Filling {len(wanted)} column(s): "
+              "each raster is read once more.")
+    data = {"gx": gx, "gy": gy}
+    twice, twice_in = 0, []
+    for lab in wanted:
+        files = [e for e in plan if e["label"] == lab and e["pixels"]]
+        col = np.zeros(n)
+        # THE SAFETY NET. Two files sharing a LABEL claim to be the same
+        # cohort on different ground, so they must never both hold data
+        # at one pixel - if they do, a straight merge double-counts.
+        # Counted for the label's own rasters only, one label at a time.
+        shared = len(files) > 1
+        if shared:
+            times = np.zeros(n, dtype=np.int32)
+            first = np.full(n, -1, dtype=np.int32)
+            earliest = None
+        for e in files:
+            with rasterio.open(e["path"]) as r:
+                arr, _, rows, cols = _data_pixels(
+                    r.read(1).astype("float64"), r.nodata, keep_zero)
+            if int(rows.size) != e["pixels"]:
+                raise ValueError(
+                    f"{e['stem']} changed while the folder was being "
+                    f"read: {e['pixels']:,} data pixels at first, "
+                    f"{int(rows.size):,} now. Run again when nothing "
+                    "else is writing to the folder.")
+            keys = _pixel_keys(rows, cols, e["ox"], e["oy"], arr.shape,
+                               e["stem"])
+            at = (row_of if keys.size == n and np.array_equal(keys, union)
+                  else row_of[np.searchsorted(union, keys)])
+            if shared:
+                again = times[at] > 0
+                if again.any():
+                    was = int(first[at[again]].min())
+                    earliest = was if earliest is None else min(earliest,
+                                                                was)
+                first[at[~again]] = e["at"]
+                times[at] += 1
+                del again
+            col[at] = arr[rows, cols]
+            del arr, rows, cols, keys, at
+        if shared and earliest is not None:
+            twice += int(times[times > 1].sum())
+            twice_in.append((earliest, lab))
+        data[lab] = col
+    if twice:
+        bad = [lab for _, lab in sorted(twice_in)][:3]
         raise ValueError(
-            f"{int(dup.sum()):,} pixels carry data in TWO rasters sharing "
+            f"{twice:,} pixels carry data in TWO rasters sharing "
             f"a label ({', '.join(map(str, bad))}). They overlap on the "
             "same ground, so they are not different geographies and "
             "cannot simply be concatenated - give them distinct labels, "
             "or clip them first.")
+    del union, row_of
 
-    # the country per point, before `long` is released
-    iso = (long.loc[long["_iso"].astype(str) != "", ["gx", "gy", "_iso"]]
-           .drop_duplicates(subset=["gx", "gy"]))
-
-    pts = (long.pivot(index=["gx", "gy"], columns="_lab", values="_val")
-           .fillna(0.0)                    # John: KEEP THE ZEROS
-           .reset_index())
-    pts.columns.name = None
-    del long
-
-    if len(iso):
-        pts = pts.merge(iso, on=["gx", "gy"], how="left")
-        # A MERGE DROPS THE CATEGORICAL back to object/str, which
-        # quietly undoes the whole reason for using one - a
-        # continental run is tens of millions of rows. Restore it,
-        # and let the test that measures it keep us honest.
-        pts["iso3"] = pts.pop("_iso").astype("category")
+    pts = pd.DataFrame(data, copy=False)
+    del data
+    if (country >= 0).any():
+        # the country per point: categorical, because a continental
+        # run is tens of millions of rows and a plain string column
+        # would be hundreds of megabytes - the test that measures it
+        # keeps us honest. Only the countries that hold a point are
+        # categories, in their alphabetical order, as before.
+        used = sorted({countries[i]
+                       for i in np.unique(country[country >= 0])})
+        to = np.full(len(countries) + 1, -1, dtype=np.int32)
+        for i, name in enumerate(countries):
+            if name in used:
+                to[i] = used.index(name)
+        pts["iso3"] = pd.Categorical.from_codes(to[country],
+                                                categories=used)
+    del country
 
     # COMPOSE: named sums of existing columns, e.g. "everyone under
     # five" = f_00 + f_01 + m_00 + m_01. Machine 4 needs these and so
@@ -678,8 +846,12 @@ def load_folder(folders, compose: dict | None = None,
     # everywhere when keep_zero let it in, which makes this a correct
     # no-op rather than one that eats data.
     if not keep_zero and measure_cols:
-        vals = pts[measure_cols].to_numpy()
-        pts = pts.loc[(vals != 0.0).any(axis=1)].copy()
+        some = np.zeros(len(pts), dtype=bool)
+        for c in measure_cols:           # column by column: no copy of
+            some |= (pts[c].to_numpy() != 0.0)        # the whole table
+        if not some.all():
+            pts = pts.loc[some].copy()
+        del some
 
     pts["lon"] = ref["c"] + (pts["gx"] + 0.5) * ref["a"]
     pts["lat"] = ref["f"] + (pts["gy"] + 0.5) * ref["e"]
@@ -691,7 +863,7 @@ def load_folder(folders, compose: dict | None = None,
     if keep_index:
         front += ["gx", "gy"]
     cols = front + measurement_columns(pts)
-    pts = pts[cols].reset_index(drop=True)
+    pts = _columns_in_order(pts, cols)
 
     if sum_cohorts:
         # NAME THE MEASUREMENTS, do not exclude the rest. This said
@@ -717,7 +889,7 @@ def load_folder(folders, compose: dict | None = None,
                 "together would count everybody twice. Choose one set: "
                 "either keep only the t_ files, or keep only the f_ and "
                 "m_ files, and point this at that folder.")
-        pts["pop"] = pts[lab_cols].sum(axis=1)
+        pts["pop"] = _row_sum(pts, lab_cols)
         # KEEP WHATEVER IDENTIFIES A POINT, including the lattice
         # indices when the caller asked for them. Dropping gx and gy
         # here meant the sum option and the exact lattice join could

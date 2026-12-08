@@ -130,7 +130,7 @@ def _pro(folder, tmp_path, **vals):
     msg = AC._Messages()
     tool.execute(AC._params(tool, folder=folder, k="5000", unit=1000.0,
                             out=out, **vals), msg)
-    return state["written"][out]["table"], " ".join(msg.log)
+    return AC.points_written(state, out)["table"], " ".join(msg.log)
 
 
 def test_pro_runs_rates_alone(folder, tmp_path):

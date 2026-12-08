@@ -169,6 +169,14 @@ box (under Advanced) left blank, a folder holding every age band of
 women and men for one year is taken as EVERYBODY, and the messages say
 so; any other folder asks you to choose.
 
+With the neighbourhood sizes left blank the tool gives the points
+themselves, every cohort a field. Since 1.70.0 a folder the size of a
+country goes through: the rasters are read twice (the messages say so),
+the layer is written 100,000 rows at a time, and a long write reports
+how far it is. Give the output a place in a file geodatabase. A
+shapefile cuts field names to 10 characters (the messages say which)
+and stops at 2 GB, which is about 76 million points.
+
 **Rates and life expectancy (machine 4, v1.60.0).** *Spatial
 Demographic Analysis* has a box for life expectancy at 60, TFR, CBR
 and CDR. They are MODEL-BASED: each neighbourhood's age pyramid is

@@ -30,7 +30,8 @@ rasterio = pytest.importorskip("rasterio")
 from rasterio.transform import from_origin            # noqa: E402
 
 from test_arcgis_stub import (_install_fake_arcpy,     # noqa: E402
-                              _load_pyt, _Messages)
+                              _load_pyt, _Messages,
+                              points_written)
 from equipop.doors.demography import BAND_STARTS, INDICES  # noqa: E402
 
 import pandas as pd                                    # noqa: E402
@@ -139,8 +140,7 @@ def test_machine_3_runs_and_writes(folder, tmp_path):
     msg = _Messages()
     tool.execute(_params(tool, folder=folder, k="500", unit=1000.0,
                          weight="sexes", out=out), msg)
-    assert str(out) in state.get("written", {}), msg.log[-6:]
-    got = state["written"][str(out)]["table"]
+    got = points_written(state, out)["table"]
     assert len(got) > 0
     assert any(c.startswith("N_500") for c in got.columns)
 
@@ -152,9 +152,8 @@ def test_machine_3_writes_in_the_rasters_own_projection(folder, tmp_path):
     out = str(tmp_path / "crs.shp")
     tool.execute(_params(tool, folder=folder, k="500", unit=1000.0,
                          weight="sexes", out=out), _Messages())
-    w = state["written"][str(out)]
-    assert w["xy"] == ("EastWest", "NorthSouth")
-    e = w["table"]["EastWest"].to_numpy(float)
+    w = points_written(state, out)
+    e = w["table"]["SHAPE@X"].to_numpy(float)
     assert -180 < e.min() and e.max() < 180, (
         "coordinates look like metres; the layer should be in the "
         "rasters' own geographic CRS")
@@ -168,7 +167,7 @@ def test_machine_4_runs_one_index(folder, tmp_path):
     tool.execute(_params(tool, folder=folder,
                          indices="Child-woman ratio", k="500",
                          unit=1000.0, out=out), msg)
-    got = state["written"][str(out)]["table"]
+    got = points_written(state, out)["table"]
     assert any(c.startswith("cwr_500") for c in got.columns), \
         list(got.columns)
 
@@ -180,7 +179,7 @@ def test_machine_4_runs_several_in_one_pass(folder, tmp_path):
     tool.execute(_params(tool, folder=folder,
                          indices="Child-woman ratio;Ageing index",
                          k="500", unit=1000.0, out=out), msg)
-    got = state["written"][str(out)]["table"]
+    got = points_written(state, out)["table"]
     assert any(c.startswith("cwr_500") for c in got.columns)
     assert any(c.startswith("age_500") for c in got.columns)
     said = " ".join(msg.log)
@@ -344,10 +343,10 @@ def test_machine_3_gives_the_points_when_k_is_blank(folder, tmp_path):
     msg = _Messages()
     tool.execute(_params(tool, folder=folder, k="", unit=1000.0, out=out),
                  msg)
-    w = state["written"][out]
+    w = points_written(state, out)
     t = w["table"]
-    assert w["xy"] == ("EastWest", "NorthSouth")
-    assert -180 < t["EastWest"].min() and t["EastWest"].max() < 180
+    assert -180 < t["SHAPE@X"].min() and t["SHAPE@X"].max() < 180
+    assert -90 < t["SHAPE@Y"].min() and t["SHAPE@Y"].max() < 90
     assert {"f_00_2026", "m_90_2026"} <= set(t.columns)
     assert not any(c.startswith("N_") for c in t.columns)
     assert w["sr"] is not None and w["sr"].factoryCode == 4326
@@ -391,5 +390,5 @@ def test_the_join_is_reached_through_the_point_table(folder, tmp_path):
     tool.execute(_params(tool, folder=folder, k="", unit=1000.0,
                          joinlayer="shops", joinname="shops", out=out),
                  msg)
-    t = state["written"][out]["table"]
+    t = points_written(state, out)["table"]
     assert "shops" in t.columns and t["shops"].sum() == 2, msg.log[-4:]

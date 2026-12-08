@@ -224,7 +224,7 @@ def test_pro_reads_cell_when_asked(border, tmp_path):
                             rateref="The country of the neighbourhood's "
                                     "cell", k="3000", unit=1000.0,
                             out=out), AC._Messages())
-    got = state["written"][out]["table"]
+    got = AC.points_written(state, out)["table"]
     assert np.allclose(np.sort(got["TFR_3000"].dropna()),
                        np.sort(cell["TFR_3000"].dropna()))
     assert not np.allclose(np.sort(got["TFR_3000"].dropna()),
@@ -279,7 +279,7 @@ def test_pro_machine_4_tiled_gives_the_in_memory_answers(border, tmp_path):
                             k="3000", unit=1000.0, tiles=tiles, out=out),
                  AC._Messages())
     assert any(f.endswith(".parquet") for f in os.listdir(tiles))
-    got = state["written"][out]["table"]
+    got = AC.points_written(state, out)["table"]
     for c in ("TFR_3000", "CDR_3000"):
         assert np.allclose(np.sort(got[c].dropna()),
                            np.sort(own[c].dropna())), c
