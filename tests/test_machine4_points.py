@@ -225,8 +225,8 @@ def test_pro_takes_machine_3s_point_layer(made, tmp_path, how):
                             "woman ratio", rates="Life expectancy at 60",
                             k="3000", unit=1000.0, out=out_b),
                  AC._Messages())
-    a = state["written"][out_a]["table"].sort_values("cwr_3000")
-    b = state["written"][out_b]["table"].sort_values("cwr_3000")
+    a = AC.points_written(state, out_a)["table"].sort_values("cwr_3000")
+    b = AC.points_written(state, out_b)["table"].sort_values("cwr_3000")
     assert np.allclose(a["cwr_3000"], b["cwr_3000"])
     assert np.allclose(a["e60_3000"], b["e60_3000"], equal_nan=True)
 

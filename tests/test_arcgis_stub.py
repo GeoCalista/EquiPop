@@ -53,6 +53,17 @@ def table_key(path):
     return re.sub(r"[\\/]+", "/", str(path))
 
 
+def points_written(state, out):
+    """What tools 3 and 4 wrote to a NEW point feature class: its table
+    - the fields, and the points as SHAPE@X and SHAPE@Y - and its
+    spatial reference. Since 1.70.0 (BACKLOG 551) they write it row by
+    row, as tools 1b, 7 and 7b write theirs, so it is filed where
+    CreateFeatureclass files a feature class."""
+    key = table_key(out)
+    return {"table": state["created"][key],
+            "sr": state.get("created_sr", {}).get(key)}
+
+
 def _install_fake_arcpy(table: pd.DataFrame):
     arcpy = types.ModuleType("arcpy")
     da = types.ModuleType("arcpy.da")
@@ -753,13 +764,13 @@ def _install_fake_arcpy(table: pd.DataFrame):
             # number is refused. state["fail_insert_at"] = n makes the
             # n-th insert of a run fail.
             self.live = self.key not in state.get("field_types", {})
+            self.count = 0
             if self.live:
                 have = list(_tab().columns) + ["SHAPE@XY"]
                 missing = [f for f in self.fields if f not in have]
                 if missing:
                     raise RuntimeError(
                         f"Cannot find field {missing[0]!r}")
-                self.count = 0
                 return
             types_ = state["field_types"][self.key]
             missing = [f for f in self.fields if f not in types_]
@@ -800,6 +811,14 @@ def _install_fake_arcpy(table: pd.DataFrame):
         def insertRow(self, row):
             if self.live:
                 return self._insert_live(row)
+            # v1.70.0, BACKLOG 551: state["fail_insert_at"] = n makes
+            # the n-th insert into a NEW feature class fail too - the
+            # rows before it are in the table, as in arcpy.
+            self.count += 1
+            if state.get("fail_insert_at") == self.count:
+                raise RuntimeError(
+                    "ERROR 999999: Something unexpected caused the "
+                    "tool to fail.")
             for f, v in zip(self.fields, row):
                 ftype, length = state["field_types"][self.key][f]
                 if v is None:

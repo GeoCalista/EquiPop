@@ -34,6 +34,9 @@ from qgis.PyQt.QtCore import QMetaType
 
 from .base import EquipopAlgorithm
 
+#: BACKLOG 551: how many rows _write turns into features at a time.
+_WRITE_BATCH = 100_000
+
 #: v1.47.11, BACKLOG 298. How much of a feature a cell has to hold.
 #: Order fixed: the DEFAULT is "each class once", John's ruling.
 JOIN_MODES = [
@@ -235,8 +238,12 @@ class ContinentalRasters(EquipopAlgorithm):
                 man["points_table"] = to_long(man["points_table"])
                 ch.info("Long shape: one row per point per cohort, "
                         "with the cohort named in its own column.")
-            table = man["points_table"].rename(
-                columns={"lon": "EastWest", "lat": "NorthSouth"})
+            # its two coordinate columns renamed where they stand:
+            # `rename` gave a COPY, one more whole table in memory
+            # (BACKLOG 551)
+            table = man["points_table"]
+            table.columns = [{"lon": "EastWest", "lat": "NorthSouth"}.get(c, c)
+                             for c in table.columns]
             # STAMP THE FOLDER'S OWN CRS, not 4326. The points-only
             # path wrote 4326 whatever the rasters were, so a folder
             # of GHSL Mollweide or UTM produced a layer labelled with
@@ -571,6 +578,7 @@ class ContinentalRasters(EquipopAlgorithm):
         # cast the lot to float - the third place in the codebase to
         # assume that anything which is not a coordinate is a
         # measurement. Decide per column instead of per position.
+        import numpy as np
         import pandas.api.types as pdt
         text_cols = {c for c in cols
                      if not pdt.is_numeric_dtype(table[c])}
@@ -615,22 +623,29 @@ class ContinentalRasters(EquipopAlgorithm):
             raise QgsProcessingException(
                 "Nowhere to write the results to.")
 
-        e = list(gx)
-        n = list(gy)
-        ids = (table["CellId"].tolist() if "CellId" in table.columns
-               else list(range(len(table))))
-        block = [table[c].tolist() for c in cols]
-        for i in range(len(table)):
-            if feedback.isCanceled():
-                break
-            f = QgsFeature(fields)
-            f.setGeometry(QgsGeometry.fromPointXY(
-                QgsPointXY(float(e[i]), float(n[i]))))
-            f.setAttributes(
-                [int(ids[i])]
-                + [(str(col[i]) if c in text_cols else float(col[i]))
-                   for c, col in zip(cols, block)])
-            sink.addFeature(f)
+        # BACKLOG 551: _WRITE_BATCH rows at a time. The whole table as
+        # Python lists - every number an object of its own - was four
+        # times the table again, at the size of a country.
+        total = len(table)
+        has_id = "CellId" in table.columns
+        for a in range(0, total, _WRITE_BATCH):
+            b = min(a + _WRITE_BATCH, total)
+            e = np.asarray(gx[a:b], dtype=float).tolist()
+            n = np.asarray(gy[a:b], dtype=float).tolist()
+            ids = (table["CellId"].iloc[a:b].tolist() if has_id
+                   else list(range(a, b)))
+            block = [table[c].iloc[a:b].tolist() for c in cols]
+            for i in range(b - a):
+                if feedback.isCanceled():
+                    return dest
+                f = QgsFeature(fields)
+                f.setGeometry(QgsGeometry.fromPointXY(
+                    QgsPointXY(e[i], n[i])))
+                f.setAttributes(
+                    [int(ids[i])]
+                    + [(str(col[i]) if c in text_cols else float(col[i]))
+                       for c, col in zip(cols, block)])
+                sink.addFeature(f)
         return dest
 
 

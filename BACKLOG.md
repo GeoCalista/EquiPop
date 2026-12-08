@@ -56,6 +56,13 @@ evening he ran it, and it was not what he had asked for: the merge of
 point layers, tool 3d (549), followed at once, also ahead of the queue.
 What becomes of tool 3c is item 13.*
 
+*8 December 2026: tool 3 at the size of a country (551) was done ahead
+of this queue at John's word - two runs over the United Kingdom had
+stopped in Pro that evening, and he wrote "Tool 3 first :)". The same
+evening he brought a paper for the future, central place theory
+measured in people (552); it is recorded below and is NOT in this
+queue.*
+
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
    5 December 2026: "let us use the UN definition"), beside the total
@@ -3810,6 +3817,207 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 552 | AN IDEA FOR A PAPER, NOT A PLAN - JOHN, 8 DECEMBER 2026; NOT TO
+  BE BUILT UNTIL IT HAS BEEN DISCUSSED | CENTRAL PLACE THEORY, MEASURED
+  IN PEOPLE. John: "If we have people (and we do) in rasters and points
+  - and we have the distribution of services (OSM for instance) - we
+  would be able to test how this works currently using equipop."
+  THREE THINGS HE DECIDED THE SAME EVENING: it is "a paper for the
+  future"; it is "possibly a code to run rather than a GIS
+  integration" - a script on the engine, not a tool in Pro or QGIS; and
+  the SERVICES ESTIMATE k AND THE HALF-LIFE, we do not set them ("it
+  would be super interesting to let the services estimate the k, and
+  half-life").
+  THE TAKE. Christaller's plain has people spread evenly, which no
+  country has; that is why the theory tests badly in metres. A
+  k-neighbourhood measures distance in people, and counted in people
+  the population is even by construction. The theory's two quantities
+  are then tool 1's own outputs: the THRESHOLD is k, the number of
+  people passed before the first outlet of a service appears, and the
+  RANGE is Dist_k, the metres at that k.
+  WHAT TODAY'S TOOLS ALREADY DO. Tool 3d puts people and OpenStreetMap's
+  places in one layer and tool 1 counts a service among each point's k
+  nearest people. Checked on Gridby, workers and workplaces merged: 92.2%
+  of the homes have a job among their 50 nearest people, 98.2% at k =
+  100, all of them at k = 400.
+  WHAT COULD BE TESTED. (1) One service has about the same threshold in
+  city and countryside while the metres differ many times over. (2)
+  Services sort into steps, and the steps stand in a ratio near 3, 4 or
+  7. (3) Where a high-order service is, the lower ones are too. (4)
+  Where people are too sparse to fill the threshold within the range,
+  the service is missing. The yardstick for all four is the same number
+  of outlets dropped at random among the people: services always follow
+  people, and the theory claims more - even spacing, and several
+  services at the same centres.
+  K WITHOUT ANY CLUSTERING. The three principles differ in how many
+  higher-order places share one lower-order place: three (K = 3), two (K
+  = 4), one (K = 7), so K = 1 + 6/S. Send every person to the nearest
+  outlet of a lower service and of a higher one (tool 7's
+  nearest-destination assignment; not yet run for this), and for each
+  lower outlet take its people's shares p over the higher outlets: S =
+  1 / sum(p squared). On real ground S is continuous, mapped, and K is
+  read from it only loosely.
+  JOHN'S SELF-ORGANISATION, AS THE PREDICTION. His chapter with Aura
+  Reggiani and Laurie Schintler - "Hierarchy, central place theory and
+  computational modelling", chapter 26 of the Handbook on Entropy,
+  Complexity and Spatial Dynamics (Edward Elgar); read here as the
+  draft of October 2017 - moved 1.2 million phones, on a 100 m grid,
+  towards each other in EquiPop itself: every location to the
+  decay-weighted centre of gravity of its k nearest phones, 20 rounds,
+  an exponential decay with its half-life at the phones' median hourly
+  distance (417 m). k is the threshold; the half-life is what makes the
+  range - a remote group that cannot gather k within reach stays where
+  it is and drops out; a place that has gathered k is its own k nearest
+  and stops by itself. The areas the phones came from, dissolved by the
+  centre they ended in, are the market areas. With people in place of
+  phones and services to compare with: run it over a grid of k and
+  half-life, and for each service find the pair at which the centres
+  that reach k match its outlets best. That pair is the service's
+  threshold and range. (Equation 2a divides by k as printed; read here
+  as divided by the decayed count. John to confirm.)
+  DIFFERENT FROM THE PHONES. The phones were where people are over 24
+  hours; WorldPop is where they sleep, so in a large city the centre
+  found from residents may sit beside the real one. The chapter doubled
+  k (6,250 to 100,000), and doubling cannot tell 3 from 4: the ladder
+  must be finer. Sweden's municipal reform of 1962 to 1974 and Estonia
+  in the 1930s were laid out on the theory (the chapter says so), and
+  both are laboratories in the application - places where the measure
+  should find the pattern.
+  LIMITS TO SAY FIRST. OpenStreetMap is uneven by service and by
+  country - pick well-mapped services and check one against a register.
+  Schools and clinics are placed by population norms and fit by design;
+  private services are the test. People also settle near services, so
+  agreement shows a system that is consistent, not what caused what.
+  The engine has k, decay and a half-life (tool 1); the loop and
+  keeping everyone's origin would be new. NOTHING IS BUILT.
+
+- 551 | BUILT 8 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3 AT
+  THE SIZE OF A COUNTRY: THE READING AND THE WRITING. John ran tool 3 in
+  Pro on rasters over the United Kingdom, the k box empty, twice that
+  evening. The first run stopped in the reading: "Unable to allocate
+  4.70 GiB for an array with shape (631008726,) and data type int64".
+  The second, on less, got through the reading and stopped in the
+  writing: "SystemError: <built-in function NumPyArrayToFeatureClass>
+  returned NULL without setting an exception".
+  WHAT THE READING DID. Every data pixel of every raster went into ONE
+  LONG LIST - its two lattice numbers, its label, its value, its
+  country - and the list was turned round into one row per pixel.
+  Measured on test rasters: 160 bytes held for every value at the peak
+  (240 for a single raster). His 631,008,726 values needed about 100
+  GB. The finished table needs 8 bytes a value.
+  WHAT IT DOES NOW. The rasters are read TWICE: once to learn which
+  pixels there are - each kept once, as one whole number - and to check
+  and report every file as before; once more, when the rows are known,
+  to put each raster's values straight into its column. The run says
+  so ("each raster is read once more"). While one raster is read, the
+  pixels that hold nothing are set to zero in the array itself and not
+  in a second array of the raster's size. After the reading, three more
+  copies of the whole table are gone: the rows that are zero everywhere
+  are looked for column by column, the columns are put in their order
+  without a copy, and "add all cohorts" adds them one after the other.
+  THE TABLE IS THE SAME ONE. Compared with the loader on main itself -
+  not with a copy of it - on 1,011 folders: the three real rasters with
+  every option, 400 random folders (different footprints, negative
+  lattice numbers, several countries on one pixel, points with no
+  country, signed values, NaN, rasters with nothing in them, labels
+  given by hand) and 600 with shared labels. 0 differ, under pandas
+  2.2, 3.0 and 3.1: the same rows in the same order, the same last
+  digit, the same manifest, the same printed lines, and the 206
+  refusals of an overlap word for word - their count of rows and the
+  order the labels are named in.
+  ONE THING WAS NOT THE SAME, AND IS NOW WRITTEN DOWN: HOW COLUMNS ARE
+  ADDED ALONG A ROW. The checks of the pull request, under pandas 3.1.2,
+  went red on thirty cohort columns added by "add all cohorts": the
+  last digit differed, 2 parts in 10 to the 16th. The long list left
+  the adding to pandas (`frame[cols].sum(axis=1)`, in three places: a
+  composed column, "add all cohorts", the people of a weight), and
+  pandas does not add in one order: pandas 2 adds the columns one after
+  the other; pandas 3 does that or adds each row in pairs, depending on
+  how the table lies in memory - for the tables the long list made, in
+  order for "add all cohorts" under 3.0 and in pairs for the rest, and
+  in pairs for all three under 3.1. So THE SAME FOLDER GAVE A
+  DIFFERENT LAST DIGIT UNDER DIFFERENT PANDAS, before this change too.
+  All three now add the columns one after the other, in their order,
+  under every pandas: what pandas 2 gives. Checked under 2.2, 2.3, 3.0
+  and 3.1.
+  MEASURED AFTER. 20 rasters of a million pixels: 3,175 MB before, 380
+  MB now, and 2 s where it took 17. 40 rasters of 490,000: 3,092 MB,
+  now 334. One raster of 20 million pixels: 4,799 MB, now 1,856. A
+  folder made for the purpose - 40 rasters of 6,000 by 6,000 pixels,
+  one pixel in ten holding people, 144,028,200 values - became
+  3,600,705 points with 45 columns in 55 s at a peak of 2.1 GB; the
+  long list would have needed 21.5 GB. The
+  people in the files and in the table: 1,440,439,146.925 both. By the
+  same measure John's folder needs about 10 GB (an estimate: his
+  rasters were not here).
+  WHAT THE WRITING DID, AND DOES. Pro's door made a second copy of the
+  whole table as one array and gave it to NumPyArrayToFeatureClass in a
+  single call; why that call stopped is NOT KNOWN - Pro gave no reason.
+  It now writes as tools 1b, 7 and 7b do: a new feature class, its
+  fields added one by one (a number DOUBLE, a text TEXT of its own
+  length), the rows through an InsertCursor 100,000 at a time, with no
+  copy of the table. A long write says how far it is, about ten times.
+  A write that stops says at which row, and what Pro said. An output of
+  the name is replaced only when the new one is complete (541's rule;
+  this writer deleted it first). A SHAPEFILE gets its ten-character
+  names from the door, which says which were cut (MaxDistance ->
+  MaxDistanc) - a field added by name has to be asked for by the name
+  it gets; more than about 76 million points are refused before
+  anything is written (28 bytes a point, and the format stops at 2 GB);
+  a table (.dbf) that looks larger than 2 GB is warned about, not
+  refused, because its size is an estimate. The QGIS door turned the
+  whole table into Python lists before its first feature - four times
+  the table again - and now takes 100,000 rows at a time; the same
+  features, the same ids. Both doors rename the two coordinate columns
+  where they stand and no longer copy the table to do it.
+  TESTS. tests/test_folder_at_country_size.py keeps the long list as
+  the thing to compare with: the real fixture with eight sets of
+  options, 150 random folders, 120 folders with shared labels, the
+  first country on a pixel, a file with no country, a raster with
+  nothing in it, thirty cohorts added to the last digit, the bytes held
+  for each value (11 now, 134 for the long list under that measure,
+  the limit 30), and the two new refusals. tests/test_pro_point_writer.py:
+  the layer against the loader's own table, batches against one batch,
+  the reports, no value for a number that is not one, the width of a
+  text, a shapefile's names and limits, a write that stops, an earlier
+  output kept, the door writing from the loader's own table.
+  tests/test_qgis_continental.py: batches give the same layer, and the
+  same for the table. BROKEN ON PURPOSE, 49 ways - 18 in the loader, 7
+  in the adding along a row, 19 in Pro's writer, 5 in QGIS's - and 48
+  went red. The 49th, "add all cohorts" handed back to pandas, gives
+  the same digits wherever it was tried (pandas 2.2, 3.0, 3.1), because
+  the new table lies a column at a time and pandas then adds in order
+  too; the test pins the result, which is what matters. Not counted: a
+  50th, forgetting which raster was first on a pixel, cannot change
+  the refusal it serves.
+  NOT IN IT, AND KNOWN. PRO ITSELF RAN NONE OF THIS HERE: its stand-in
+  keeps what a geodatabase would refuse, and John's run decides. The
+  rows go in one at a time, which is slower than the one call was; how
+  much in Pro is not measured. ONE raster is still read whole: a single
+  very fine raster holds 85 bytes a data pixel while it is read, and
+  one point per pixel of a 20 m raster of a country is hundreds of
+  millions of points - aggregate or clip it first. The rasters are read
+  twice, so a folder on a slow disk takes longer to read than before.
+  A point with no country still gets the text 'nan'. A new output that
+  stops half way stays under its name (the stop now says so, and to
+  delete it).
+  NUMBERS THAT CHANGE: under pandas 2, none - the table is the same to
+  the last digit. Under pandas 3, a sum of nine or more columns (a
+  composed column, "add all cohorts", the people of a weight) can
+  differ from main's in the last digit, 2 parts in 10 to the 16th: it
+  is now pandas 2's sum everywhere. Smaller sums do not change.
+  In Pro's layer a result that is not a number (a rate with nobody to
+  compute it from) is written as no value, NULL, as tools 1b, 7 and 7b
+  write it; what the one-call writer put there was not checked. The
+  points' positions are the geometry and not two more fields
+  (EastWest, NorthSouth); as far as is known the one-call writer did
+  not write them as fields either - to be looked at in John's layer.
+  RUNS THAT NOW STOP: a raster that changes between the two readings
+  ("changed while the folder was being read"); rasters more than
+  1,073,741,824 pixels apart, which one table cannot number; in Pro, a
+  shapefile asked to hold more than about 76 million points. Two runs
+  that stopped - John's - should now go through.
 
 - 550 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3d
   READ A GEOPACKAGE'S LAYERS IN PRO AS 'main' AND 'main'. John's first

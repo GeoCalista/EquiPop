@@ -465,3 +465,49 @@ def test_8_no_value_field_says_it_is_counting_not_weighing():
     alg, fb = _alg(), _Feedback()
     alg.processAlgorithm(p, {}, fb)
     assert "COUNTS classes rather than weighing" in " ".join(fb.lines)
+
+
+# ===== BACKLOG 551 - the writer in batches ==============================
+def test_the_points_written_in_batches_are_the_same_layer():
+    """The writer turned the whole table into Python lists before the
+    first feature - four times the table again, at the size of a
+    country. It now takes _WRITE_BATCH rows at a time: every row, once,
+    in the same order, with the same ids.
+
+    BROKEN WITH: the last, shorter batch left out; every batch given
+    the first batch's rows; the ids started again in every batch."""
+    from equipop_qgis import alg_continental as Q
+
+    def layer(batch):
+        was = Q._WRITE_BATCH
+        Q._WRITE_BATCH = batch
+        try:
+            alg, fb = _alg(), _Feedback()
+            params = _params(k="")
+            alg.processAlgorithm(params, {}, fb)
+        finally:
+            Q._WRITE_BATCH = was
+        sink = params["_sinks"]["OUTPUT"]
+        return [(f.geometry().asPoint().x(), f.geometry().asPoint().y(),
+                 *f.attributes()) for f in sink.features]
+
+    whole, parts = layer(10 ** 9), layer(7_001)
+    assert len(whole) > 3 * 7_001 and len(whole) % 7_001
+    assert parts == whole
+    assert [row[2] for row in parts] == list(range(len(parts)))
+
+
+def test_the_door_writes_the_loaders_own_table_not_a_copy():
+    """`rename` gave the door a copy of the whole table to write from
+    (BACKLOG 551). BROKEN WITH: the two coordinate columns renamed
+    with `rename`."""
+    alg, fb, seen = _alg(), _Feedback(), {}
+    real = alg._write
+
+    def looking(table, man, *a, **kw):
+        seen["own"] = table is man["points_table"]
+        seen["columns"] = list(table.columns[:2])
+        return real(table, man, *a, **kw)
+    alg._write = looking
+    alg.processAlgorithm(_params(k=""), {}, fb)
+    assert seen == {"own": True, "columns": ["EastWest", "NorthSouth"]}
