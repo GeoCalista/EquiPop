@@ -50,7 +50,10 @@ CORE = {"layer", "pop", "treat", "k", "r", "unit", "catfield",
         # the MEANS BARELY MOVE - so a user cannot tell from the
         # output which rule ran. That is precisely the kind of box
         # the two doors must not disagree about.
-        "originrule"}
+        "originrule",
+        # v1.70.0, BACKLOG 553, R-75: what a typed group counts -
+        # people of the type, or places
+        "typecount"}
 
 # machine 2 - Value Statistics (list added v1.29). `pop` is the
 # reference population; `values` the treatment fields measured over
@@ -104,6 +107,12 @@ LADDER_CASES = [
      dict(refmode=2, catfield="fclass", reftable=["cafe", "bar"],
           treatmode=2, treatcatfield="fclass",
           treattable=["bar", "social"]),
+     {"N", "Dist", "T_social", "R_social"}),
+    # v1.70.0, BACKLOG 553, R-75
+    ("groups counted as places, one per row",
+     dict(refmode=1, pop="Population", treatmode=2,
+          treatcatfield="fclass", treattable=["bar", "social"],
+          typecount=1),
      {"N", "Dist", "T_social", "R_social"}),
 ]
 

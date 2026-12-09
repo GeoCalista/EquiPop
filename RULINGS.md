@@ -108,6 +108,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-72 | Tool 3d's result is in the first layer's coordinate system, whatever systems and file types the layers have | In force |
 | R-73 | In tool 3d's result a number that a point's own layer does not have is 0, and a text is empty | In force |
 | R-74 | A field name that two layers have gets its layer's short name in front in both, and a column `layer` says which layer a row came from | In force |
+| R-75 | A typed group counts in the reference's count field, unless the user chooses one per row | In force |
 
 ---
 
@@ -708,4 +709,13 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 **Why.** John, 7 December 2026 (morning): "we need to make sure that some fields are not in conflict (GIS-files usually have the same name of at least some fields)". He had been shown three rows of an example - two population points and a pharmacy - and five things Claude would assume, and answered: "1,2,3 = correct, 4 = good point . should be empty, 5=yes". Point 5: "A field name that is in two layers (`name`, `id`) gets its layer's short name in front in both (`poi_name`, `pop_name`). A column `layer` says where each row came from."
 **Source.** BACKLOG 549.
 **Pinned by.** `tests/test_point_merge.py::test_the_columns_are_all_the_layers_fields_together`, `tests/test_point_merge.py::test_names_that_differ_only_in_capitals_are_one_name`, `tests/test_point_merge.py::test_a_field_called_layer_does_not_take_the_result_s_own_column`, `tests/test_point_merge.py::test_two_columns_of_one_name_are_refused_not_written`
+**Status.** In force.
+
+## B, continued. Who counts, and how much
+
+### R-75 · A typed group counts in the reference's count field, unless the user chooses one per row
+**Rule.** On the third treatment rung, "types from a type field, grouped", each row of a group counts as its value in the reference population's count field, so R_ is a share between 0 and 1. That is the default, and it is John's rule of 1.23 unchanged. The box "Count each typed group as" may instead count each row of a group once ("one per row (places)"): T_ is then the number of places of the group among a point's neighbours, and R_ is places per unit of the count field, which can go above 1. The run says so. The box is read on the third treatment rung only; on another rung a changed box is said to be ignored. With no count field every row counts as one anyway, and the two choices give the same numbers. Both GIS doors; Stata and the MCP server have no typed route.
+**Why.** John, 8 December 2026, in Pro, on people and OpenStreetMap's places merged into one layer: with the population as the count field every typed group came out zero, because a place row holds 0 people. He asked: "we make this work when we are running it on the POI alone - and since we can classify combinations, this must be stored outside the file field - so the information should be available?" Offered one box, the count field as the default and one per row as the choice, he answered "Yes - please queue", and on 9 December: "let us build a new version with 553".
+**Source.** BACKLOG 553.
+**Pinned by.** `tests/test_typed_as_places.py::test_qgis_one_per_row_gives_what_a_column_of_ones_gives`, `tests/test_typed_as_places.py::test_pro_one_per_row_gives_what_a_column_of_ones_gives`, `tests/test_typed_as_places.py::test_qgis_the_default_still_counts_in_the_count_field`, `tests/test_typed_as_places.py::test_pro_the_default_still_counts_in_the_count_field`
 **Status.** In force.

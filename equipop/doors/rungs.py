@@ -71,6 +71,15 @@ def counted_by_field(field: str) -> str:
             "as one.")
 
 
+def typed_as_places(field: str) -> str:
+    """BACKLOG 553, R-75: what the second TYPED_COUNT choice does, in
+    both doors' words."""
+    return (f"Each typed group counts PLACES: one per row, whatever "
+            f"'{field}' holds. T_ is how many places of the group are "
+            f"among a point's neighbours, and R_ is places per unit of "
+            f"'{field}' - not a share, and it can go above 1.")
+
+
 def working_anyway(box: str, chooser: str, rung: str, instead: str) -> str:
     """A box is filled that the chosen rung does not claim, but the
     engine honours it regardless. Say so rather than change it: saved
@@ -117,6 +126,15 @@ TREATMENT = ["not measuring one - distances and counts only",
 
 OUTSIDE = ["give them results, counting as zero",
            "leave their results Null"]
+
+# BACKLOG 553, R-75. John, 8 December 2026: people and OpenStreetMap's
+# places merged into one layer, the population as the count field, the
+# places' types as the groups - and every group came out zero, because
+# a typed group is counted in the reference's count field and a place
+# row holds 0 people. The first choice is the rule of 1.23 and stays
+# the default; the second counts each row of a group once.
+TYPED_COUNT = ["in the count field, like the reference - R_ is a share",
+               "one per row (places) - R_ is places per person"]
 
 # "costs add up" rather than Pro's old "(sum)": these are EFFORT
 # costs, and a reader who has not met the effort engine needs the

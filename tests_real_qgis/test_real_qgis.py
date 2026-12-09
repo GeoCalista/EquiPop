@@ -228,6 +228,31 @@ def test_grouped_types_match_count_columns(tmp_path):
                                rtol=1e-9, atol=1e-9)
 
 
+def test_typed_places_counted_one_per_row_match_a_column_of_ones(tmp_path):
+    """BACKLOG 553, R-75 in a real QGIS: with a count field, box 2e
+    'one per row' counts each typed row once - the same question as a
+    column of ones per type - and the default still counts the
+    type in the count field."""
+    lyr, d = _points()
+    out, plain = tmp_path / "places.gpkg", tmp_path / "people.gpkg"
+    typed = dict(layer=lyr, refmode=1, pop="pop", treatmode=2,
+                 treatcatfield="fclass", treattable=["school", "edu"],
+                 k="20", unit=100, **SETTINGS)
+    processing.run(ALG_COUNTS, dict(typed, typecount=1, outfc=str(out)))
+    processing.run(ALG_COUNTS, dict(typed, outfc=str(plain)))
+    school = (d["types"] == "school").astype(float)
+    want = sb.dispatch("counts", d["x"], d["y"], unit_size=100.0,
+                       weight=d["pop"], treat={"edu": school},
+                       k_values=[20], **ENGINE)
+    np.testing.assert_allclose(_num(_read(out)["T_edu_20"]),
+                               want["T_edu_20"], rtol=1e-9, atol=1e-9)
+    people = sb.dispatch("counts", d["x"], d["y"], unit_size=100.0,
+                         weight=d["pop"], treat={"edu": school * d["pop"]},
+                         k_values=[20], **ENGINE)
+    np.testing.assert_allclose(_num(_read(plain)["T_edu_20"]),
+                               people["T_edu_20"], rtol=1e-9, atol=1e-9)
+
+
 def test_a_barrier_run_keeps_an_empty_groups_columns(tmp_path):
     """BACKLOG 488 in a real QGIS: a group asked for and holding nobody
     keeps T_ and R_ (zeros) on the effort engine."""

@@ -2144,7 +2144,7 @@ def _run_tool(engine, layer, messages, treat_fields=(), value_fields=(),
               cat_rows=None, barrier_rows=None,
               ref_rows=None, treat_rows=None, treat_value_field=None,
               ref_mode=None, treat_mode=None, treat_cat_field=None,
-              keep_outside=True,
+              keep_outside=True, typed_as_rows=False,
               rest_group=None, rest_in_population=True,
               groups_count="persons", half_life_field=None,
               half_life_from_dist=None, decay_bins: int = 10,
@@ -2431,7 +2431,12 @@ def _run_tool(engine, layer, messages, treat_fields=(), value_fields=(),
         # which is what makes every R_ column a share by construction
         # rather than a ratio of two different things.
         tvf = weight_field
-        if tvf:
+        if tvf and typed_as_rows and cat_treats:
+            # BACKLOG 553, R-75: the user chose to count places - each
+            # row of a group once, whatever the count field holds.
+            from equipop.doors import rungs as _r
+            messages.addMessage(_r.typed_as_places(tvf))
+        elif tvf:
             tcol = np.nan_to_num(_numeric(data[tvf], tvf, "Input"))
             cat_treats = {g: v * tcol for g, v in cat_treats.items()}
             if treat_value_field and weight_field and \
@@ -3337,6 +3342,11 @@ TREAT_MODES = ["not measuring one - distances and counts only",
                "types from a type field, grouped"]
 OUTSIDE_MODES = ["give them results, counting as zero",
                  "leave their results Null"]
+# BACKLOG 553, R-75: how a typed group counts. Duplicated from
+# equipop/doors/rungs.py (TYPED_COUNT) and pinned by test_rungs.py.
+TYPED_COUNT_MODES = ["in the count field, like the reference - R_ is "
+                     "a share",
+                     "one per row (places) - R_ is places per person"]
 # BACKLOG 141: a three-way choice, not a free number. Duplicated
 # from equipop/doors/rungs.py and pinned by test_rungs.py.
 SELFPOT_MODES = [
@@ -3531,7 +3541,10 @@ def _grey_the_unused_group_route(pm):
 
     The treatment has NO count field of its own: k is confined to the
     reference population, so the treatment is counted in the same
-    units and every R_ column is a share by construction.
+    units and every R_ column is a share by construction. One
+    exception since 1.70.0 (BACKLOG 553, R-75): on the third treatment
+    rung, "Count each typed group as" may count each row once - places
+    - and R_ is then places per person.
     """
     ref = _mode(pm, "refmode", REF_MODES)
     tre = _mode(pm, "treatmode", TREAT_MODES)
@@ -3564,6 +3577,7 @@ def _boxes_for_rungs(ref, tre):
         "treatcatfield": tre == 2,
         "treattable": tre == 2,
         "restgroup": tre == 2,
+        "typecount": tre == 2,                       # BACKLOG 553
         "treat": tre == 1,
     }
 
@@ -3645,6 +3659,8 @@ def _guard_rungs(pm, messages, machine="counts"):
             continue
         if name == "keepoutside" and val == OUTSIDE_MODES[0]:
             continue                 # its default, not something typed
+        if name == "typecount" and val == TYPED_COUNT_MODES[0]:
+            continue                 # the same (BACKLOG 553)
         (honoured if name in _HONOURED_OFF_RUNG else ignored).append(name)
     if ignored:
         messages.addWarningMessage(
@@ -3702,7 +3718,10 @@ def _live_boxes(pm, machine="counts"):
             treat_rows=(_vt_rows(pm["treattable"])
                         if use["treattable"] else []),
             rest_group=(_txt(pm, "restgroup") or None)
-            if use["restgroup"] else None)
+            if use["restgroup"] else None,
+            # BACKLOG 553, R-75
+            typed_as_rows=(_mode(pm, "typecount", TYPED_COUNT_MODES) == 1)
+            if use.get("typecount") and "typecount" in pm else False)
     return live
 
 def _decay_model(pm):
@@ -7737,7 +7756,12 @@ class CountsShares:
                # parameter after it - which silently rewires a saved
                # ModelBuilder model and any script that calls the
                # tool positionally. New boxes go on the end.
-               _TABLECRS()]
+               _TABLECRS(),
+               # BACKLOG 553, R-75. On the end, as BACKLOG 329 says a
+               # new box must be; its category puts it with the
+               # treatment boxes on screen.
+               _p("typecount", "Count each typed group as",
+                  "GPString", required=False)]
         pm = _byname(ps)
         # BACKLOG 143. This list used to be written out by hand -
         # ("pop", "treat", "catfield") - and treatcatfield was simply
@@ -7761,7 +7785,8 @@ class CountsShares:
                                     ["GPString", "Group name"]]
         for nm, modes in (("refmode", REF_MODES),
                           ("treatmode", TREAT_MODES),
-                          ("keepoutside", OUTSIDE_MODES)):
+                          ("keepoutside", OUTSIDE_MODES),
+                          ("typecount", TYPED_COUNT_MODES)):
             pm[nm].filter.type = "ValueList"
             pm[nm].filter.list = list(modes)
             pm[nm].value = modes[0]
@@ -7832,6 +7857,7 @@ class CountsShares:
             "treattable": "Treatment population - what you measure",
             "restgroup": "Treatment population - what you measure",
             "treat": "Treatment population - what you measure",
+            "typecount": "Treatment population - what you measure",
             "barriertable": "Barriers and terrain",
             "barrierrasters": "Barriers and terrain",
             "barrieragg": "Barriers and terrain",

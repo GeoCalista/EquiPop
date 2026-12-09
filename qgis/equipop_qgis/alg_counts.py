@@ -85,6 +85,10 @@ TREAT_MODES = ["not measuring one - distances and counts only",
                "types from a type field, grouped (fill 2b and 2c)"]
 OUTSIDE_MODES = ["give them results, counting as zero",
                  "leave their results Null"]
+# BACKLOG 553, R-75: how a typed group counts (rungs.TYPED_COUNT).
+TYPED_COUNT_MODES = ["in the count field, like the reference - R_ is "
+                     "a share",
+                     "one per row (places) - R_ is places per person"]
 AGG_MODES = ["additive (costs add up)", "max", "min", "mean"]
 #: R-57 (BACKLOG 516): what a barrier source does. The same words, in
 #: this order, as the Role column of Pro's barrier table.
@@ -180,9 +184,10 @@ class CountsAndShares(EquipopAlgorithm):
 
         self.add(QgsProcessingParameterEnum(
             "treatmode", "2 \u25b8 TREATMENT POPULATION - how is it "
-            "defined? (no count field: k belongs to the reference "
-            "population, so the treatment is counted in the same "
-            "units)", options=TREAT_MODES, defaultValue=0))
+            "defined? (no count field of its own: k belongs to the "
+            "reference population, so the treatment is counted in "
+            "the same units - box 2e can count places instead)",
+            options=TREAT_MODES, defaultValue=0))
         # BACKLOG 104: 2a used to be the type field, which serves
         # RUNG 2, while the rung-1 box sat last as 2d. Pick rung 1 and
         # the box you needed was behind three that did not apply.
@@ -205,6 +210,12 @@ class CountsAndShares(EquipopAlgorithm):
         self.add(QgsProcessingParameterString(
             "restgroup", "2d \u25b8 ...name a group for every OTHER "
             "type (optional; for example: other)", optional=True))
+        # BACKLOG 553, R-75. John, 8 December 2026: people and places
+        # in one layer, the population as the count field - every
+        # typed group of places came out zero. Read on rung 3 only.
+        self.add(QgsProcessingParameterEnum(
+            "typecount", "2e \u25b8 ...count each typed group as",
+            options=TYPED_COUNT_MODES, defaultValue=0, optional=True))
 
         self.add(QgsProcessingParameterString(
             "k", "3 \u25b8 k - neighbourhood sizes in people, space "
@@ -498,6 +509,8 @@ class CountsAndShares(EquipopAlgorithm):
                                         context) or [None])[0]
         tmat = [c for c in matrix_cells(self, parameters, "treattable",
                                         context) if c]
+        per_row = (self.parameterAsEnums(parameters, "typecount",
+                                         context) or [0])[0] == 1
 
         if refmode == 1 and not pop:
             raise QgsProcessingException(rungs.missing(
@@ -560,7 +573,9 @@ class CountsAndShares(EquipopAlgorithm):
                                  bool(tcat)),
                                 ("Box 2c, the group table", bool(tmat)),
                                 ("Box 2d, the name for every other type",
-                                 bool(rest_txt))):
+                                 bool(rest_txt)),
+                                ("Box 2e, how each typed group counts",
+                                 per_row)):
                 if filled:
                     ch.info(rungs.ignored(box,
                                           "the treatment population",
@@ -630,7 +645,10 @@ class CountsAndShares(EquipopAlgorithm):
                         "otherwise there is nothing to count and the "
                         "run would produce distances only.")
             tvf = pop
-            if cat_treats and tvf:
+            if cat_treats and tvf and per_row:
+                # BACKLOG 553, R-75: places, one per row
+                ch.info(rungs.typed_as_places(tvf))
+            elif cat_treats and tvf:
                 tcol = np.nan_to_num(pts.data[tvf].astype(float))
                 cat_treats = {g: v * tcol
                               for g, v in cat_treats.items()}

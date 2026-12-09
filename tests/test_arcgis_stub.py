@@ -2764,6 +2764,8 @@ def test_pro_gives_the_same_columns_for_every_ladder_combination(
     if params.get("treatmode") == 2:
         kw["treat_cat_field"] = params["treatcatfield"]
         kw["treat_rows"] = [list(params["treattable"])]
+    if "typecount" in params:                        # BACKLOG 553
+        kw["typed_as_rows"] = params["typecount"] == 1
     pyt._run_tool("counts", "people", _Messages(), **kw)
     stems = {c.rsplit("_", 1)[0] for c in state["table"].columns
              if c.startswith(("N_", "Dist_", "T_", "R_"))}

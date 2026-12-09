@@ -20,7 +20,8 @@ import pytest
 from test_arcgis_stub import _install_fake_arcpy, _load_pyt, _Messages
 
 LISTS = ["REF_MODES", "TREAT_MODES", "OUTSIDE_MODES", "SELFPOT_MODES",
-         "OVERSHOOT_MODES", "ORIGIN_MODES", "JOIN_MODES", "JOIN_COMBINE"]
+         "OVERSHOOT_MODES", "ORIGIN_MODES", "JOIN_MODES", "JOIN_COMBINE",
+         "TYPED_COUNT_MODES"]                         # BACKLOG 553
 
 
 def _pyt():
