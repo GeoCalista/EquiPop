@@ -581,7 +581,23 @@ HELP = {
         "suits a labelled column, and you say which labels form which "
         "group. There is no count field here: k belongs to the "
         "reference population, so the treatment is counted in the "
-        "same units and every share sits between 0 and 1.",
+        "same units and every share sits between 0 and 1 - unless "
+        "'Count each typed group as' says one per row.",
+    # BACKLOG 553, R-75
+    "typecount":
+        "Read only with 'Types from a type field, grouped'. A typed "
+        "group is counted in the reference population's count field, "
+        "as the reference is, so R_ is a share between 0 and 1: of "
+        "the 500 people around you, how many are of that type. That "
+        "suits types that belong to the people themselves, such as "
+        "country of birth. When the layer holds people AND places - "
+        "a population column, 0 in the place rows, and the places' "
+        "types in the type field - a place holds no people, so every "
+        "group would come out zero. 'One per row' counts each row of "
+        "a group once: T_ is how many places of the group are among "
+        "your neighbours, and R_ is places per person, which can go "
+        "above 1. With no count field every row counts as one "
+        "anyway, and the two choices give the same numbers.",
     "treatcatfield":
         "The column holding the type of each object, for building "
         "the groups. Usually the same column the reference "

@@ -63,6 +63,13 @@ evening he brought a paper for the future, central place theory
 measured in people (552); it is recorded below and is NOT in this
 queue.*
 
+*9 December 2026: typed groups counted as places (553), queued second
+the evening before, was built at once at John's word - "let us build a
+new version with 553, then I will test, then I would like to release a
+new version that I can use in the class tomorrow". Making the numbers
+for its check showed a group of zeros that nothing explained (555);
+asked, John chose "Run, but warn", built the same morning for 1.70.0.*
+
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
    5 December 2026: "let us use the UN definition"), beside the total
@@ -3817,6 +3824,82 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 555 | BUILT 9 DECEMBER 2026, NOT YET RELEASED (for 1.70.0); R-76 |
+  A TYPED GROUP THAT IS 0 IN EVERY ROW IS SAID TO BE, AND WHY. Found
+  while the numbers for 553's hand check were made on Gridby's merged
+  layer (people and workplaces in one, by tool 3d): two settings of
+  tool 1 give a typed group that is 0 in every row, and nothing in the
+  messages said so, in Pro or in QGIS. (1) The reference population on
+  "only selected types, with a count field" with the people's type
+  only: a typed group is counted inside the reference population
+  (BACKLOG 468), so the workplaces count nothing, even one per row.
+  (2) 553's default, the count field: the workplace rows hold 0
+  people. The engine prints "treatment ... matched ZERO rows - check
+  spelling" only when NO row matches, and that line reached nobody in
+  a real QGIS run; Pro does not show the engine's printing at all.
+  John was asked - stop and say why, run but warn, or leave it - and
+  answered "Run, but warn" (9 December 2026). R-76.
+  WHAT WAS BUILT. equipop.categorical.group_members: which rows each
+  group names before the reference population, matched as
+  categories_to_binary matches (pinned to it, the rest group
+  included); zero_group_causes: for each group 0 in every row,
+  "outside" or "count", and how many rows. The words are one function,
+  rungs.typed_group_zero, and both doors warn with them (QGIS
+  pushWarning, Pro addWarningMessage) on the third treatment rung's
+  route. The zeros are written as before. A group that matches no row
+  is still refused (BACKLOG 467).
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: none - one warning
+  more, in the two cases above.
+
+- 553 | BUILT 9 DECEMBER 2026, NOT YET RELEASED (for 1.70.0); R-75 |
+  TYPED GROUPS COUNTED AS PLACES, IN TOOL 1. Queued 8 December ("Yes -
+  please queue"); built the next morning ("let us build a new version
+  with 553"). John ran tool 1 in Pro on a layer
+  of people and OpenStreetMap's places merged into one (tool 3d's kind
+  of layer: a population column, 0 in the place rows; poi_fclass empty
+  in the people rows), over Northern Ireland. He asked why the places'
+  types cannot be counted there when they can on the places alone: "we
+  make this work when we are running it on the POI alone - and since
+  we can classify combinations, this must be stored outside the file
+  field - so the information should be available?"
+  WHY THEY CANNOT, TODAY. The information is there: the tool reads the
+  type field, checks every row against the groups table and marks it 1
+  or 0 for each group (equipop.categorical.categories_to_binary). It
+  then MULTIPLIES that by the reference population's count field -
+  John's rule of 1.23, that k belongs to the reference population and
+  the treatment is counted in the same units, so that every R_ is a
+  share. On the places alone there is no count field, every row counts
+  as one, and a group counts places. In the merged layer the count
+  field is people and a place row holds 0 of them: 1 x 0, and every T_
+  is 0. The rule is right where the types belong to the people (country
+  of birth); it is wrong where the types belong to places and the count
+  to people.
+  WHAT WAS BUILT. One box, *Count each typed group as* (`typecount`),
+  in QGIS (2e, after 2d) and in Pro (last in the list of boxes, as
+  BACKLOG 329 says a new box must be, shown with the treatment boxes by
+  its category). (1) "in the count field, like the reference - R_ is a
+  share": as before, and the default. (2) "one per row (places) - R_
+  is places per person": the 0/1 of each group is not multiplied by
+  the count field, and the run says so in one line, the same in both
+  doors (rungs.typed_as_places). Read on the third treatment rung only:
+  Pro greys it on the others and hands the run "no" (_live_boxes); a
+  changed box off its rung is said to be IGNORED, in QGIS as box 2e.
+  The wording is one list (rungs.TYPED_COUNT), copied into both doors
+  and pinned. Stata and the MCP server have no typed route. Pro's
+  unused treat_value_field slot is left as it was.
+  THE ANSWER KEY was the route that already worked: a column holding 1
+  in every row of the group, as a group count field on the second
+  treatment rung. One per row gives exactly the same T_ and R_, in
+  each door and across the two (tests/test_typed_as_places.py: 300
+  people and 60 places, k = 50). The default is pinned too: a typed
+  group of places still counts 0 people, and a typed group of people
+  still gives a share.
+  NUMBERS THAT CHANGE: none - the default is the old rule. RUNS THAT
+  NOW STOP: none.
+  BEFORE 1.70.0, the same numbers: a column holding 1 in every place
+  row (Calculate Field, `1 if !poi_code! > 0 else 0`), given to tool 1
+  as a group count field under *one column per group, counts inside*.
 
 - 552 | AN IDEA FOR A PAPER, NOT A PLAN - JOHN, 8 DECEMBER 2026; NOT TO
   BE BUILT UNTIL IT HAS BEEN DISCUSSED | CENTRAL PLACE THEORY, MEASURED

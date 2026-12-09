@@ -193,6 +193,10 @@ def test_menu_wording_is_pinned_not_shared():
     assert pro_ref == rungs.REFERENCE, "Pro's reference ladder drifted"
     assert pro_tre == rungs.TREATMENT, "Pro's treatment ladder drifted"
     assert _joined("arcgis/EquiPop.pyt", "OUTSIDE_MODES") == rungs.OUTSIDE
+    # BACKLOG 553, R-75: no "(fill ...)" hint is allowed here either
+    for path in ("arcgis/EquiPop.pyt", "qgis/equipop_qgis/alg_counts.py"):
+        assert _joined(path, "TYPED_COUNT_MODES") == rungs.TYPED_COUNT, \
+            f"{path}: how a typed group counts drifted"
     assert _joined("arcgis/EquiPop.pyt", "_AGG_CHOICES") == \
         rungs.AGGREGATION
 

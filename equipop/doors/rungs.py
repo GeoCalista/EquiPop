@@ -71,6 +71,39 @@ def counted_by_field(field: str) -> str:
             "as one.")
 
 
+def typed_as_places(field: str) -> str:
+    """BACKLOG 553, R-75: what the second TYPED_COUNT choice does, in
+    both doors' words."""
+    return (f"Each typed group counts PLACES: one per row, whatever "
+            f"'{field}' holds. T_ is how many places of the group are "
+            f"among a point's neighbours, and R_ is places per unit of "
+            f"'{field}' - not a share, and it can go above 1.")
+
+
+def typed_group_zero(group: str, rows: int, cause: str,
+                     field: str | None = None) -> str:
+    """BACKLOG 555, R-76: a typed group that is 0 in every row, and
+    why - in both doors' words. John, 9 December 2026: "Run, but
+    warn": the zeros are written, and this is said beside them."""
+    them = "it" if rows == 1 else "them"
+    if cause == "outside":
+        has = ("its one row has a type" if rows == 1 else
+               f"all {rows} of its rows have a type")
+        return (f"Group '{group}' is 0 in every row: {has} outside the "
+                "reference population, and a typed group is counted "
+                f"inside it only. To count {them}, add the type(s) to "
+                "'Types to INCLUDE in the reference population' as "
+                "well - with 0 in the count field they add no people "
+                f"- or choose '{REFERENCE[1]}' for the reference "
+                "population.")
+    hold = ("its one row holds" if rows == 1 else
+            f"its {rows} rows all hold")
+    return (f"Group '{group}' is 0 in every row: {hold} 0, or nothing, "
+            f"in '{field}', and a typed group is counted in that "
+            f"field. To count {them} as places, one per row, choose "
+            f"'{TYPED_COUNT[1]}' in 'Count each typed group as'.")
+
+
 def working_anyway(box: str, chooser: str, rung: str, instead: str) -> str:
     """A box is filled that the chosen rung does not claim, but the
     engine honours it regardless. Say so rather than change it: saved
@@ -117,6 +150,15 @@ TREATMENT = ["not measuring one - distances and counts only",
 
 OUTSIDE = ["give them results, counting as zero",
            "leave their results Null"]
+
+# BACKLOG 553, R-75. John, 8 December 2026: people and OpenStreetMap's
+# places merged into one layer, the population as the count field, the
+# places' types as the groups - and every group came out zero, because
+# a typed group is counted in the reference's count field and a place
+# row holds 0 people. The first choice is the rule of 1.23 and stays
+# the default; the second counts each row of a group once.
+TYPED_COUNT = ["in the count field, like the reference - R_ is a share",
+               "one per row (places) - R_ is places per person"]
 
 # "costs add up" rather than Pro's old "(sum)": these are EFFORT
 # costs, and a reader who has not met the effort engine needs the
