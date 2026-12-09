@@ -1983,8 +1983,15 @@ def _staged_feature_class(out, shape, sr, messages):
     if staged == out:
         return
     _note_step(f"replacing {out} with {staged}")
+    # BACKLOG 557, the external review of 1.69.0.dev20 (F01, again):
+    # the old output was DELETED and then the new one renamed, so a
+    # rename that failed left the old name empty. Now the old one is
+    # moved aside first, the new one takes the name, and only then is
+    # the old one deleted: at every step one complete output has the
+    # name or is put back under it, and a message says where each is.
+    aside = _staging_name(out, "_eqp_old")
     try:
-        arcpy.management.Delete(out)
+        arcpy.management.Rename(out, aside)
     except Exception as exc:
         first = (str(exc).strip().splitlines()
                  or [exc.__class__.__name__])[0]
@@ -1998,25 +2005,50 @@ def _staged_feature_class(out, shape, sr, messages):
     except Exception as exc:
         first = (str(exc).strip().splitlines()
                  or [exc.__class__.__name__])[0]
+        try:
+            arcpy.management.Rename(aside, out)
+            old = f"The old {out} is back under its name"
+        except Exception:
+            old = f"The old {out} is kept, complete, as {aside}"
         raise arcpy.ExecuteError(
-            f"The old {out} was removed, but the new one could not take "
-            f"its name ({first}). This run's results are complete in "
-            f"{staged}.")
+            f"The new output could not take the name {out} ({first}). "
+            f"{old}; this run's results are complete in {staged}.")
+    try:
+        arcpy.management.Delete(aside)
+    except Exception:
+        messages.addWarningMessage(
+            f"The old {out} could not be deleted: it is kept as "
+            f"{aside}. Delete it when Pro has let go of it.")
     messages.addMessage(f"{out} existed and was replaced.")
 
 
-def _staging_name(out):
-    """`out`'s place and name, with _eqp_new before any extension - a
-    name not taken there (BACKLOG 541)."""
+def _staging_name(out, mark="_eqp_new"):
+    """`out`'s place and name, with _eqp_new (or _eqp_old, for the old
+    output moved aside: BACKLOG 557) before any extension - a name not
+    taken there (BACKLOG 541)."""
     ws, name = os.path.split(str(out).replace("\\", "/"))
     base, ext = os.path.splitext(name)
     for i in range(1, 100):
-        cand = f"{ws}/{base}_eqp_new{'' if i == 1 else i}{ext}"
+        cand = f"{ws}/{base}{mark}{'' if i == 1 else i}{ext}"
         if not _target_exists(cand):
             return cand
     raise arcpy.ExecuteError(                        # pragma: no cover
-        f"{ws} holds {base}_eqp_new to {base}_eqp_new99 - left by "
+        f"{ws} holds {base}{mark} to {base}{mark}99 - left by "
         "earlier runs that stopped. Delete them, and run again.")
+
+
+def _dataset_key(path):
+    """BACKLOG 556: one spelling for one dataset, to tell whether an
+    output is one of a tool's inputs - capital letters and slashes
+    aside (Windows), a GeoPackage table with or without Pro's 'main.',
+    a shapefile with or without .shp."""
+    p = str(path).replace("\\", "/").rstrip("/")
+    ws, _, name = p.rpartition("/")
+    if ws.lower().endswith(".gpkg") and name.lower().startswith("main."):
+        name = name[5:]
+    if name.lower().endswith(".shp"):
+        name = name[:-4]
+    return f"{ws}/{name}".lower() if ws else name.lower()
 
 
 def _names_for(out, names, messages):
@@ -6532,6 +6564,18 @@ class MergePoints:
                        "points of it first (Multipart To Singlepart)."
                        if kind == "multipoint" else ""))
             srs.append(_require_crs(d, f"Layer {k} ({c})"))
+        # BACKLOG 556, the external review of 1.69.0.dev20: the merged
+        # layer named as one of the layers it merges was written over
+        # it - R-71 says the layers merged are left as they are
+        own_key = _dataset_key(out)
+        for k, (c, d) in enumerate(zip(chosen, descs), 1):
+            if own_key in (_dataset_key(c), _dataset_key(
+                    getattr(d, "catalogPath", None) or c)):
+                raise arcpy.ExecuteError(
+                    f"The merged layer, {out}, is layer {k} ({c}), one "
+                    "of the layers it merges - it would be written over "
+                    "it. Tool 3d leaves the layers it merges as they "
+                    "are: give the merged layer a new name.")
         # as Pro calls them - a path, points.shp, or main.workers for a
         # GeoPackage's table: equipop.pointmerge.layer_name reads all
         # three (BACKLOG 550)

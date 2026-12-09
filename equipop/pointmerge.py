@@ -65,6 +65,67 @@ def layer_name(text):
     return s
 
 
+def _file_and_table(text):
+    """(file, table or None) of a layer's source or an output as QGIS
+    writes them: `a.gpkg|layername=t`, `ogr:dbname='a.gpkg' table="t"`
+    or a bare path."""
+    t = str(text or "").strip()
+    if t.lower().startswith("ogr:"):
+        db = (re.search(r"dbname='([^']*)'", t)
+              or re.search(r'dbname="([^"]*)"', t))
+        tb = (re.search(r'table="([^"]*)"', t)
+              or re.search(r"table='([^']*)'", t)
+              or re.search(r"table=([^\s]+)", t))
+        return (db.group(1) if db else ""), (tb.group(1) if tb else None)
+    path, _, rest = t.partition("|")
+    m = re.search(r"layername=([^|]+)", rest)
+    return path, (m.group(1) if m else None)
+
+
+def writes_over(dest, source) -> bool:
+    """Whether writing a NEW layer to `dest` would replace the layer
+    whose source is `source` - BACKLOG 556, the external review of
+    1.69.0.dev20. R-71: tool 3d leaves the layers it merges as they
+    are. Tried in a real QGIS: an output given as the bare path of the
+    GeoPackage the layers came from REPLACED THE WHOLE FILE - Gridby's
+    ten layers became one empty one. A new table in that GeoPackage is
+    fine; the same table, the bare file, or a file of one layer is
+    not. A destination that is no file yet cannot be an input."""
+    import os
+    out_file, out_table = _file_and_table(dest)
+    in_file, in_table = _file_and_table(source)
+    if not out_file or not in_file or not os.path.exists(out_file):
+        return False
+
+    def same(a):
+        return os.path.normcase(os.path.realpath(a))
+    if same(out_file) != same(in_file):
+        return False
+    if out_table is None:
+        return True                     # the whole file is written anew
+    if in_table is None:
+        # a GeoPackage opened without a layer name is its first table:
+        # any table it holds may be the one, so none is written over
+        tables = _gpkg_tables(in_file)
+        return tables is None or out_table.lower() in tables
+    return out_table.lower() == in_table.lower()
+
+
+def _gpkg_tables(path):
+    """The tables a GeoPackage holds, in small letters - or None when
+    it cannot be read as one (then it is a file of one layer)."""
+    import sqlite3
+    try:
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            return {str(r[0]).lower() for r in con.execute(
+                "select table_name from gpkg_contents")}
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+
+
 def clean_name(text, fallback):
     """A layer's own name as a short name: letters, digits and
     underscores, a letter first. gis_osm_pois_free_1 stays as it is;

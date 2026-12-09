@@ -43,7 +43,10 @@ HELP = {
         "then every layer's fields. Where a point's own layer has no "
         "such field, a number is 0 and a text is empty. To add one "
         "more layer later, run the tool again with this result and "
-        "the new layer: the result's points keep what 'layer' says.",
+        "the new layer: the result's points keep what 'layer' says. "
+        "It is never one of the layers merged, nor the file that holds "
+        "one: the run stops before writing (BACKLOG 556) - a new layer "
+        "in the same GeoPackage is fine.",
     # -- tool 3c, layers onto the population grid (BACKLOG 548; R-66
     #    to R-69) ------------------------------------------------------
     "gridtable":

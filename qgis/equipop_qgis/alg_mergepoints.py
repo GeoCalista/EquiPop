@@ -135,6 +135,24 @@ class MergePoints(EquipopAlgorithm):
         out_fields.append(QgsField(SOURCE, QMetaType.Type.QString))
         for c in pl.columns:
             out_fields.append(QgsField(c.name, types[(c.layer, c.field)]))
+        # BACKLOG 556, the external review of 1.69.0.dev20: the merged
+        # layer written where one of its layers is. R-71 - the layers
+        # merged are left as they are - and a bare GeoPackage path
+        # replaces the WHOLE file, every layer in it (tried in QGIS)
+        from equipop.pointmerge import writes_over
+        target = (self.parameterAsOutputLayer(parameters, "out_merged",
+                                              context)
+                  if hasattr(self, "parameterAsOutputLayer")
+                  else parameters.get("out_merged"))
+        for k, lyr in enumerate(layers, 1):
+            source = getattr(lyr, "source", None)
+            if source is not None and writes_over(target, source()):
+                raise QgsProcessingException(
+                    f"The merged layer would be written where layer {k} "
+                    f"({lyr.name()}) is - over it, or over the whole "
+                    "file that holds it. Tool 3d leaves the layers it "
+                    "merges as they are: give the merged layer a new "
+                    "file, or a new layer name in that GeoPackage.")
         crs = layers[0].crs()
         sink, dest = self.parameterAsSink(
             parameters, "out_merged", context, out_fields,

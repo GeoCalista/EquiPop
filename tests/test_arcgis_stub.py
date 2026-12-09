@@ -953,7 +953,10 @@ def _install_fake_arcpy(table: pd.DataFrame):
         if dst in state.get("created", {}) or Exists(out_data):
             raise RuntimeError(f"ERROR 000725: Output Data Element: "
                                f"Dataset {out_data} already exists.")
-        if src in state.get("rename_refused", set()):
+        # BACKLOG 557: a lock that refuses a Delete - open in a map,
+        # held by another program - refuses a Rename as well
+        if src in (state.get("rename_refused", set())
+                   | state.get("delete_refused", set())):
             raise RuntimeError(f"ERROR 000464: Cannot get exclusive "
                                f"schema lock on {in_data}")
         for store in ("created", "field_types", "geometry_types",

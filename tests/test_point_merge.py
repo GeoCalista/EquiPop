@@ -226,6 +226,60 @@ def _run(alg, p):
     return p["_sinks"]["out_merged"], fb
 
 
+# ------- the merged layer where one of its layers is (BACKLOG 556)
+def test_writes_over_says_when_an_output_is_one_of_the_layers(tmp_path):
+    """BACKLOG 556, the external review of 1.69.0.dev20 - and, tried in
+    a real QGIS the same day, worse there: the bare path of the
+    GeoPackage a layer came from REPLACED THE WHOLE FILE."""
+    from equipop.pointmerge import writes_over
+    g = tmp_path / "gridby.gpkg"
+    g.write_bytes(b"x")
+    shp = tmp_path / "pois.shp"
+    shp.write_bytes(b"x")
+    workers = f"{g}|layername=workers"
+    assert writes_over(str(g), workers)                       # the file
+    assert writes_over(f"ogr:dbname='{g}' table=\"workers\" (geom)",
+                       workers)                               # its table
+    assert writes_over(f"{g}|layername=WORKERS", workers)     # spelt so
+    assert writes_over(str(shp), str(shp))                    # one layer
+    assert not writes_over(f"ogr:dbname='{g}' table=\"merged\" (geom)",
+                           workers)                           # a new one
+    assert not writes_over(str(tmp_path / "new.gpkg"), workers)
+    assert not writes_over("memory:", workers)
+    assert not writes_over("TEMPORARY_OUTPUT", "Point?crs=EPSG:4326")
+    # a GeoPackage opened without a layer name: its tables are read
+    import sqlite3
+    real = tmp_path / "two.gpkg"
+    con = sqlite3.connect(real)
+    con.execute("create table gpkg_contents (table_name text)")
+    con.executemany("insert into gpkg_contents values (?)",
+                    [("workers",), ("Places",)])
+    con.commit()
+    con.close()
+    assert writes_over(f"ogr:dbname='{real}' table=\"places\"", str(real))
+    assert not writes_over(f"ogr:dbname='{real}' table=\"merged\"",
+                           str(real))
+    assert writes_over(str(real), str(real))
+
+
+def test_qgis_the_merged_layer_is_never_where_one_of_its_layers_is(
+        tmp_path):
+    """BROKEN WITH: the guard removed from alg_mergepoints."""
+    g = tmp_path / "gridby.gpkg"
+    g.write_bytes(b"x")
+    alg, p, layers = _qgis(out_merged=str(g))
+    layers[1].source = lambda: f"{g}|layername=workplaces"
+    with pytest.raises(Exception, match="where layer 2 .* is"):
+        _run(alg, p)
+    assert "_sinks" not in p or "out_merged" not in p.get("_sinks", {})
+    # a new layer in that GeoPackage is a new layer
+    alg, p, layers = _qgis(
+        out_merged=f"ogr:dbname='{g}' table=\"merged\" (geom)")
+    layers[1].source = lambda: f"{g}|layername=workplaces"
+    sink, _fb = _run(alg, p)
+    assert sink is not None
+
+
 def test_qgis_writes_john_s_example():
     alg, p, layers = _qgis()
     before = [lyr.to_frame() for lyr in layers]
@@ -518,6 +572,30 @@ def test_pro_a_second_run_replaces_the_first_whole():
     assert got.layer.tolist() == ["people", "people", "places"]
     assert not [k for k in state["created"] if "_eqp_new" in k]
     assert any("existed and was replaced" in m for m in msg.log)
+
+
+@pytest.mark.parametrize("out,paths", [
+    ("memory/points", {}),                                   # by name
+    ("MEMORY\\Points", {}),                                 # spelt so
+    ("C:/data/gridby.gpkg/workers",                           # 'main.'
+     {"points": "C:/data/gridby.gpkg/main.workers"}),
+    ("C:/data/points", {"points": "C:/data/points.shp"}),     # .shp
+])
+def test_pro_the_merged_layer_is_never_one_of_its_layers(out, paths):
+    """BACKLOG 556, the external review of 1.69.0.dev20: the merged
+    layer named as one of the layers merged was written over it - a
+    two-row layer replaced by the three rows of the merge, and "existed
+    and was replaced" said. R-71: the layers merged are left as they
+    are. Refused before anything is written, whatever the spelling.
+    BROKEN WITH: the guard removed (the input is replaced)."""
+    pyt, state, msg = _pro()
+    state["catalog_paths"] = paths
+    before = state["table"].copy()
+    with pytest.raises(Exception, match="one of the layers it merges"):
+        _pro_run(pyt.MergePoints(), msg, out_merged=out)
+    pd.testing.assert_frame_equal(state["table"], before)
+    assert not state.get("created")
+    assert not any("was replaced" in m for m in msg.log)
 
 
 def test_pro_a_geopackage_s_layers_need_no_short_names():
