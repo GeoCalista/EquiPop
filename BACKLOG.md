@@ -54,7 +54,8 @@ prioritize" - and is not in it. The queue is otherwise as it was; what
 could follow on tool 3c is item 12, for John to place. The same
 evening he ran it, and it was not what he had asked for: the merge of
 point layers, tool 3d (549), followed at once, also ahead of the queue.
-What becomes of tool 3c is item 13.*
+What becomes of tool 3c is item 13. On 9 December John withheld it
+from 1.70.0 (554): "leave the 3c out for now".*
 
 *8 December 2026: tool 3 at the size of a country (551) was done ahead
 of this queue at John's word - two runs over the United Kingdom had
@@ -144,6 +145,8 @@ asked, John chose "Run, but warn", built the same morning for 1.70.0.*
    rulings R-66 to R-69 are TO CONFIRM. A correction - a table that is
    not a grid refused in plain words - is written and put aside until
    he has said. Also waiting on this: lines and areas in tool 3d.
+   Withheld from 1.70.0 meanwhile (554): neither toolbox lists it, and
+   its code and tests stay.
 
 ### After the code review of 1.63.7 — a work order, for John to change
 *Written at 1.63.8, 11 November 2026; item B done at 1.64.0; the
@@ -3825,7 +3828,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
-- 555 | BUILT 9 DECEMBER 2026, NOT YET RELEASED (for 1.70.0); R-76 |
+- 555 | DONE v1.70.0, 9 DECEMBER 2026 (built 9 December, #67); R-76 |
   A TYPED GROUP THAT IS 0 IN EVERY ROW IS SAID TO BE, AND WHY. Found
   while the numbers for 553's hand check were made on Gridby's merged
   layer (people and workplaces in one, by tool 3d): two settings of
@@ -3852,7 +3855,36 @@ because machine 3 stores tiles that way and says so in its manifest.
   NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: none - one warning
   more, in the two cases above.
 
-- 553 | BUILT 9 DECEMBER 2026, NOT YET RELEASED (for 1.70.0); R-75 |
+- 554 | DONE v1.70.0, 9 DECEMBER 2026 (built 9 December) | TOOL 3c
+  WITHHELD FROM 1.70.0. John, 9 December 2026, asked whether tool 3c
+  (548) - built from answers he gave before he had understood the
+  description, its rulings R-66 to R-69 TO CONFIRM, its future item 13
+  of the queue - should go out in the release he teaches with the next
+  day: "leave the 3c out for now :)".
+  WHAT WAS DONE. Neither door registers it: Pro's toolbox leaves
+  GridLayers out of all_tools, so no help file is made for it either
+  (make_help_xml.py writes one per listed tool); QGIS's provider
+  leaves GridLayers() out. equipop.doors.toolset.WITHHELD names it,
+  apart from STANDARD and EXTENDED, so tool 0 has nothing to show.
+  THE CODE STAYS: class GridLayers in EquiPop.pyt,
+  qgis/equipop_qgis/alg_gridlayers.py, equipop/gridmerge.py and
+  equipop/doors/griddoor.py, and every test of them runs (the real
+  QGIS tests run the algorithm directly instead of by its id). Taken
+  out of the counts and lists that name the tools: the MCP server's
+  tool numbers, the Pro guide (FIFTEEN files, FOURTEEN tools shown),
+  README_QGIS.md, and the capability matrix, where 3c's two GIS doors
+  are gaps whose witnesses are the registrations that bring it back.
+  BROKEN ON PURPOSE: GridLayers() put back in the QGIS provider, and
+  GridLayers put back in Pro's all_tools - each turned four or five
+  tests red (tests/test_tool_groups.py::
+  test_a_withheld_tool_is_in_neither_toolbox_but_still_built among
+  them). TO BRING IT BACK: move it from WITHHELD to EXTENDED and
+  register it in both doors; the tests say where.
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: none - a saved model
+  or script that calls equipop:gridlayers, possible only with the try
+  builds of 7 to 9 December, no longer finds it.
+
+- 553 | DONE v1.70.0, 9 DECEMBER 2026 (built 9 December, #67); R-75 |
   TYPED GROUPS COUNTED AS PLACES, IN TOOL 1. Queued 8 December ("Yes -
   please queue"); built the next morning ("let us build a new version
   with 553"). John ran tool 1 in Pro on a layer
@@ -3975,7 +4007,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   The engine has k, decay and a half-life (tool 1); the loop and
   keeping everyone's origin would be new. NOTHING IS BUILT.
 
-- 551 | BUILT 8 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3 AT
+- 551 | DONE v1.70.0, 9 DECEMBER 2026 (built 8 December, #66) | TOOL 3 AT
   THE SIZE OF A COUNTRY: THE READING AND THE WRITING. John ran tool 3 in
   Pro on rasters over the United Kingdom, the k box empty, twice that
   evening. The first run stopped in the reading: "Unable to allocate
@@ -4102,7 +4134,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   shapefile asked to hold more than about 76 million points. Two runs
   that stopped - John's - should now go through.
 
-- 550 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3d
+- 550 | DONE v1.70.0, 9 DECEMBER 2026 (built 7 December, #63) | TOOL 3d
   READ A GEOPACKAGE'S LAYERS IN PRO AS 'main' AND 'main'. John's first
   run of tool 3d in Pro, the evening it was merged (#62), on Gridby as
   the install manual says - workers, then workplaces, the short names
@@ -4137,7 +4169,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   RUNS THAT NOW STOP: none. A run that stopped - a GeoPackage's layers
   in Pro with the short names box empty - now goes through.
 
-- 549 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3d,
+- 549 | DONE v1.70.0, 9 DECEMBER 2026 (built 7 December, #62) | TOOL 3d,
   POINT LAYERS INTO ONE LAYER - the merge John had asked for in the
   morning. Tool 3c (548) was built from four answers he tapped between
   examinations; that evening he ran it in Pro, was refused, and wrote:
@@ -4229,7 +4261,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   NUMBERS THAT CHANGE: none - a new tool.
   RUNS THAT NOW STOP: none in existing tools.
 
-- 548 | BUILT 7 DECEMBER 2026, NOT YET RELEASED (for 1.70.0) | TOOL 3c,
+- 548 | BUILT 7 DECEMBER 2026 (#59); WITHHELD FROM 1.70.0 (554) | TOOL 3c,
   LAYERS ONTO THE POPULATION GRID - WorldPop and OpenStreetMap in one
   table. John, 7 December 2026, between examinations: "assume we have
   the worldpop dataset (any) from a country, and we have OSM data with
@@ -4560,7 +4592,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   (queue 10, closing 413 for counts and indices); the points made
   straight from the raster; and what 547 asks.
 
-- 545 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | A TRY BUILD
+- 545 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 5 December) | A TRY BUILD
   MAKES ITS DERIVED FILES AGAIN AFTER ITS VERSION IS STAMPED. The
   external reviews of 1.69.0.dev7 and dev9 (F15), and the review of 3
   December's item (f): a try build stamped its version into the
@@ -4579,7 +4611,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   version, and the committed files say the committed version. Broken
   on purpose: the two steps removed from the workflow - red.
 
-- 544 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | THE MCP
+- 544 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 5 December) | THE MCP
   SERVER: `--allow` WITH NO FOLDER AFTER IT OPENS NOTHING (R-63
   amended). The external review of 1.69.0.dev9: the switch with nothing
   after it - a folder lost from a command line, or every folder removed
@@ -4595,7 +4627,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   so; no switch opens the home folder. Broken on purpose: the bare
   switch read as none - red.
 
-- 543 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | TOOL 7b: A
+- 543 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 5 December) | TOOL 7b: A
   CHAIN'S FIELDS ARE READ ONLY WHERE PEOPLE TAKE PART. The external
   review of 1.69.0.dev9, F02's GIS half: 540 gives a run's speed to
   those taking part only, but both GIS doors checked a Speed field on
@@ -4615,7 +4647,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   every row. Broken on purpose two ways - the door checking every row,
   the engine checking every row - and each time the test went red.
 
-- 542 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | A FETCHED
+- 542 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 5 December) | A FETCHED
   LAYER IS REUSED ONLY IF IT WAS MADE THE SAME WAY. The external
   reviews of 1.69.0.dev7 and dev9 (F04): tool 5c reused a layer of a
   .pbf already in the folder when its NAME and checksum matched,
@@ -4639,7 +4671,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   ways - the rule not asked, the recipe merged on url, rule and file,
   the cache's URL not asked - and each time a test went red.
 
-- 541 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December) | ARCGIS PRO
+- 541 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 5 December) | ARCGIS PRO
   KEEPS THE OLD OUTPUT UNTIL THE NEW ONE IS COMPLETE. The external
   reviews of 1.69.0.dev7 and dev9 (F01): the three writers new in
   1.69.0 - 1b's hexagons, tool 7's trips, tool 7b's layers - DELETED an
@@ -4662,7 +4694,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   old one deleted first again, a failed run's half left behind,
   "replaced" said before the rows - and each time a test went red.
 
-- 540 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December, #56) | TOOL 7b: A
+- 540 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 5 December, #56) | TOOL 7b: A
   RUN'S SPEED IS THE SPEED OF THE PEOPLE TAKING PART, ON ITS DAYS. The
   external review of 1.69.0.dev7, finding F02, its example word for
   word: a speed given in one run was written into EVERY row of the
@@ -4692,7 +4724,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   again, the speed checked on every row, a stop's speed for everyone -
   and each time the test went red.
 
-- 539 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December, #55) | THE
+- 539 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 5 December, #55) | THE
   ASSISTANT'S SERVER: EACH LAYER'S OWN COORDINATE SYSTEM, AND A FOLDER
   LIST WITH NOTHING USABLE OPENS NOTHING. The external review of
   1.69.0.dev7 (5 December 2026), findings F03 and F05 and a note in
@@ -4776,7 +4808,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   the repository, a manifest or a recipe: an environment variable or
   the system's keyring.
 
-- 537 | DONE v1.69.0, 5 DECEMBER 2026 (built 5 December, #53) | THE MCP
+- 537 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 5 December, #53) | THE MCP
   SERVER'S TOOL 1b TAKES POINTS IN DEGREES - H3 AS THEY ARE, THE REST
   WITH project=true. The review of the 1.69.0 try build, 3 December
   2026, item (c): the server refused a points file in degrees for 1b
@@ -4808,7 +4840,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   its H3 sentence, a degrees csv's hexagons written with no system -
   and each time a test went red.
 
-- 536 | DONE v1.69.0, 5 DECEMBER 2026 (built 4 December, #52; ruling R-65,
+- 536 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 4 December, #52; ruling R-65,
   amended) | TOOL 7b: AGENTS, NAMES EVERY FORMAT TAKES, TIER 1 BEFORE ANY
   STOP, AND A RUN'S OWN TRIPS. John in ArcGIS Pro, 4 December 2026, the
   build of #50: tool 7b into the project's geodatabase stopped at the
@@ -4855,7 +4887,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   as it is in a shapefile). The fake arcpy learnt Pro's list: with the
   old names and no check it gives John's message word for word. Broken
   on purpose: each fix, each test red.
-- 535 | DONE v1.69.0, 5 DECEMBER 2026 (built 3 December, #51) | PRO STOPPED
+- 535 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 3 December, #51) | PRO STOPPED
   IN TOOL 1b - THE NEW WRITERS NOW WRITE AS THE OLDER TOOLS DO, AND A
   RUN PRO STOPS IS REPORTED BY THE NEXT ONE. John, the 1.69.0 try build
   in ArcGIS Pro, 3 December 2026: 1b on H3 hexagons ran; run again to
@@ -4921,7 +4953,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   reads its note; it is skipped on Windows runners, where a crashing
   process can wait on an error dialog.
 
-- 534 | DONE v1.69.0, 5 DECEMBER 2026 (built 3 December, #50; ruling R-65;
+- 534 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 3 December, #50; ruling R-65;
   PROPOSALS.md section 3, "AGREED 22-23 NOVEMBER 2026") | MACHINE 7,
   STEP 2a: A DAY - TIER 1 FIRST, THEN STOPS IN TIME SLOTS - tool 7b in
   QGIS and Pro. John, 3 December 2026: "Let us include step 2 in the new
@@ -5004,7 +5036,7 @@ because machine 3 stores tiles that way and says so in its manifest.
   observed home and work. The literature named in PROPOSALS 3 is still
   to be checked against sources.
 
-- 533 | DONE v1.69.0, 5 DECEMBER 2026 (built 3 December, #49; ruling
+- 533 | DONE v1.70.0, 9 DECEMBER 2026 (in 1.69.0, prepared 5 December, not published) (built 3 December, #49; ruling
   R-64) | TOOL 1B MAKES ITS OWN AREAS AS HEXAGONS - EquiPop's own or
   H3 - so that any result can be put on a hexagon grid. John, 3 December
   2026, after a colleague on the application team asked about H3: "we

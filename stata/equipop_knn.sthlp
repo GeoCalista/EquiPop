@@ -1,11 +1,11 @@
 {smcl}
-{* *! version 1.69.0}{...}
+{* *! version 1.70.0}{...}
 {vieweralsosee "equipop" "help equipop"}{...}
 
 {title:Title}
 
 {phang}
-{bf:equipop_knn} {hline 2} former name of {help equipop} (EquiPop 1.69.0)
+{bf:equipop_knn} {hline 2} former name of {help equipop} (EquiPop 1.70.0)
 
 {title:Description}
 

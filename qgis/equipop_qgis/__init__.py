@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """EquiPop for QGIS - bespoke k-nearest neighbourhoods."""
-__version__ = "1.69.0"
+__version__ = "1.70.0"
 
 
 def classFactory(iface):
