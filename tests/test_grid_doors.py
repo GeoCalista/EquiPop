@@ -413,11 +413,13 @@ def test_qgis_refuses_a_box_while_the_dialog_is_open():
 def test_qgis_writes_its_choices_down_as_the_shared_ones():
     from equipop_qgis.alg_gridlayers import GridLayers
     from equipop.doors.help import HELP, LABELS
-    from equipop.doors.toolset import EXTENDED, GROUPS
+    from equipop.doors.toolset import EXTENDED, GROUPS, WITHHELD
     assert GridLayers.HOW_LABELS == D.HOW_LABELS
     assert GridLayers.EQP_LABEL == LABELS["GridLayers"]
     assert GridLayers.EQP_GROUP == GROUPS["GridLayers"]
-    assert "GridLayers" in EXTENDED
+    # withheld from 1.70.0 (John, 9 December 2026); EXTENDED again
+    # the day it comes back
+    assert "GridLayers" in WITHHELD and "GridLayers" not in EXTENDED
     alg = GridLayers()
     alg.initAlgorithm()
     q = {x.name() for x in alg.parameterDefinitions()}
@@ -573,12 +575,13 @@ def test_both_doors_have_the_same_boxes_and_help():
     how = {p.name: p for p in tool.getParameterInfo()}["gridhow"]
     assert tuple(how.filter.list) == D.HOW_LABELS == GridLayers.HOW_LABELS
     assert not [n for n in q if n not in HELP]
-    # and both toolboxes list it
+    # and, withheld from 1.70.0 (John, 9 December 2026: "leave the 3c
+    # out for now"), neither toolbox lists it
     from equipop_qgis.provider import EquipopProvider
     prov = EquipopProvider()
     prov.loadAlgorithms()
-    assert GridLayers in [type(a) for a in prov.algorithms()]
-    assert pyt.GridLayers in pyt.Toolbox().all_tools
+    assert GridLayers not in [type(a) for a in prov.algorithms()]
+    assert pyt.GridLayers not in pyt.Toolbox().all_tools
 
 
 def test_both_doors_write_the_same_table():

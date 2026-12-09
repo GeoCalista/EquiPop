@@ -7621,10 +7621,14 @@ class Toolbox:
         # v1.66.0, BACKLOG 517: each tool names its toolset in its own
         # self.category (equipop.doors.toolset.GROUPS is the table, a
         # test pins it). Tool 0 has none, so it stays at the top.
-        # v1.70.0, BACKLOG 548: GridLayers, tool 3c
+        # v1.70.0, BACKLOG 548: GridLayers, tool 3c, is NOT in this
+        # list. John, 9 December 2026: "leave the 3c out for now" -
+        # withheld from 1.70.0 while he decides what becomes of it
+        # (the queue's item 13). The class stays and its tests run on
+        # it; putting it back here brings it back.
         self.all_tools = [ShowTools, CountsShares, AreaSummaries,
                           ValueStatistics,
-                          ContinentalRasters, PixelReach, GridLayers,
+                          ContinentalRasters, PixelReach,
                           MergePoints, SpatialDemography,
                           WorldPopCatalogue, OsmCatalogue, FetchSelected,
                           FolderInventory, Assignment, Day]

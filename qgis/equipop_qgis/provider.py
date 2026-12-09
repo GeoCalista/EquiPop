@@ -10,7 +10,6 @@ from .alg_catalogue import (FetchSelected, OsmCatalogue,
 from .alg_continental import ContinentalRasters
 from .alg_demography import SpatialDemography
 from .alg_fetch import SpatialDataFetch
-from .alg_gridlayers import GridLayers
 from .alg_inventory import FolderInventory
 from .alg_mergepoints import MergePoints
 from .alg_counts import CountsAndShares
@@ -28,8 +27,10 @@ class EquipopProvider(QgsProcessingProvider):
         for alg in (ShowTools(), CountsAndShares(), AreaSummaries(),
                     ValueStatistics(),
                     ContinentalRasters(), PixelReach(),
-                    # v1.70.0, BACKLOG 548: tool 3c
-                    GridLayers(),
+                    # v1.70.0, BACKLOG 548: tool 3c is NOT here -
+                    # withheld from 1.70.0 (John, 9 December 2026:
+                    # "leave the 3c out for now"). alg_gridlayers.py
+                    # stays, and its tests run on it.
                     # v1.70.0, BACKLOG 549: tool 3d
                     MergePoints(),
                     SpatialDemography(),
