@@ -887,6 +887,30 @@ def _empty(v):
     return v is None or (hasattr(v, "isNull") and v.isNull())
 
 
+def test_the_merged_layer_never_replaces_the_file_of_its_layers(
+        tmp_path):
+    """BACKLOG 556 in a real QGIS: tool 3d given the bare path of the
+    GeoPackage its layers came from replaced the whole file - every
+    layer in it - before this guard (found 9 December 2026). Refused;
+    a new layer in that GeoPackage is still written."""
+    from osgeo import ogr
+    grid_path = tmp_path / "grid.gpkg"
+    grid = _grid_file(grid_path)
+    pois = _pois_utm()
+    before = [lyr.GetName() for lyr in ogr.Open(str(grid_path))]
+    with pytest.raises(Exception, match="where layer 1"):
+        processing.run("equipop:mergepoints", dict(
+            mergelayers=[grid, pois], mergenames="pop, poi",
+            out_merged=str(grid_path)))
+    assert [lyr.GetName() for lyr in ogr.Open(str(grid_path))] == before
+    assert _grid_rows(grid_path)
+    processing.run("equipop:mergepoints", dict(
+        mergelayers=[grid, pois], mergenames="pop, poi",
+        out_merged=f"ogr:dbname='{grid_path}' table=\"merged\" (geom)"))
+    after = [lyr.GetName() for lyr in ogr.Open(str(grid_path))]
+    assert set(before) | {"merged"} == set(after)
+
+
 def test_point_layers_become_one_layer_in_the_first_one_s_system(tmp_path):
     """Tool 3d (BACKLOG 549; R-70 to R-74) through processing.run: the
     five population points of a GeoPackage in degrees and seven places

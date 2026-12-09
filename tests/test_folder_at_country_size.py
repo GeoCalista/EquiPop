@@ -443,6 +443,72 @@ def test_a_raster_that_changes_between_the_readings_stops_the_run(
         _quiet(load_folder, tmp_path)
 
 
+def _rewritten_at_its_second_reading(monkeypatch, path, values,
+                                     keep_time=False):
+    """Write `values` into `path` just before tool 3 opens it the second
+    time - another program writing into the folder mid-run."""
+    real, seen = rasterio.open, []
+
+    def opening(fp, *a, **kw):
+        if str(fp) == str(path) and not a and not kw:
+            seen.append(1)
+            if len(seen) == 2:
+                st = os.stat(path)
+                monkeypatch.setattr(rasterio, "open", real)
+                _tif(path, 0, 0, values)
+                if keep_time:
+                    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+                monkeypatch.setattr(rasterio, "open", opening)
+        return real(fp, *a, **kw)
+    monkeypatch.setattr(rasterio, "open", opening)
+
+
+@pytest.mark.parametrize("now,keep_time", [
+    ([[0., 99., 0.]], False),  # the review's case: same count, moved
+    ([[0., 0., 10.]], True),   # moved onto the other file's pixel, the
+                               # file's time put back, the total the same
+    ([[11., 0., 0.]], False),  # the same pixel, another value
+])
+def test_a_raster_changed_in_place_or_value_stops_the_run(
+        tmp_path, monkeypatch, now, keep_time):
+    """BACKLOG 558, the external review of 1.69.0.dev20: the second
+    reading checked only the NUMBER of pixels. `a` = [10, 0, 0] and
+    `b` = [0, 0, 20]; `a` rewritten as [0, 99, 0] before its second
+    reading put 99 at the wrong pixel, silently, while the manifest
+    still said a = 10. Now its pixels and values must be those of the
+    first reading. BROKEN WITH: 1.70.0's first check (the count)."""
+    a = _tif(tmp_path / "a.tif", 0, 0, [[10., 0., 0.]])
+    _tif(tmp_path / "b.tif", 0, 0, [[0., 0., 20.]])
+    _rewritten_at_its_second_reading(monkeypatch, a, now, keep_time)
+    with pytest.raises(ValueError, match="a changed while the folder was "
+                       "being read: its pixels or values are not those "
+                       "of the first reading"):
+        _quiet(load_folder, tmp_path)
+
+
+def test_a_pixel_the_first_reading_did_not_have_is_never_placed(
+        tmp_path, monkeypatch):
+    """BACKLOG 558: where a pixel goes is SEARCHED for; the place found
+    must be the pixel itself, not where it would be put. Pinned on its
+    own, with the fingerprint made blind."""
+    a = _tif(tmp_path / "a.tif", 0, 0, [[10., 0., 0.]])
+    _tif(tmp_path / "b.tif", 0, 0, [[0., 0., 20.]])
+    monkeypatch.setattr(RF, "_fingerprint", lambda keys, vals: "same")
+    _rewritten_at_its_second_reading(monkeypatch, a, [[0., 99., 0.]])
+    with pytest.raises(ValueError, match="a changed while the folder was "
+                       "being read: 1 of its pixels were not there at "
+                       "first"):
+        _quiet(load_folder, tmp_path)
+
+
+def test_an_unchanged_folder_reads_as_before(tmp_path):
+    _tif(tmp_path / "a.tif", 0, 0, [[10., 0., 0.]])
+    _tif(tmp_path / "b.tif", 0, 0, [[0., 0., 20.]])
+    got = _same(tmp_path)
+    assert sorted(got["a"].tolist()) == [0.0, 10.0]
+    assert sorted(got["b"].tolist()) == [0.0, 20.0]
+
+
 def test_rasters_a_thousand_million_pixels_apart_are_refused(tmp_path):
     """One table numbers its pixels from the first raster read, and the
     numbers must fit. Centimetre pixels 15,000 km apart do not."""

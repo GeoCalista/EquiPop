@@ -69,7 +69,10 @@ the evening before, was built at once at John's word - "let us build a
 new version with 553, then I will test, then I would like to release a
 new version that I can use in the class tomorrow". Making the numbers
 for its check showed a group of zeros that nothing explained (555);
-asked, John chose "Run, but warn", built the same morning for 1.70.0.*
+asked, John chose "Run, but warn", built the same morning for 1.70.0.
+Then an external review of that build: three findings that could lose
+or misplace data were fixed before the release, at John's word - "Fix
+all three first" (556 to 558).*
 
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
@@ -88,7 +91,10 @@ asked, John chose "Run, but warn", built the same morning for 1.70.0.*
    lists, F17 QGIS multipoints) - with the review of 3 December's (d)
    H3 outlines across the 180 degree meridian or round a pole and (e)
    the fixture that assumes pandas 3. F01, F02, F03, F04, F05 and
-   F15's derived files went into 1.69.0 (537 to 545).
+   F15's derived files went into 1.69.0 (537 to 545). With them, the
+   review of dev20's small ones (556): fetch()'s .source note, tool
+   3d's field names a geodatabase makes the same, and a text column
+   called `layer` taken for an earlier merge.
 3. **Tool 7b, the day in one run** - John, 5 December 2026, option (b)
    of the output question ("if we do tier by tier why do we have so
    much output?"): a table with one row per activity - Tier,
@@ -3827,6 +3833,71 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 558 | DONE v1.70.0, 9 DECEMBER 2026 (built 9 December, #69) | TOOL 3:
+  A RASTER THAT CHANGES BETWEEN THE TWO READINGS STOPS THE RUN. The
+  external review of 1.69.0.dev20 (9 December 2026, P1), on 551's two
+  readings: the second checked only the NUMBER of a raster's pixels.
+  Real GeoTIFFs a = [10, 0, 0] and b = [0, 0, 20]; a rewritten as
+  [0, 99, 0] before its second reading - the same count - put a = 99
+  at the wrong pixel, silently, while the manifest still said a = 10.
+  WHAT WAS BUILT. The first reading keeps a fingerprint of each
+  raster's pixels and values (blake2b, 16 bytes; _fingerprint); the
+  second must give the same, or the run stops: "... changed while the
+  folder was being read: its pixels or values are not those of the
+  first reading". And a pixel's row, found by searching, must be the
+  pixel itself, not where it would be put - checked before anything
+  is placed. Tests: the review's case; a raster moved onto the other's
+  pixel with its file time put back and its total the same; one value
+  changed; the search on its own with the fingerprint made blind.
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: a raster whose pixels
+  or values change between the readings (until now only a changed
+  count stopped). Cost: one hash over each raster's data pixels, at
+  each reading.
+
+- 557 | DONE v1.70.0, 9 DECEMBER 2026 (built 9 December, #69) | PRO
+  KEEPS THE OLD OUTPUT UNTIL THE NEW ONE HAS ITS NAME. The external
+  review of 1.69.0.dev20 (F01 again, P1): 541 wrote the new output
+  beside the old, then DELETED the old one and renamed the new; a
+  rename that failed left the old name empty, the new results only
+  under _eqp_new (the message said so). Now the old output is moved
+  aside (_eqp_old), the new one takes the name, and the old one is
+  deleted last. If the new one cannot take the name, the old one is
+  put back - or, if that fails too, the message names where it is,
+  complete; an old one that cannot be deleted stays as _eqp_old with a
+  warning. Every Pro writer that replaces an output goes through this
+  (1b, 3, 3d, 7, 7b). The stand-in now refuses a Rename where it
+  refuses a Delete: a lock holds both. NUMBERS THAT CHANGE: none.
+  RUNS THAT NOW STOP: none new.
+
+- 556 | DONE v1.70.0, 9 DECEMBER 2026 (built 9 December, #69); R-71 |
+  TOOL 3d NEVER WRITES WHERE ONE OF ITS LAYERS IS. The external review
+  of 1.69.0.dev20 (P1): in Pro, a merged layer named as one of the
+  layers it merges was written over it - a two-row layer replaced by
+  the three rows of the merge, and "existed and was replaced" said -
+  against R-71 (the layers merged are left as they are). Tried in a
+  real QGIS the same day, worse: an output given as the bare path of
+  the GeoPackage the layers came from REPLACED THE WHOLE FILE -
+  Gridby's ten layers became one empty layer.
+  WHAT WAS BUILT. Pro: the output and every layer's catalog path in
+  one spelling (_dataset_key: capital letters and slashes aside, a
+  GeoPackage table with or without 'main.', a shapefile with or
+  without .shp); one the same as another refuses the run before
+  anything is written. QGIS: equipop.pointmerge.writes_over - the
+  bare file of a layer, its own table, or a table of a GeoPackage
+  opened without a layer name - refused; a new table in the same
+  GeoPackage is written as before. Tests in both doors and in a real
+  QGIS (the file keeps its layers; a new table is added).
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: tool 3d with its
+  output where one of its layers is.
+  THE REST OF THE REVIEW OF DEV20, not before 1.70.0 (John, 9
+  December: "Fix all three first"): tool 3c's four (polygon cover
+  summed and capped, not their union; the grid's size guessed from
+  scattered cells; QGIS rollback leaving renamed columns; clipping
+  outside the grid) wait with queue item 13; fetch()'s .source note
+  in the namespace of the files, tool 3d's field names that a
+  geodatabase makes the same (Group, Group_), and any text column
+  called `layer` taken for an earlier merge's join queue item 2.
 
 - 555 | DONE v1.70.0, 9 DECEMBER 2026 (built 9 December, #67); R-76 |
   A TYPED GROUP THAT IS 0 IN EVERY ROW IS SAID TO BE, AND WHY. Found

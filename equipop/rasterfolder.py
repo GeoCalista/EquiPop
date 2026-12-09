@@ -508,6 +508,25 @@ def _merge_keys(union, country, keys, code):
     return union, country
 
 
+def _fingerprint(keys, vals) -> str:
+    """BACKLOG 558: what a raster gave the first reading - which pixels
+    and what values - in 32 hex characters. The second reading must
+    give the same, or the file changed between them."""
+    import hashlib
+    h = hashlib.blake2b(digest_size=16)
+    h.update(np.ascontiguousarray(keys, dtype=np.int64).tobytes())
+    h.update(np.ascontiguousarray(vals, dtype=np.float64).tobytes())
+    return h.hexdigest()
+
+
+def _changed(e, now):
+    """BACKLOG 551, 558: the words for a raster that is not what it was
+    at the first reading."""
+    return ValueError(
+        f"{e['stem']} changed while the folder was being read: {now}. "
+        "Run again when nothing else is writing to the folder.")
+
+
 def _columns_in_order(frame, cols):
     """`frame[cols]` on a fresh 0..n-1 index. When no row was dropped
     the columns are handed over as they are: `frame[cols]` and
@@ -745,7 +764,10 @@ def load_folder(folders, compose: dict | None = None,
         union, country = _merge_keys(union, country, keys, code)
         plan.append({"path": p, "stem": stem, "label": lab,
                      "ox": int(round(ox)), "oy": int(round(oy)),
-                     "at": len(plan), "pixels": int(rows.size)})
+                     "at": len(plan), "pixels": int(rows.size),
+                     # BACKLOG 558: the pixels and values, to be found
+                     # again at the second reading
+                     "print": _fingerprint(keys, vals)})
         man["files"][stem] = {"label": lab, "pixels": int(rows.size),
                               "total": float(vals.sum()),
                               "convention": fields["_convention"],
@@ -793,15 +815,32 @@ def load_folder(folders, compose: dict | None = None,
                 arr, _, rows, cols = _data_pixels(
                     r.read(1).astype("float64"), r.nodata, keep_zero)
             if int(rows.size) != e["pixels"]:
-                raise ValueError(
-                    f"{e['stem']} changed while the folder was being "
-                    f"read: {e['pixels']:,} data pixels at first, "
-                    f"{int(rows.size):,} now. Run again when nothing "
-                    "else is writing to the folder.")
+                raise _changed(e, f"{e['pixels']:,} data pixels at "
+                               f"first, {int(rows.size):,} now")
             keys = _pixel_keys(rows, cols, e["ox"], e["oy"], arr.shape,
                                e["stem"])
-            at = (row_of if keys.size == n and np.array_equal(keys, union)
-                  else row_of[np.searchsorted(union, keys)])
+            vals = arr[rows, cols]
+            # BACKLOG 558, the external review of 1.69.0.dev20: a count
+            # is not the file. The same number of pixels in other
+            # places, or other values, put a value in the wrong row -
+            # silently, the manifest still saying the first total. Now
+            # the pixels and values must be those of the first reading.
+            if _fingerprint(keys, vals) != e["print"]:
+                raise _changed(e, "its pixels or values are not those "
+                               "of the first reading")
+            if keys.size == n and np.array_equal(keys, union):
+                at = row_of
+            else:
+                # and a place found by searching must be the pixel
+                # itself, not where it would be put (558)
+                pos = np.searchsorted(union, keys)
+                inside = pos < n
+                inside[inside] = union[pos[inside]] == keys[inside]
+                if not inside.all():
+                    raise _changed(e, f"{int((~inside).sum()):,} of its "
+                                   "pixels were not there at first")
+                at = row_of[pos]
+                del pos, inside
             if shared:
                 again = times[at] > 0
                 if again.any():
@@ -811,8 +850,8 @@ def load_folder(folders, compose: dict | None = None,
                 first[at[~again]] = e["at"]
                 times[at] += 1
                 del again
-            col[at] = arr[rows, cols]
-            del arr, rows, cols, keys, at
+            col[at] = vals
+            del arr, rows, cols, keys, at, vals
         if shared and earliest is not None:
             twice += int(times[times > 1].sum())
             twice_in.append((earliest, lab))

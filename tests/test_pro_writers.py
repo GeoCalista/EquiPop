@@ -119,20 +119,75 @@ def test_a_failed_rerun_leaves_the_old_output_as_it_was():
 
 
 def test_a_second_run_replaces_only_once_its_output_is_complete():
-    """BACKLOG 541: the swap is the last step - the old output is
-    deleted, the new one takes its name, and only then is "replaced"
-    said; no copy is left beside it. BROKEN WITH: the swap before the
-    rows (the old one gone while the new one is still empty)."""
+    """BACKLOG 541: the swap is the last step - since 557 the old
+    output is moved aside, the new one takes its name, the old one is
+    deleted, and only then is "replaced" said; no copy is left beside
+    it. BROKEN WITH: the swap before the rows (the old one gone while
+    the new one is still empty)."""
     tool, state, msg, vals = _first_run()
     again = _Messages()
     vals.update(areacounts="old;inc")
     _pro_run(tool, again, **vals)
-    assert state["renamed"] == [(KEY + "_eqp_new", KEY)]
+    assert state["renamed"] == [(KEY, KEY + "_eqp_old"),
+                                (KEY + "_eqp_new", KEY)]
     assert "T_old" in state["created"][KEY].columns
-    assert not any("_eqp_new" in k for k in state["created"])
+    assert not any("_eqp_new" in k or "_eqp_old" in k
+                   for k in state["created"])
     i = next(i for i, m in enumerate(again.log) if "was replaced" in m)
     j = next(i for i, m in enumerate(again.log) if m.startswith("Wrote "))
     assert i < j
+
+
+# ------- the new output cannot take the name (BACKLOG 557, review of dev20)
+def test_a_failed_rename_puts_the_old_output_back():
+    """BACKLOG 557, the external review of 1.69.0.dev20 (F01 again): the
+    old output was deleted and then the new one renamed; a rename that
+    failed left the old name empty, the new results only under
+    _eqp_new. Now the old one is moved aside first and put back if the
+    new one cannot take the name. BROKEN WITH: 1.70.0's first swap
+    (Delete, then Rename)."""
+    tool, state, msg, vals = _first_run()
+    first = state["created"][KEY].copy()
+    staged = KEY + "_eqp_new"
+    state["rename_refused"] = {staged}
+    vals.update(areacounts="old;inc")
+    with pytest.raises(Exception, match="could not take the name") as e:
+        _pro_run(tool, _Messages(), **vals)
+    pd.testing.assert_frame_equal(state["created"][KEY], first)
+    assert "back under its name" in str(e.value)
+    assert staged in str(e.value)
+    assert "T_old" in state["created"][staged].columns
+    assert not any("_eqp_old" in k for k in state["created"])
+
+
+def test_when_the_old_cannot_go_back_its_place_is_named():
+    """Both renames refused: the old output stays complete beside, and
+    the message names it - never a name left empty without a word."""
+    tool, state, msg, vals = _first_run()
+    first = state["created"][KEY].copy()
+    staged, aside = KEY + "_eqp_new", KEY + "_eqp_old"
+    state["rename_refused"] = {staged, aside}
+    vals.update(areacounts="old;inc")
+    with pytest.raises(Exception, match="could not take the name") as e:
+        _pro_run(tool, _Messages(), **vals)
+    assert f"kept, complete, as {aside}" in str(e.value)
+    pd.testing.assert_frame_equal(state["created"][aside], first)
+    assert "T_old" in state["created"][staged].columns
+
+
+def test_an_old_output_that_cannot_be_deleted_is_kept_and_named():
+    """The new output has the name; the old one, moved aside, cannot be
+    deleted: the run is done, and a warning says where the old one is."""
+    tool, state, msg, vals = _first_run()
+    aside = KEY + "_eqp_old"
+    state["delete_refused"] = {aside}
+    again = _Messages()
+    vals.update(areacounts="old;inc")
+    _pro_run(tool, again, **vals)
+    assert "T_old" in state["created"][KEY].columns
+    assert aside in state["created"]
+    assert any(f"kept as {aside}" in m for m in again.log)
+    assert any("existed and was replaced" in m for m in again.log)
 
 
 # ------------------------------------------------------------- aliases
