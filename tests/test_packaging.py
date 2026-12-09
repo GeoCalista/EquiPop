@@ -646,7 +646,8 @@ def test_the_arcgis_guide_names_the_files_it_says_it_names():
             # v1.69.0: tool 1b's file, missing from the guide's list
             # since 1.67.0 (BACKLOG 521), and tool 7b's (BACKLOG 534)
             "EquiPop.AreaSummaries.pyt.xml", "EquiPop.Day.pyt.xml",
-            "EquiPop.GridLayers.pyt.xml",             # BACKLOG 548
+            # BACKLOG 548's GridLayers file is not made: tool 3c is
+            # withheld from 1.70.0 (John, 9 December 2026)
             "EquiPop.MergePoints.pyt.xml"}            # BACKLOG 549
     assert must <= listed, f"the guide does not name {sorted(must - listed)}"
     words = {"TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5, "SIX": 6,

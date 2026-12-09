@@ -97,12 +97,13 @@ def test_the_toolbox_offers_every_registered_tool():
     added tool 3b, pixels as mass (BACKLOG 509); v1.67.0 tool 1b,
     summaries by area (BACKLOG 521); v1.70.0 tool 3c, layers onto the
     population grid (BACKLOG 548), and tool 3d, point layers into one
-    layer (BACKLOG 549)."""
+    layer (BACKLOG 549). 3c is WITHHELD from 1.70.0 (John, 9 December
+    2026: "leave the 3c out for now"), so it is not listed."""
     pyt = _pyt()
     names = [t.__name__ for t in pyt.Toolbox().all_tools]
     assert names == ["ShowTools", "CountsShares", "AreaSummaries",
                      "ValueStatistics",
-                     "ContinentalRasters", "PixelReach", "GridLayers",
+                     "ContinentalRasters", "PixelReach",
                      "MergePoints", "SpatialDemography",
                      "WorldPopCatalogue", "OsmCatalogue", "FetchSelected",
                      "FolderInventory", "Assignment", "Day"], names

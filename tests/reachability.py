@@ -151,12 +151,22 @@ MATRIX = {
             absent=("stata/equipop.ado", "tier1")),
     },
     # BACKLOG 548, 7 December 2026: tool 3c - another layer's classes
-    # as columns of a grid table, written into the table. Both GIS
-    # doors, hidden with tool 3 until tool 0 shows it.
+    # as columns of a grid table, written into the table. Built for
+    # both GIS doors, but WITHHELD from 1.70.0: John, 9 December 2026,
+    # "leave the 3c out for now". The witnesses are the registrations
+    # that bring it back.
     "tool 3c - layers onto the population grid": {
         "python": door("equipop/doors/griddoor.py", "def run("),
-        "qgis": door("qgis/equipop_qgis/alg_gridlayers.py", "griddoor"),
-        "pro": door("arcgis/EquiPop.pyt", "class GridLayers"),
+        "qgis": not_yet(
+            "Withheld from 1.70.0 (John, 9 December 2026): "
+            "alg_gridlayers.py is built and tested, but the provider "
+            "does not register it.", 548,
+            absent=("qgis/equipop_qgis/provider.py", "GridLayers()")),
+        "pro": not_yet(
+            "Withheld from 1.70.0 (John, 9 December 2026): class "
+            "GridLayers is built and tested, but the toolbox's "
+            "all_tools does not list it.", 548,
+            absent=("arcgis/EquiPop.pyt", "PixelReach, GridLayers")),
         "stata": not_yet(
             "Not planned yet: a Stata user has no layers to read; to be "
             "asked of the board whether a table of cells and a table "

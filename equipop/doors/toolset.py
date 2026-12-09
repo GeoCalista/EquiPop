@@ -41,8 +41,7 @@ STANDARD = ("ShowTools", "CountsShares", "AreaSummaries",
             "ValueStatistics")      # 1b: BACKLOG 521, shown
 #: Hidden until shown. SpatialDataFetch (5d) is QGIS's older fetch.
 EXTENDED = ("ContinentalRasters", "PixelReach",
-            # tool 3c (BACKLOG 548): layers onto the grid, hidden with 3
-            "GridLayers",
+            # tool 3c (BACKLOG 548) is not here: see WITHHELD
             # tool 3d (BACKLOG 549): point layers into one, hidden too
             "MergePoints", "SpatialDemography",
             "WorldPopCatalogue", "OsmCatalogue", "FetchSelected",
@@ -51,6 +50,13 @@ EXTENDED = ("ContinentalRasters", "PixelReach",
             "Assignment",
             # machine 7, step 2 (BACKLOG 534): tool 7b, hidden with 7
             "Day")
+#: BUILT BUT WITHHELD from the release: neither door registers these,
+#: so tool 0 cannot show them, but their code, their group below and
+#: their tests stay. John, 9 December 2026, of tool 3c (BACKLOG 548):
+#: "leave the 3c out for now". To bring one back: move it to EXTENDED
+#: and register it in both doors (tests/test_tool_groups.py says
+#: where).
+WITHHELD = ("GridLayers",)
 ENV = "EQUIPOP_SHOW_ALL_TOOLS"
 KEY = "show_all_tools"
 #: John's ruling: hidden unless chosen.

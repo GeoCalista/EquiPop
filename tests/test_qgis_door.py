@@ -68,12 +68,13 @@ def test_the_provider_offers_both_tools():
     # v1.66.0 added 7, assignment (BACKLOG 515).
     # v1.67.0 added 1b, areasummaries (BACKLOG 521).
     # v1.69.0 added 7b, day (BACKLOG 534).
-    # v1.70.0 added 3c, gridlayers (BACKLOG 548), and 3d, mergepoints
-    # (BACKLOG 549).
+    # v1.70.0 added 3d, mergepoints (BACKLOG 549). 3c, gridlayers
+    # (BACKLOG 548), is built but withheld from 1.70.0 (John, 9
+    # December 2026: "leave the 3c out for now").
     assert sorted(a.name() for a in prov.algorithms()) == [
         "areasummaries", "assignment",
         "continentalrasters", "countsandshares", "day", "fetchselected",
-        "folderinventory", "gridlayers", "mergepoints", "osmcatalogue",
+        "folderinventory", "mergepoints", "osmcatalogue",
         "pixelreach", "showtools",
         "spatialdatafetch", "spatialdemography", "valuestatistics",
         "worldpopcatalogue"]
@@ -872,7 +873,7 @@ names = sorted(a.name() for a in prov._algs)
 assert sorted(names) == ["areasummaries", "assignment",
                          "continentalrasters", "countsandshares", "day",
                          "fetchselected", "folderinventory",
-                         "gridlayers", "mergepoints",
+                         "mergepoints",
                          "osmcatalogue", "pixelreach", "showtools",
                          "spatialdatafetch",
                          "spatialdemography",
@@ -943,8 +944,8 @@ from equipop_qgis.provider import EquipopProvider
 prov = EquipopProvider()
 prov.loadAlgorithms()
 # 0: 1.62.0, 3b: 1.65.0, 7: 1.66.0, 1b: 1.67.0, 7b: 1.69.0,
-# 3c and 3d: 1.70.0
-assert len(prov._algs) == 16, prov._algs
+# 3d: 1.70.0 (3c built but withheld from 1.70.0, John, 9 December 2026)
+assert len(prov._algs) == 15, prov._algs
 for alg in prov._algs:
     alg.initAlgorithm()
     assert alg.parameterDefinitions(), "no boxes built"

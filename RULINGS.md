@@ -645,6 +645,8 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 
 *7 December 2026, the same evening. John ran tool 3c, and wrote: "Now I think we are on two different routes ... It is my bad - I didn't fully understand your description." What he had asked for is the merge of section N. The four rules below are what tool 3c does; they were his answers to four questions put in the abstract, and they are TO CONFIRM until he has said whether tool 3c stays, changes or goes (BACKLOG 549).*
 
+*9 December 2026: tool 3c is withheld from 1.70.0 - "leave the 3c out for now" (BACKLOG 554). Neither toolbox lists it; the code these four rules describe stays, and so do the tests that pin them.*
+
 ### R-66 · Layers onto a grid (tool 3c): one row per grid cell, the layer's classes as columns
 **Rule.** Tool 3c puts another layer - points of interest, roads, land use, in any coordinate system - onto the grid of a population table. The result has ONE ROW PER GRID CELL: the population the table had, and a column for each class of the layer that was asked for. A feature is reduced to what it gives its cell; its own position and its own fields are not kept. The grid is the table's own, read from its points, and the layer is placed in the table's coordinate system for the run.
 **Why.** John, 7 December 2026: "assume we have the worldpop dataset (any) from a country, and we have OSM data with POI and roads, etc., they may even be in different CRS - What I want is to union/merge the two datasets so that there are x,y for population, and x,y for the POI's". Asked whether a row is a grid cell with the points of interest counted in it, or the cells plus each point of interest as a row of its own at its exact place, he chose "One row per grid cell".

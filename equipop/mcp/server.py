@@ -695,7 +695,8 @@ ARGUMENT = {
 }
 NUMBERS = {"1": "CountsShares", "1b": "AreaSummaries",
            "2": "ValueStatistics", "3": "ContinentalRasters",
-           "3b": "PixelReach", "3c": "GridLayers",
+           "3b": "PixelReach",
+           # "3c" (GridLayers) is withheld from 1.70.0 (BACKLOG 548)
            "3d": "MergePoints",
            "4": "SpatialDemography",
            "5": "WorldPopCatalogue", "6": "FetchSelected",

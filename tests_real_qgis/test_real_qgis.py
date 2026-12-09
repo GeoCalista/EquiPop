@@ -136,7 +136,8 @@ GROUP_OF = {
     "valuestatistics": "B. Statistics",
     "continentalrasters": "C. Rasters and pixels",
     "pixelreach": "C. Rasters and pixels",
-    "gridlayers": "C. Rasters and pixels",       # BACKLOG 548
+    # "gridlayers" (BACKLOG 548) is withheld from 1.70.0: John, 9
+    # December 2026. Its tests below run the algorithm directly.
     "mergepoints": "C. Rasters and pixels",      # BACKLOG 549
     "spatialdemography": "D. Demography",
     "worldpopcatalogue": "E. Finding and fetching data",
@@ -753,6 +754,14 @@ def _grid_rows(path):
     return names, rows
 
 
+def _gridlayers():
+    """Tool 3c is withheld from 1.70.0 (John, 9 December 2026: "leave
+    the 3c out for now"), so the provider does not register it and
+    "equipop:gridlayers" does not resolve. Its tests run it directly."""
+    from equipop_qgis.alg_gridlayers import GridLayers
+    return GridLayers().create()
+
+
 def test_layers_onto_the_grid_write_into_the_geopackage_itself(tmp_path):
     """Tool 3c (BACKLOG 548; R-66 to R-69) through processing.run on a
     real GeoPackage: the classes listed become columns of the SAME
@@ -763,7 +772,7 @@ def test_layers_onto_the_grid_write_into_the_geopackage_itself(tmp_path):
     from pyproj import Geod
     path = tmp_path / "grid.gpkg"
     grid = _grid_file(path)
-    out = processing.run("equipop:gridlayers", dict(
+    out = processing.run(_gridlayers(), dict(
         gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
         gridclasses="pharmacy, school", gridname="pois", gridhow=0))
     assert out["OUTPUT"] == grid.id()
@@ -796,7 +805,7 @@ def test_layers_onto_the_grid_write_into_the_geopackage_itself(tmp_path):
         feats.append(f)
     assert roads.dataProvider().addFeatures(feats)
     grid = QgsVectorLayer(str(path), "grid", "ogr")
-    processing.run("equipop:gridlayers", dict(
+    processing.run(_gridlayers(), dict(
         gridtable=grid, gridlayer=roads, gridclass="fclass",
         gridclasses="primary", gridname="roads", gridhow=0))
     del grid
@@ -819,17 +828,17 @@ def test_layers_onto_the_grid_refuse_without_touching_the_file(tmp_path):
     before = _grid_rows(path)
     with pytest.raises(QgsProcessingException,
                        match=r"pharmacy \(3\), school \(3\), cafe \(1\)"):
-        processing.run("equipop:gridlayers", dict(
+        processing.run(_gridlayers(), dict(
             gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
             gridclasses="", gridname="pois", gridhow=0))
     with pytest.raises(QgsProcessingException,
                        match="already has a column 'ppp_2020'"):
-        processing.run("equipop:gridlayers", dict(
+        processing.run(_gridlayers(), dict(
             gridtable=grid, gridlayer=_pois_utm(), gridclass="",
             gridclasses="", gridname="PPP_2020", gridhow=0))
     assert grid.startEditing()
     with pytest.raises(QgsProcessingException, match="being edited"):
-        processing.run("equipop:gridlayers", dict(
+        processing.run(_gridlayers(), dict(
             gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
             gridclasses="school", gridname="pois", gridhow=0))
     grid.rollBack()
@@ -845,11 +854,11 @@ def test_layers_onto_the_grid_in_a_shapefile(tmp_path):
     grid = _grid_file(path, driver="ESRI Shapefile")
     with pytest.raises(QgsProcessingException,
                        match="at most 10 characters"):
-        processing.run("equipop:gridlayers", dict(
+        processing.run(_gridlayers(), dict(
             gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
             gridclasses="pharmacy, school", gridname="pois", gridhow=0))
     assert "pois_pharm" not in grid.fields().names()
-    processing.run("equipop:gridlayers", dict(
+    processing.run(_gridlayers(), dict(
         gridtable=grid, gridlayer=_pois_utm(), gridclass="fclass",
         gridclasses="ph=pharmacy, school", gridname="p", gridhow=1))
     del grid
