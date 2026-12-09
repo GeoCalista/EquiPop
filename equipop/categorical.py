@@ -248,3 +248,54 @@ def categories_to_binary(cat, treat_spec, pop_values=None,
           + f"; treatments: "
           + ", ".join(f"{k}={int(v.sum())}" for k, v in treats.items()))
     return pop, treats
+
+
+def group_members(cat, treat_spec, rest_group=None):
+    """{group: True/False array} - which rows a typed group names,
+    BEFORE the reference population is applied. The same matching as
+    categories_to_binary (quotes optional, 1 and 1.0 alike, the rest
+    group collecting every value not named), and nothing printed.
+
+    BACKLOG 555: the doors ask it why a group came out 0 in every
+    row - its rows outside the reference population, or 0 in the
+    count field - which the masked arrays can no longer tell.
+    tests/test_zero_groups.py pins it to categories_to_binary."""
+    c, numeric = _labels(cat)
+    if isinstance(treat_spec, str):
+        treat_spec = parse_treat_spec(treat_spec)
+    spec = {str(k).strip().strip("\"'").strip(): [_typed(v, numeric)
+                                                    for v in vals]
+            for k, vals in treat_spec.items()}
+    named = {v for vals in spec.values() for v in vals}
+    rest = sorted({v for v in np.unique(c) if v and v not in named})
+    if rest_group and rest:
+        spec[str(rest_group).strip()] = rest
+    return {name: np.isin(c, vals) for name, vals in spec.items()}
+
+
+def zero_group_causes(treats, members, pop_mask=None, counts=None):
+    """[(group, rows, cause)] for each typed group that is 0 in EVERY
+    row although the type field holds it. BACKLOG 555, R-76 (John, 9
+    December 2026: "Run, but warn"): the run goes on and the doors
+    say why, in rungs.typed_group_zero's words.
+
+    cause "outside": every row of the group lies outside the
+    reference population (pop_mask), so none of it is counted - rows
+    is how many it has. cause "count": its rows inside the reference
+    all hold 0, or nothing, in the count field it is counted in -
+    rows is how many of them there are. A group that matches no row
+    at all is not here: the doors refuse those (BACKLOG 467)."""
+    out = []
+    for name, arr in treats.items():
+        if np.nansum(np.asarray(arr, float)) != 0:
+            continue
+        rows = np.asarray(members.get(name, ()), bool)
+        if not rows.any():
+            continue
+        inside = rows if pop_mask is None else (
+            rows & np.asarray(pop_mask, bool))
+        if not inside.any():
+            out.append((name, int(rows.sum()), "outside"))
+        elif counts is not None:
+            out.append((name, int(inside.sum()), "count"))
+    return out

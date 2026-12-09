@@ -2343,6 +2343,7 @@ def _run_tool(engine, layer, messages, treat_fields=(), value_fields=(),
     ref_weight = None
     cat_treats = {}          # v1.29.3: defined whether or not a
     pop_mask = None          # category field was given
+    members = None           # BACKLOG 555: the rows each group names
     # v1.29.3, BACKLOG 85/86: this used to be `if cat_field:` - the
     # REFERENCE type field - so asking for grouped treatments without
     # restricting the reference population produced distances only,
@@ -2408,6 +2409,10 @@ def _run_tool(engine, layer, messages, treat_fields=(), value_fields=(),
             _, cat_treats = categories_to_binary(
                 tcol, groups, pop_mask=pop_mask,
                 rest_group=rest_group, rest_in_population=None)
+            # BACKLOG 555: which rows each group names, before the
+            # reference population - to say why a group is 0
+            members = _cat.group_members(tcol, groups,
+                                         rest_group=rest_group)
         elif cat_rows:
             pop_vals, groups = _categories_from_table(
                 cat_rows, known, messages)
@@ -2457,6 +2462,17 @@ def _run_tool(engine, layer, messages, treat_fields=(), value_fields=(),
             messages.addMessage(
                 "No value field given, so every row counts as one: "
                 "the shares are shares of PLACES, not of people.")
+        if cat_treats and members is not None:
+            # BACKLOG 555, R-76 (John, 9 December 2026: "Run, but
+            # warn"): a group that is 0 in every row is written as it
+            # is, and the reason is said beside it
+            from equipop.doors import rungs as _r
+            counted = (np.nan_to_num(_numeric(data[tvf], tvf, "Input"))
+                       if tvf and not typed_as_rows else None)
+            for g, n, cause in _cat.zero_group_causes(
+                    cat_treats, members, pop_mask, counted):
+                messages.addWarningMessage(
+                    _r.typed_group_zero(g, n, cause, tvf))
         outside = int((~pop_mask).sum())
         if keep_outside:
             # v1.22.2, John's rule: a row outside the reference

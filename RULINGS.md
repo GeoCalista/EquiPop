@@ -109,6 +109,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-73 | In tool 3d's result a number that a point's own layer does not have is 0, and a text is empty | In force |
 | R-74 | A field name that two layers have gets its layer's short name in front in both, and a column `layer` says which layer a row came from | In force |
 | R-75 | A typed group counts in the reference's count field, unless the user chooses one per row | In force |
+| R-76 | A typed group that is 0 in every row is written so, with a warning that says why | In force |
 
 ---
 
@@ -718,4 +719,11 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 **Why.** John, 8 December 2026, in Pro, on people and OpenStreetMap's places merged into one layer: with the population as the count field every typed group came out zero, because a place row holds 0 people. He asked: "we make this work when we are running it on the POI alone - and since we can classify combinations, this must be stored outside the file field - so the information should be available?" Offered one box, the count field as the default and one per row as the choice, he answered "Yes - please queue", and on 9 December: "let us build a new version with 553".
 **Source.** BACKLOG 553.
 **Pinned by.** `tests/test_typed_as_places.py::test_qgis_one_per_row_gives_what_a_column_of_ones_gives`, `tests/test_typed_as_places.py::test_pro_one_per_row_gives_what_a_column_of_ones_gives`, `tests/test_typed_as_places.py::test_qgis_the_default_still_counts_in_the_count_field`, `tests/test_typed_as_places.py::test_pro_the_default_still_counts_in_the_count_field`
+**Status.** In force.
+
+### R-76 · A typed group that is 0 in every row is written so, with a warning that says why
+**Rule.** On the third treatment rung, a group that the type field holds but that comes out 0 in every row is not refused: its T_ and R_ columns are written, 0 throughout, and the run warns, the same words in both doors (rungs.typed_group_zero). Two causes are named. (1) Every row of the group lies outside the reference population, which a typed group is counted inside of (BACKLOG 468): the warning says to add the group's types to the types to include, where their 0 in the count field adds no people, or to choose "a field holds the count". (2) The group's rows inside the reference all hold 0, or nothing, in the count field it is counted in (R-75's default): the warning says to choose "one per row (places)". A group that matches no row at all is still refused (BACKLOG 467). Both GIS doors.
+**Why.** John, 9 December 2026, checking 553 on Gridby's merged layer: both settings gave columns of zeros, and nothing in the messages said why, in Pro or in QGIS. Offered three answers - stop and say why, run but warn, leave it - he chose "Run, but warn".
+**Source.** BACKLOG 555.
+**Pinned by.** `tests/test_zero_groups.py::test_qgis_places_outside_the_reference_run_and_are_said`, `tests/test_zero_groups.py::test_pro_places_outside_the_reference_run_and_are_said`, `tests/test_zero_groups.py::test_qgis_places_counted_in_the_count_field_run_and_are_said`, `tests/test_zero_groups.py::test_pro_places_counted_in_the_count_field_run_and_are_said`, `tests/test_zero_groups.py::test_the_two_doors_say_the_same`, `tests_real_qgis/test_real_qgis.py::test_a_group_outside_the_reference_is_written_and_said`
 **Status.** In force.

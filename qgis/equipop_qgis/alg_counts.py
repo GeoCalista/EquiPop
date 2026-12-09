@@ -616,6 +616,7 @@ class CountsAndShares(EquipopAlgorithm):
             else:
                 pop_mask = np.ones(pts.n, bool)
             cat_treats = {}
+            members = None
             if grouping:
                 if not tcatf:
                     raise QgsProcessingException(
@@ -636,6 +637,11 @@ class CountsAndShares(EquipopAlgorithm):
                         pop_mask=pop_mask if restricting else None,
                         rest_group=rest or None,
                         rest_in_population=None)
+                # BACKLOG 555: which rows each group names, before the
+                # reference population - to say why a group is 0
+                from equipop.categorical import group_members
+                members = group_members(tcol, groups,
+                                        rest_group=rest or None)
                 if not cat_treats:
                     raise QgsProcessingException(
                         "The treatment ladder is on 'types from a "
@@ -656,6 +662,17 @@ class CountsAndShares(EquipopAlgorithm):
             elif cat_treats:
                 ch.info("No value field given, so every row counts as "
                         "one: the shares are shares of PLACES.")
+            if cat_treats and members is not None:
+                # BACKLOG 555, R-76 (John, 9 December 2026: "Run, but
+                # warn"): a group that is 0 in every row is written as
+                # it is, and the reason is said beside it
+                from equipop.categorical import zero_group_causes
+                counted = (np.nan_to_num(pts.data[tvf].astype(float))
+                           if tvf and not per_row else None)
+                for g, n, cause in zero_group_causes(
+                        cat_treats, members,
+                        pop_mask if restricting else None, counted):
+                    ch.warning(rungs.typed_group_zero(g, n, cause, tvf))
             if cat_treats:
                 kw.setdefault("treat", {}).update(cat_treats)
             outside = int((~pop_mask).sum()) if restricting else 0

@@ -66,7 +66,9 @@ queue.*
 *9 December 2026: typed groups counted as places (553), queued second
 the evening before, was built at once at John's word - "let us build a
 new version with 553, then I will test, then I would like to release a
-new version that I can use in the class tomorrow".*
+new version that I can use in the class tomorrow". Making the numbers
+for its check showed a group of zeros that nothing explained (555);
+asked, John chose "Run, but warn", built the same morning for 1.70.0.*
 
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
@@ -3822,6 +3824,33 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 555 | BUILT 9 DECEMBER 2026, NOT YET RELEASED (for 1.70.0); R-76 |
+  A TYPED GROUP THAT IS 0 IN EVERY ROW IS SAID TO BE, AND WHY. Found
+  while the numbers for 553's hand check were made on Gridby's merged
+  layer (people and workplaces in one, by tool 3d): two settings of
+  tool 1 give a typed group that is 0 in every row, and nothing in the
+  messages said so, in Pro or in QGIS. (1) The reference population on
+  "only selected types, with a count field" with the people's type
+  only: a typed group is counted inside the reference population
+  (BACKLOG 468), so the workplaces count nothing, even one per row.
+  (2) 553's default, the count field: the workplace rows hold 0
+  people. The engine prints "treatment ... matched ZERO rows - check
+  spelling" only when NO row matches, and that line reached nobody in
+  a real QGIS run; Pro does not show the engine's printing at all.
+  John was asked - stop and say why, run but warn, or leave it - and
+  answered "Run, but warn" (9 December 2026). R-76.
+  WHAT WAS BUILT. equipop.categorical.group_members: which rows each
+  group names before the reference population, matched as
+  categories_to_binary matches (pinned to it, the rest group
+  included); zero_group_causes: for each group 0 in every row,
+  "outside" or "count", and how many rows. The words are one function,
+  rungs.typed_group_zero, and both doors warn with them (QGIS
+  pushWarning, Pro addWarningMessage) on the third treatment rung's
+  route. The zeros are written as before. A group that matches no row
+  is still refused (BACKLOG 467).
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: none - one warning
+  more, in the two cases above.
 
 - 553 | BUILT 9 DECEMBER 2026, NOT YET RELEASED (for 1.70.0); R-75 |
   TYPED GROUPS COUNTED AS PLACES, IN TOOL 1. Queued 8 December ("Yes -

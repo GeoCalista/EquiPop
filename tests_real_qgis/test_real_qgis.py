@@ -253,6 +253,35 @@ def test_typed_places_counted_one_per_row_match_a_column_of_ones(tmp_path):
                                people["T_edu_20"], rtol=1e-9, atol=1e-9)
 
 
+def test_a_group_outside_the_reference_is_written_and_said(tmp_path):
+    """BACKLOG 555, R-76 in a real QGIS: a typed group whose rows all lie
+    outside the reference population is 0 in every row - written so,
+    with a warning that QGIS shows. The engine's own line about it went
+    nowhere a person sees in a real QGIS (found 9 December 2026)."""
+    from qgis.core import QgsProcessingFeedback
+    from equipop.doors import rungs
+
+    class Heard(QgsProcessingFeedback):
+        def __init__(self):
+            super().__init__()
+            self.warned = []
+
+        def pushWarning(self, text):
+            self.warned.append(text)
+
+    lyr, d = _points()
+    out = tmp_path / "outside.gpkg"
+    fb = Heard()
+    processing.run(ALG_COUNTS, dict(
+        layer=lyr, refmode=2, pop="pop", catfield="fclass",
+        reftable=["bar", "shop"], treatmode=2, treatcatfield="fclass",
+        treattable=["school", "edu"], typecount=1, k="20", unit=100,
+        outfc=str(out), **SETTINGS), feedback=fb)
+    assert np.nansum(_num(_read(out)["T_edu_20"])) == 0
+    n = int((d["types"] == "school").sum())
+    assert rungs.typed_group_zero("edu", n, "outside") in fb.warned
+
+
 def test_a_barrier_run_keeps_an_empty_groups_columns(tmp_path):
     """BACKLOG 488 in a real QGIS: a group asked for and holding nobody
     keeps T_ and R_ (zeros) on the effort engine."""
