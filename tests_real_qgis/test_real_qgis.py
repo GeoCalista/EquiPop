@@ -329,6 +329,91 @@ def test_the_cell_size_advice_names_the_box_of_this_dialog(tmp_path):
     assert "unit(" not in text and "equipop unit" not in text, text
 
 
+def test_a_temporary_output_prints_its_record(tmp_path, monkeypatch):
+    """BACKLOG 560, GitHub issue 72, found in a real QGIS (3.44 on
+    macOS, Marina Toger): tool 1 with the default output, a temporary
+    layer, ended "Could not write the run provenance ([Errno 30]
+    Read-only file system: 'Results_<id>.meta.txt')" - no record
+    written, none printed. For a temporary output QGIS hands the door
+    the id of the layer it made, a bare name, which read as a file in
+    the working folder. The stand-in returned "memory:<name>", which
+    QGIS never does; this test is what holds the stand-in to QGIS.
+
+    Run from an empty working folder, as a script passes the box (a
+    string) and as the dialog passes it (an object): the record is in
+    the log, the folder stays empty, and nothing says it could not
+    write."""
+    import re
+    from qgis.core import (QgsProcessingFeedback,
+                           QgsProcessingOutputLayerDefinition)
+
+    class Heard(QgsProcessingFeedback):
+        def __init__(self):
+            super().__init__()
+            self.said = []
+
+        def pushInfo(self, text):
+            self.said.append(text)
+
+        def pushWarning(self, text):
+            self.said.append(text)
+
+    work = tmp_path / "working folder"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    lyr, _d = _points()
+    for asked in ("TEMPORARY_OUTPUT",
+                  QgsProcessingOutputLayerDefinition("TEMPORARY_OUTPUT")):
+        fb = Heard()
+        got = processing.run(ALG_COUNTS, dict(
+            layer=lyr, refmode=1, pop="pop", k="10", unit=100,
+            outfc=asked, **SETTINGS), feedback=fb)
+        text = "\n".join(fb.said)
+        assert "Could not write the run provenance" not in text, text
+        assert "No file destination, so no provenance sidecar" in text
+        assert "SETTINGS:" in text and "OUTPUT:" in text, text
+        assert "status completed" in text and "? s" not in text, text
+        # what QGIS handed the door: the new layer's id, a bare name
+        out = got["outfc"]
+        lid = out.id() if hasattr(out, "id") else str(out)
+        assert re.fullmatch(
+            r"\w+_[0-9a-f]{8}(_[0-9a-f]{4}){3}_[0-9a-f]{12}", lid), lid
+        assert not os.path.dirname(lid) and not os.path.splitext(lid)[1]
+        assert f"destination = {lid}" in text, (lid, text)
+        assert os.listdir(work) == [], os.listdir(work)
+
+
+def test_a_file_named_as_the_dialog_names_it_has_its_record_beside_it(
+        tmp_path, monkeypatch):
+    """BACKLOG 560. The dialog hands an output box over as a
+    QgsProcessingOutputLayerDefinition, and str() of one is not its
+    path. The record was opened at that text before the run. It must
+    be beside the output, complete, and nowhere else."""
+    import json
+    from qgis.core import QgsProcessingOutputLayerDefinition
+
+    work = tmp_path / "working folder"
+    res = tmp_path / "results"
+    work.mkdir()
+    res.mkdir()
+    monkeypatch.chdir(work)
+    box = QgsProcessingOutputLayerDefinition(str(res / "town.gpkg"))
+    assert "town.gpkg" not in str(box), (
+        "PyQGIS now prints the path of an output box: the stand-in's "
+        "QgsProcessingOutputLayerDefinition says it does not")
+    lyr, _d = _points()
+    processing.run(ALG_COUNTS, dict(
+        layer=lyr, refmode=1, pop="pop", k="10", unit=100, outfc=box,
+        **SETTINGS))
+    assert (res / "town.gpkg").exists()
+    assert (res / "town.meta.txt").exists()
+    with open(res / "town.meta.json", encoding="utf-8") as fh:
+        doc = json.load(fh)
+    assert doc["run"]["status"] == "completed"
+    assert "moved_from" not in doc["run"], doc["run"]
+    assert os.listdir(work) == [], os.listdir(work)
+
+
 def test_a_barrier_run_keeps_an_empty_groups_columns(tmp_path):
     """BACKLOG 488 in a real QGIS: a group asked for and holding nobody
     keeps T_ and R_ (zeros) on the effort engine."""

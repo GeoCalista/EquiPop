@@ -313,6 +313,9 @@ def test_159_a_second_destination_is_recorded_not_hidden(tmp_path):
 @pytest.mark.parametrize("dest", [
     "memory:out", "TEMPORARY_OUTPUT", "", "ogr:dbname=x",
     "/no/such/folder/out.shp",
+    # BACKLOG 560: what QGIS hands a door for a temporary output, the
+    # id of the layer it made - a bare name, no folder, no extension
+    "Results_1f0c2d3e_4a5b_6c7d_8e9f_0a1b2c3d4e5f",
 ])
 def test_159_no_file_destination_means_no_sidecar(tmp_path, dest):
     """BROKEN WITH: returning a path for any of these.

@@ -74,12 +74,15 @@ Then an external review of that build: three findings that could lose
 or misplace data were fixed before the release, at John's word - "Fix
 all three first" (556 to 558).*
 
-*25 December 2026: the cell size advice in each dialog's own words (559;
-GitHub issue 73, Marina Toger) was built ahead of this queue at John's
-word - "please start #73". Three more of Marina's reports of 8 and 9
-December are open on GitHub and are not in this queue: the run record
-lost with a temporary output in QGIS (issue 72), INSTALL.md and the
-packaging (64), and coordinates Stata holds as float (65).*
+*25 December 2026: two of Marina Toger's reports of 8 and 9 December
+were built ahead of this queue at John's word - "please start #73",
+then "ready for next": the cell size advice in each dialog's own words
+(559; GitHub issue 73) and the record of a temporary output in QGIS
+(560; issue 72). Two more are open on GitHub and are not in this queue:
+INSTALL.md and the packaging (64), and coordinates Stata holds as float
+(65). Found while building 560, and not in the queue either: from the
+dialog, QGIS's ten-character check for a shapefile and its warning
+about a synced folder do not see the output's path (560 says why).*
 
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
@@ -3840,6 +3843,68 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 560 | BUILT 25 DECEMBER 2026, NOT YET RELEASED (for 1.70.1) | QGIS: A
+  TEMPORARY OUTPUT STILL LEAVES ITS RECORD. GitHub issue 72 (Marina
+  Toger, 9 December 2026; 1.70.0 in QGIS 3.44.11 on macOS): tool 1
+  with the default output, a temporary layer, ended "Could not write
+  the run provenance ([Errno 30] Read-only file system:
+  'Results_<id>.meta.txt'). The results above are unaffected." No
+  record was written and none was printed; R-33 says every run leaves
+  one where the user can find it. Headless, from a folder that cannot
+  be written, she got the same with Errno 13.
+  THE CAUSE, AND IT WAS IN THE STAND-IN FIRST (house rule 8). For a
+  temporary output QGIS hands the door the id of the layer it made,
+  "Results_1f0c...": a bare name. It is none of the spellings the door
+  looked for (memory:, ogr:, TEMPORARY), and with no folder it read as
+  a file in the working folder. Where that folder cannot be written
+  the record was lost; where it can, the record went there as
+  Results_<id>.meta.json and .meta.txt, and the run said it was
+  written. tests/qgis_stub.py returned "memory:<name>" for a temporary
+  output, from 1.50.0 on (293) - a string QGIS never hands back - so
+  every test of the "nothing to write beside" branch passed on an
+  input the door would never meet.
+  WHAT WAS BUILT. (1) The stand-in hands back what QGIS does: the
+  layer's id, the box's name and a UUID. (2) The rule for "no file" is
+  in one place, equipop.meta.sidecar_for(), and write_provenance asks
+  it in place of keeping a list of its own (159 moved the naming rule
+  there and left this half behind): a bare name with no folder and no
+  extension is a layer, not a file. `out.gpkg` in the working folder,
+  which John's own runs use, has an extension and keeps its sidecar.
+  (3) The record of a temporary output is printed in the log, as it
+  was always meant to be, and now with its duration: it said
+  "finished: ? s", because only the branch that writes a file set it.
+  FOUND ON THE WAY: THE DIALOG'S OUTPUT BOX IS AN OBJECT, NOT A
+  STRING. The Processing dialog hands an output box over as a
+  QgsProcessingOutputLayerDefinition; a script passes a string. The
+  record was opened before the run at str() of the box (159), which
+  for the object is "<...QgsProcessingOutputLayerDefinition object at
+  0x...>": a file of that name in the working folder, left behind
+  saying "running", or refused by Windows (no < or > in a name).
+  asked_output() reads the box either way, the stand-in has the class,
+  and tools/stub_audit.py asks a real QGIS for it.
+  NOT DONE HERE, FOR JOHN TO ORDER. refuse_long_names() and
+  check_target() read the box with the same str() (489), so from the
+  dialog the ten-character check for a shapefile and the warning about
+  a synced folder see no path. Read in the code, not yet shown in a
+  real QGIS; it wants its own issue and its own test there.
+  Tests (tests/test_qgis_temporary_record.py): the stand-in's answer
+  to five ways of asking for a temporary output; the rule, with the
+  file named without a folder that must keep its record; tools 1 and 2
+  from an empty working folder, as a script and as the dialog - the
+  record in the log, nothing written, no "Could not write"; a file
+  named in the dialog with its record beside it and nowhere else. In a
+  real QGIS (tests_real_qgis): the same runs, the id QGIS hands back
+  held to its pattern, and str() of the dialog's box held to not being
+  its path. Broken on purpose seven ways, each seen red.
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: none. NO LONGER
+  WRITTEN: Results_<id>.meta.json and .meta.txt in the working folder,
+  for a temporary output.
+  OPEN, MARINA'S QUESTION ON THE ISSUE, FOR JOHN: R-33 puts the record
+  of a geodatabase or GeoPackage in an EquiPop_runs folder beside the
+  container. Pro does that for a feature class inside one; QGIS writes
+  town.meta.json and town.meta.txt beside town.gpkg. Is the folder
+  Pro's alone, or QGIS's too?
 
 - 559 | BUILT 25 DECEMBER 2026, NOT YET RELEASED (for 1.70.1) | THE
   CELL SIZE ADVICE IN EACH DIALOG'S OWN WORDS. GitHub issue 73 (Marina

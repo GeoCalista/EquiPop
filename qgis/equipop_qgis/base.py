@@ -754,6 +754,30 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
                 return uri
         return ""
 
+    @staticmethod
+    def asked_output(parameters, name) -> str:
+        """What the user chose in an output box, as text.
+
+        BACKLOG 560. The Processing DIALOG hands an output box over as
+        a QgsProcessingOutputLayerDefinition, an object whose `sink`
+        holds the path or TEMPORARY_OUTPUT; a script (processing.run)
+        passes the string itself. str() of the object is not a path -
+        "<...QgsProcessingOutputLayerDefinition object at 0x...>" -
+        and `record()` was given exactly that as the destination of
+        every run started from the dialog. Returns "" when the box is
+        empty or holds an expression, which has no value until the run.
+        """
+        value = parameters.get(name)
+        sink = getattr(value, "sink", None)
+        if sink is not None:
+            value = sink
+        if hasattr(value, "staticValue"):
+            try:
+                value = value.staticValue()
+            except Exception:
+                value = None
+        return value if isinstance(value, str) else ""
+
     def write_provenance(self, runlog, dest, result, ch, source=None):
         """A .meta.json and .meta.txt beside the output.
 
@@ -832,17 +856,30 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
             # run that needed no rename, which is nearly all of them.
             fmap = getattr(self, "_field_map", None) or {}
             named = {fmap.get(k, k): v for k, v in result.items()}
-            memoryish = (not path
-                         or path.startswith(("memory:", "ogr:"))
-                         or path.upper().startswith("TEMPORARY"))
-            if memoryish or not os.path.isdir(os.path.dirname(path)
-                                              or "."):
+            # WHERE THE RECORD GOES, OR THAT IT HAS NOWHERE TO GO, is
+            # one rule and it lives in equipop.meta.sidecar_for()
+            # (BACKLOG 159). This method kept its own copy of the
+            # "nowhere" half - memory:, ogr:, TEMPORARY - and the copy
+            # missed what QGIS really hands back for a temporary
+            # output: the id of the layer it made, "Results_1f0c...",
+            # a bare name. That read as a file in the working folder,
+            # so the record was written there or, where the folder
+            # cannot be written, lost with "Could not write the run
+            # provenance" (BACKLOG 560, GitHub issue 72).
+            from equipop.meta import sidecar_for
+            side = sidecar_for(dest)
+            if side is None:
                 # A temporary or in-memory output has nowhere to put a
                 # sidecar, and that is the DEFAULT destination in
                 # QGIS - so the record is printed instead of silently
                 # not existing. The log is where a QGIS user's
                 # reproducibility already lives.
+                import time
                 runlog.doc["run"]["status"] = "completed"
+                # the printed record said "finished: ? s": the time
+                # was only ever set by finalize(), which writes a file
+                runlog.doc["run"]["duration_s"] = round(
+                    time.time() - runlog._t0, 2)
                 runlog.doc["columns"] = {k: "" for k in named}
                 ch.info("No file destination, so no provenance sidecar "
                         "could be written. The settings this run used "
@@ -861,10 +898,7 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
             # it; `record()` now needs the same answer BEFORE the run,
             # to open the log at the right file, and a rule that two
             # places need is a rule that belongs in one.
-            from equipop.meta import sidecar_for
-            side = sidecar_for(dest)
-            stem = (side[:-len(".meta.json")] + os.path.splitext(path)[1]
-                    if side else path)
+            stem = side[:-len(".meta.json")] + os.path.splitext(path)[1]
             written = runlog.finalize(named, stem)
             ch.info(f"Run provenance written to "
                     f"{os.path.basename(written)} - every setting the "

@@ -374,7 +374,7 @@ class ValueStatistics(EquipopAlgorithm):
                         # record is open from here; and the input is
                         # identified by its provider URI rather than by
                         # the label in the layers panel.
-                        destination=str(parameters.get(self.OUT) or ""),
+                        destination=self.asked_output(parameters, self.OUT),
                         source=self.source_uri(source))
         with stage(ch, "calculating"), speaking(ch):
             res = dispatch("stats", pts.data["x"], pts.data["y"],

@@ -754,7 +754,7 @@ class CountsAndShares(EquipopAlgorithm):
                         # lines earlier for the field-name check - so
                         # the record can be OPEN from now on instead of
                         # appearing only if the run survives.
-                        destination=str(parameters.get(self.OUT) or ""),
+                        destination=self.asked_output(parameters, self.OUT),
                         # BACKLOG 348/351. sourceName() is the label in
                         # the layers panel, not a path. source() is the
                         # provider URI, which is what identifies the

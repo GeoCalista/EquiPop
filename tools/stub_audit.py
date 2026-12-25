@@ -80,6 +80,10 @@ SURFACE = [
     ('QgsProcessingParameterVectorLayer', 'QgsProcessingParameterVectorLayer', ['name'], {}),
     ('QgsProcessingOutputVectorLayer', 'QgsProcessingOutputVectorLayer', ['name'], {}),
     ('_ShapeSource', 'QgsProcessingFeatureSource', ['sourceName'], {}),
+    # BACKLOG 560: the form in which the Processing DIALOG hands over an
+    # output box, and the property that holds its path.
+    ('QgsProcessingOutputLayerDefinition', 'QgsProcessingOutputLayerDefinition', ['sink'], {}),
+    ('QgsProperty', 'QgsProperty', ['fromValue', 'staticValue'], {}),
     ('Qgis.ProcessingAlgorithmFlag', 'Qgis.ProcessingAlgorithmFlag', [], {'HideFromToolbox': 2, 'HideFromModeler': 4, 'SupportsBatch': 8, 'CanCancel': 16, 'NoThreading': 64}),
 ]
 

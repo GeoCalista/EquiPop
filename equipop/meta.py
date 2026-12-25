@@ -65,6 +65,15 @@ def sidecar_for(destination) -> str | None:
     layer, or a folder that does not exist. The caller then prints the
     record instead, which is what a QGIS user's log is for.
 
+    A BARE NAME IS A LAYER, NOT A FILE (BACKLOG 560, GitHub issue 72).
+    For a temporary output QGIS hands a door the id of the layer it
+    made - "Results_1f0c..." - with no folder and no extension. That
+    is none of the in-memory spellings below, and with no folder it
+    read as a file in the working folder: the record went there, or
+    was lost where that folder cannot be written (macOS, where it is
+    the root of the disk). A file a GIS writes has an extension, so
+    "out.gpkg" in the working folder still gets its sidecar.
+
     The layer name goes INTO the stem (out.gpkg|layername=k100 ->
     out.k100.meta.json), because every layer of one GeoPackage
     otherwise shares a single sidecar and each run overwrites the last
@@ -75,6 +84,8 @@ def sidecar_for(destination) -> str | None:
     if (not path
             or path.startswith(("memory:", "ogr:"))
             or path.upper().startswith("TEMPORARY")):
+        return None
+    if not os.path.dirname(path) and not os.path.splitext(path)[1]:
         return None
     folder = os.path.dirname(path) or "."
     if not os.path.isdir(folder):

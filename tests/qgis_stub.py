@@ -19,8 +19,10 @@ Python core. That is most of a door, and none of its behaviour.
 Only the parts of PyQGIS the door actually touches are simulated.
 """
 import enum
+import re
 import sys
 import types
+import uuid
 
 import numpy as np
 import pandas as pd
@@ -948,6 +950,49 @@ class QgsProcessingParameterFolderDestination(_Param):
     pass
 
 
+class QgsProperty:
+    """A value that a dialog hands over wrapped. Only the static kind,
+    which is what an output box holds (BACKLOG 560)."""
+
+    def __init__(self, value=None):
+        self._value = value
+
+    @staticmethod
+    def fromValue(value, isActive=True):
+        return QgsProperty(value)
+
+    def staticValue(self):
+        return self._value
+
+
+class QgsProcessingOutputLayerDefinition:
+    """What the Processing DIALOG puts in `parameters` for an output
+    box: this object, not a string. Its `sink` is a QgsProperty that
+    holds the path, or TEMPORARY_OUTPUT. processing.run() from a
+    script passes the string itself.
+
+    BACKLOG 560. It has no __str__ here because PyQGIS gives it none:
+    str() of one is "<...QgsProcessingOutputLayerDefinition object at
+    0x...>", which is not a path. A door that reads its output box
+    with str() works from a script and not from the dialog, and until
+    this class existed the stand-in could only be handed strings.
+    """
+
+    sink = None            # on the class too, as in PyQGIS
+
+    def __init__(self, sink=None, destinationProject=None):
+        self.sink = (sink if isinstance(sink, QgsProperty)
+                     else QgsProperty(sink))
+        self.destinationProject = destinationProject
+
+
+def _layer_id(name):
+    """The id QGIS gives a new layer: its name, an underscore and a
+    fresh UUID, with every character that is not a letter, a digit or
+    an underscore turned into one (QgsMapLayer::generateId)."""
+    return re.sub(r"\W", "_", f"{name}_{uuid.uuid4()}")
+
+
 class _WkbType(int):
     """A WKB type, distinguishable from a bare int.
 
@@ -1300,16 +1345,33 @@ class QgsProcessingAlgorithm:
         parameters.setdefault("_sinks", {})[name] = sink
         # BACKLOG 293. The DESTINATION STRING is what a door writes a
         # provenance sidecar beside, so the stub has to hand back what
-        # QGIS hands back: a real path when the user chose a file, and
-        # one of the in-memory forms otherwise. It used to return
-        # "memory:<name>" unconditionally, which meant a door could
-        # only ever be tested on the branch that has nowhere to write.
+        # QGIS hands back: a real path when the user chose a file.
+        #
+        # BACKLOG 560 (GitHub issue 72): AND, FOR A TEMPORARY OUTPUT,
+        # THE ID OF THE LAYER QGIS MADE - "Results_1f0c..." for a box
+        # labelled Results, a bare name with no folder and no
+        # extension. This returned "memory:<name>" from 1.50.0 on,
+        # which real QGIS never hands back, so the door's test for "no
+        # file to write beside" passed here on a string it would never
+        # meet. In a real QGIS the record was then written into the
+        # working folder, or lost where that folder cannot be written.
+        # The dialog's own form of the box, an object and not a
+        # string, is unwrapped as QGIS unwraps it.
         asked = parameters.get(name)
-        if isinstance(asked, str) and not (
-                asked.startswith(("memory:", "ogr:"))
+        if isinstance(asked, QgsProcessingOutputLayerDefinition):
+            asked = asked.sink.staticValue()
+        if isinstance(asked, str) and asked.startswith("ogr:"):
+            return sink, f"memory:{name}"
+        if isinstance(asked, str) and asked and not (
+                asked.startswith("memory:")
                 or asked.upper().startswith("TEMPORARY")):
             return sink, asked
-        return sink, f"memory:{name}"
+        if isinstance(asked, str) and asked.startswith("memory:") \
+                and asked[len("memory:"):]:
+            return sink, _layer_id(asked[len("memory:"):])
+        label = next((d.description() for d in self.parameterDefinitions()
+                      if d.name() == name), "")
+        return sink, _layer_id(label or name)
 
 
 class QgsProcessingProvider:
@@ -1354,6 +1416,7 @@ _NAMES = [
     "QgsWkbTypes",
     "QgsProcessingParameterFile", "QgsProcessingParameterCrs",
     "QgsProcessingParameterFolderDestination",
+    "QgsProperty", "QgsProcessingOutputLayerDefinition",
     "Qgis", "QgsApplication",
 ]
 
