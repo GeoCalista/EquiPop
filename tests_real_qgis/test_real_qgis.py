@@ -199,17 +199,24 @@ def test_a_shapefile_gets_the_same_numbers(tmp_path):
 
 
 def test_a_long_group_name_is_refused_for_a_shapefile(tmp_path):
-    """BACKLOG 489 in a real QGIS: refused before anything is written."""
+    """BACKLOG 489 in a real QGIS: refused before anything is written.
+
+    BACKLOG 561: and refused both ways - as a script fills the output
+    box, with a string, and as the DIALOG fills it, with an object
+    whose text does not end in .shp. From the dialog the check saw no
+    shapefile, and the run went through."""
+    from qgis.core import QgsProcessingOutputLayerDefinition
     lyr, _ = _points()
     shp = tmp_path / "long.shp"
-    with pytest.raises(QgsProcessingException) as e:
-        processing.run(ALG_COUNTS, dict(
-            layer=lyr, refmode=1, pop="pop", treatmode=2,
-            treatcatfield="fclass",
-            treattable=["school", "some_long_group_name"],
-            k="10", unit=100, outfc=str(shp), **SETTINGS))
-    assert "GeoPackage" in str(e.value)
-    assert not shp.exists()
+    for box in (str(shp), QgsProcessingOutputLayerDefinition(str(shp))):
+        with pytest.raises(QgsProcessingException) as e:
+            processing.run(ALG_COUNTS, dict(
+                layer=lyr, refmode=1, pop="pop", treatmode=2,
+                treatcatfield="fclass",
+                treattable=["school", "some_long_group_name"],
+                k="10", unit=100, outfc=box, **SETTINGS))
+        assert "GeoPackage" in str(e.value)
+        assert not shp.exists()
 
 
 def test_grouped_types_match_count_columns(tmp_path):
@@ -1032,13 +1039,19 @@ def test_the_merged_layer_never_replaces_the_file_of_its_layers(
     grid_path = tmp_path / "grid.gpkg"
     grid = _grid_file(grid_path)
     pois = _pois_utm()
+    from qgis.core import QgsProcessingOutputLayerDefinition
     before = [lyr.GetName() for lyr in ogr.Open(str(grid_path))]
-    with pytest.raises(Exception, match="where layer 1"):
-        processing.run("equipop:mergepoints", dict(
-            mergelayers=[grid, pois], mergenames="pop, poi",
-            out_merged=str(grid_path)))
-    assert [lyr.GetName() for lyr in ogr.Open(str(grid_path))] == before
-    assert _grid_rows(grid_path)
+    # as a script names the file, and as the dialog does (BACKLOG 561:
+    # the stand-in cannot try this guard with the dialog's object)
+    for box in (str(grid_path),
+                QgsProcessingOutputLayerDefinition(str(grid_path))):
+        with pytest.raises(Exception, match="where layer 1"):
+            processing.run("equipop:mergepoints", dict(
+                mergelayers=[grid, pois], mergenames="pop, poi",
+                out_merged=box))
+        assert [lyr.GetName()
+                for lyr in ogr.Open(str(grid_path))] == before
+        assert _grid_rows(grid_path)
     processing.run("equipop:mergepoints", dict(
         mergelayers=[grid, pois], mergenames="pop, poi",
         out_merged=f"ogr:dbname='{grid_path}' table=\"merged\" (geom)"))

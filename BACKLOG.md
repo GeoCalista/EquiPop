@@ -78,11 +78,12 @@ all three first" (556 to 558).*
 were built ahead of this queue at John's word - "please start #73",
 then "ready for next": the cell size advice in each dialog's own words
 (559; GitHub issue 73) and the record of a temporary output in QGIS
-(560; issue 72). Two more are open on GitHub and are not in this queue:
-INSTALL.md and the packaging (64), and coordinates Stata holds as float
-(65). Found while building 560, and not in the queue either: from the
-dialog, QGIS's ten-character check for a shapefile does not see that
-the output is one (560 says why).*
+(560; issue 72). Building 560 found a third fault, that from the
+dialog QGIS's ten-character check for a shapefile did not see the
+shapefile (561); asked whether it should come next, John wrote "when
+you see it fit", and it was built the same day. Two of Marina's
+reports are open on GitHub and are not in this queue: INSTALL.md and
+the packaging (64), and coordinates Stata holds as float (65).*
 
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
@@ -3843,6 +3844,50 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 561 | BUILT 25 DECEMBER 2026, NOT YET RELEASED (for 1.70.1) | QGIS:
+  FROM THE DIALOG, THE SHAPEFILE CHECK SEES THE SHAPEFILE. Found while
+  building 560, once the stand-in had the dialog's output box and
+  printed it as QGIS prints it. The ten-character check (489) read the
+  output box with str() and asked whether the text ENDS in .shp. A
+  script passes a string, which does. The Processing dialog passes a
+  QgsProcessingOutputLayerDefinition, whose text is "<QgsProcessing
+  OutputLayerDefinition {'sink':C:/x/out.shp, 'createOptions': {}}>":
+  it ends in "{}}>", the check saw no shapefile, and the run went
+  through. In the stand-in: tool 1 to out.shp with a count field
+  called a_long_group_name is refused from a script, and from the
+  dialog it runs and writes T_a_long_group_name_20 and
+  R_a_long_group_name_20 - 22 characters, to a file whose field names
+  OGR cuts to ten on its own terms. So the trap 489 closed stayed open
+  for everyone who works in the dialog, which is how QGIS is used;
+  every test of it passed a string.
+  WHAT WAS BUILT. refuse_long_names() and check_target() read the box
+  with asked_output() (560), which knows both forms. That is one
+  place: every tool's shapefile check goes through it - tools 1, 1b,
+  2, 3b, 3d and 7b - before the run and again in write(). No tool
+  reads an output box with str() any more, and a test over the
+  plugin's source holds that.
+  Tests (tests/test_qgis_dialog_output_box.py), each as a script fills
+  the box and as the dialog does: a long count field and a long group
+  name refused before the engine is reached; write()'s net, with no
+  file made; tool 2; tool 3d, which names its own output; short names
+  still to a shapefile, long names still to a GeoPackage and to a
+  temporary layer; the warning about a synced folder, which looked for
+  a word anywhere in the text and so saw the dialog's box all along,
+  and is now pinned. In a real QGIS (tests_real_qgis): the long group
+  name refused both ways, with no file made; and tool 3d's guard
+  against writing over one of its own layers (556) tried with the
+  dialog's object too. That guard asks QGIS for the output's text
+  (parameterAsOutputLayer), which the stand-in does not have, so only
+  a real QGIS can try it that way. Broken on purpose three ways, each
+  seen red.
+  NOT COVERED: an output box that holds an expression (a model can
+  give it one) has no value before the run. asked_output() answers ""
+  and the check does not fire, as before.
+  NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: from the QGIS dialog,
+  a run to a shapefile whose result names are longer than ten
+  characters. It is refused before anything is computed, with the fix
+  named, as it has been from a script since 1.64.1.
 
 - 560 | BUILT 25 DECEMBER 2026, NOT YET RELEASED (for 1.70.1) | QGIS: A
   TEMPORARY OUTPUT STILL LEAVES ITS RECORD. GitHub issue 72 (Marina

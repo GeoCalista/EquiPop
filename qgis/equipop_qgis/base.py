@@ -693,12 +693,18 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
         """The shapefile half of check_target, on its own: called
         before the run with the names it WILL make, and again by
         write() with the names it DID make (BACKLOG 489). `out` names
-        the output when a tool has more than one (tool 7)."""
+        the output when a tool has more than one (tool 7).
+
+        BACKLOG 561. THE BOX IS READ AS THE USER FILLED IT. This read
+        it with str(), and the shared rule asks whether the text ENDS
+        in .shp. From a script it does. From the dialog the box is an
+        object, and str() of it ends in "'createOptions': {}}>": the
+        check saw no shapefile, and a run a script was refused went
+        through from the dialog, long names and all."""
         from equipop.doors.fields import refuse_short_target
-        text = refuse_short_target(str(parameters.get(out or self.OUT)
-                                       or ""),
-                                   names,
-                                   container="a GeoPackage (.gpkg)")
+        text = refuse_short_target(
+            self.asked_output(parameters, out or self.OUT), names,
+            container="a GeoPackage (.gpkg)")
         if text:
             raise QgsProcessingException(text)
 
@@ -708,7 +714,7 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
         GeoPackage plays the roomy role a file geodatabase plays in
         Pro. Same shared rule, different neighbour."""
         self.refuse_long_names(parameters, names)
-        target = str(parameters.get(self.OUT) or "")
+        target = self.asked_output(parameters, self.OUT)
         if self.in_sync_folder(target):
             self.channel(feedback).warning(
                 "This output is inside a cloud-synced folder "
