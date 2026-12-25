@@ -981,7 +981,10 @@ def test_f9_a_memory_destination_still_reports_its_settings(tmp_path):
     assert "no provenance sidecar" in said
     assert "SETTINGS:" in said, \
         "the in-memory branch stopped printing the record"
-    assert "OUTPUT:" in said and "memory:out" in said
+    # the id of the layer QGIS made, which is what it hands the door
+    # for a temporary output (BACKLOG 560); this read "memory:out", a
+    # string only the stand-in ever returned
+    assert "OUTPUT:" in said and "destination = out_" in said
     assert _sidecars(str(tmp_path)) == []
 
 
