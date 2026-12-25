@@ -776,3 +776,166 @@ def test_a_chosen_unit_is_warned_about_but_never_overridden():
     assert "has not changed it" in text
     assert all(isinstance(line, str) for line in said), (
         "advise_on_run must return text a door can only print")
+
+
+# ------------------------------------------- the door's own words
+# BACKLOG 559 (GitHub issue 73, Marina Toger, 9 December 2026). Tool 1
+# in QGIS ended with "unit() was not given ... set unit() yourself ...
+# `equipop unit` shows the whole table". Those are Stata's option and
+# Stata's command: the QGIS dialog has a Cell size box and no table
+# command, and Pro printed the same lines. House rule 7: a message
+# names the box or the option the user sees.
+def _a_town_on_a_grid():
+    """1,600 people, one every 100 m, on a projected grid: at 100 m
+    each cell holds one person, at 250 m about six, so with k = 100
+    the coarser 250 m is as good and cheaper."""
+    gx, gy = np.meshgrid(np.arange(40) * 100.0 + 500050.0,
+                         np.arange(40) * 100.0 + 6000050.0)
+    return unitsize.advise_unit(gx.ravel(), gy.ravel(), None,
+                                k_values=[100],
+                                candidates=[100.0, 250.0], current=100.0)
+
+
+def _the_recommendation(door=None):
+    """The run advice for a cell size left at its default, when another
+    size would do."""
+    kw = {} if door is None else {"door": door}
+    return "\n".join(unitsize.advise_on_run(
+        _a_town_on_a_grid(), unit=100.0, unit_was_set=False, **kw))
+
+
+def _the_warning(door=None):
+    """The run advice for a cell size the user chose, which saturates:
+    2,000 people in one 1,000 m cell, k = 100."""
+    x = np.array([500010.0, 500020.0, 500030.0, 500040.0])
+    y = np.array([6000010.0, 6000010.0, 6000010.0, 6000010.0])
+    w = np.array([500.0, 500.0, 500.0, 500.0])
+    a = unitsize.advise_unit(x, y, w, k_values=[100],
+                             candidates=[100.0, 1000.0], current=1000.0)
+    kw = {} if door is None else {"door": door}
+    return "\n".join(unitsize.advise_on_run(
+        a, unit=1000.0, unit_was_set=True, **kw))
+
+
+@pytest.mark.parametrize("door", ["qgis", "pro"])
+def test_a_dialog_is_told_about_its_cell_size_box_not_about_stata(door):
+    """BROKEN WITH: the QGIS or Pro door printing advise_on_run's lines
+    without saying which door it is, or advise_on_run ignoring `door`.
+
+    Both messages, because the fault was in both: the recommendation
+    (issue 73's text) and the warning about a chosen size.
+    """
+    rec, warn = _the_recommendation(door), _the_warning(door)
+    assert "NOTHING IS CHANGED BY THIS" in rec, rec
+    assert "WARNING" in warn and "has not changed it" in warn, warn
+    for said in (rec, warn):
+        assert "unit(" not in said, (
+            f"{door}: the advice names Stata's unit() option, which "
+            f"this dialog does not have:\n{said}")
+        assert "equipop unit" not in said and "`" not in said, (
+            f"{door}: the advice names a Stata command:\n{said}")
+        assert "ell size" in said, (
+            f"{door}: the advice does not name the cell size:\n{said}")
+    # the box, by the name the dialog gives it, and the two numbers
+    assert "Cell size box" in rec and "a cell size of 250" in rec, rec
+    assert "100 m" in rec and "256 cells against 1,600" in rec, rec
+    assert "a cell size of 1000" in warn, warn
+
+
+def test_stata_keeps_its_option_and_its_table_command():
+    """BROKEN WITH: making the dialog's words the only words.
+
+    Stata's text is not changed by 559, to the letter: with no door
+    named (as before) and with door="stata".
+    """
+    for door in (None, "stata"):
+        rec, warn = _the_recommendation(door), _the_warning(door)
+        assert ("[unitsize] unit() was not given, so the 100 m default "
+                "is in use. This data may want another size:") in rec
+        assert ("  k=100: unit(250) is coarser, so cheaper - 256 cells "
+                "against 1,600.") in rec
+        assert ("  NOTHING IS CHANGED BY THIS - set unit() yourself if "
+                "you want it. `equipop unit` shows the whole table.") in rec
+        assert ("[unitsize] WARNING: at unit(1000) some answers are "
+                "ESTIMATED rather than measured.") in warn
+        assert ("  This is your unit() and EquiPop has not changed it. "
+                "`equipop unit` shows the whole table.") in warn
+
+
+def test_a_door_the_advice_has_no_words_for_is_refused():
+    """BROKEN WITH: falling back to Stata's words for an unknown door,
+    which is how issue 73 came about."""
+    with pytest.raises(ValueError, match="qgis"):
+        unitsize.advise_on_run(_a_town_on_a_grid(), unit=100.0,
+                               unit_was_set=False, door="QGIS dialog")
+
+
+@pytest.mark.parametrize("door", ["qgis", "pro"])
+def test_each_dialog_says_which_door_it_is(door):
+    """BROKEN WITH: dropping `door="qgis"` from the QGIS call.
+
+    The call sits inside `except Exception: pass`, so this reads the
+    call as written: the door must name itself, with a plain string,
+    and the name must be one the advice has words for.
+    """
+    calls = [node for name, node in
+             _calls_to(_python_of(door), {"advise_on_run"})]
+    assert calls, f"{door}: advise_on_run is not called"
+    for node in calls:
+        given = {kw.arg: kw.value for kw in node.keywords}
+        assert "door" in given, (
+            f"{door}: advise_on_run(...) does not say which door it "
+            f"is, so its user reads Stata's words")
+        value = given["door"]
+        assert isinstance(value, ast.Constant) and value.value == door, (
+            f"{door}: advise_on_run(door=...) must be the plain string "
+            f"{door!r}")
+        assert door in unitsize.RUN_ADVICE_DOORS
+
+
+def test_stata_does_not_pass_a_door_an_older_engine_would_not_know():
+    """BROKEN WITH: adding `door="stata"` to the ado's call.
+
+    The ado runs on engines older than itself, down to eqp_min_engine
+    (BACKLOG 385: "an ado must never break on an engine older than
+    itself when the only loss is a line of the report"). An engine
+    from before 559 has no `door`, the TypeError would be caught by
+    the ado's `except Exception: pass`, and Stata would lose the
+    advice without a word. Stata's words are the ones advise_on_run
+    gives when no door is named, so the ado names none. QGIS and Pro
+    refuse a package older than themselves, so they can.
+    """
+    calls = [node for name, node in
+             _calls_to(_python_of("stata"), {"advise_on_run"})]
+    assert calls, "stata: advise_on_run is not called"
+    for node in calls:
+        assert "door" not in {kw.arg for kw in node.keywords}
+    default = inspect.signature(
+        unitsize.advise_on_run).parameters["door"].default
+    assert default == "stata"
+
+
+def test_the_box_the_advice_names_is_the_box_the_dialog_shows():
+    """BROKEN WITH: renaming the box in a dialog, or moving it to
+    another section, and leaving the advice as it was.
+
+    The advice says "the Cell size box (under Advanced parameters)" in
+    QGIS and "(in the Neighbourhood section)" in Pro. Both are read
+    from the doors' own source here.
+    """
+    qgis = _text(DOORS["qgis"])
+    box = re.search(r'"unit",\s*"(Cell size)[^"]*"(.*?)\)\s*,\s*'
+                    r'advanced=True\)', qgis, re.S)
+    assert box, ("QGIS: the unit parameter is no longer a box called "
+                 "'Cell size ...' under Advanced parameters")
+    assert "Cell size box (under Advanced parameters)" in \
+        _the_recommendation("qgis")
+
+    pro = _text(DOORS["pro"])
+    assert re.search(r'_p\("unit",\s*"Cell size', pro), (
+        "Pro: the unit parameter is no longer called 'Cell size ...'")
+    assert re.search(r'"unit":\s*"Neighbourhood"', pro), (
+        "Pro: the Cell size box is no longer in the Neighbourhood "
+        "section")
+    assert "Cell size box (in the Neighbourhood section)" in \
+        _the_recommendation("pro")

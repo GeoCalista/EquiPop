@@ -283,6 +283,52 @@ def test_a_group_outside_the_reference_is_written_and_said(tmp_path):
     assert rungs.typed_group_zero("edu", n, "outside") in fb.warned
 
 
+def test_the_cell_size_advice_names_the_box_of_this_dialog(tmp_path):
+    """BACKLOG 559, GitHub issue 73, found in a real QGIS (3.44 on
+    macOS, Marina Toger): tool 1 ended with advice in Stata's words -
+    "unit() was not given ... set unit() yourself ... `equipop unit`
+    shows the whole table". This dialog has a Cell size box, under
+    Advanced parameters, and no table command. A town of 1,600 people,
+    one every 100 m, the cell size left at the dialog's default."""
+    from qgis.core import QgsProcessingFeedback
+
+    class Heard(QgsProcessingFeedback):
+        def __init__(self):
+            super().__init__()
+            self.said = []
+
+        def pushInfo(self, text):
+            self.said.append(text)
+
+        def pushWarning(self, text):
+            self.said.append(text)
+
+    lyr = QgsVectorLayer("Point?crs=EPSG:3006&field=pop:double",
+                         "grid town", "memory")
+    feats = []
+    for gx in range(40):
+        for gy in range(40):
+            f = QgsFeature(lyr.fields())
+            f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(
+                674050.0 + 100.0 * gx, 6580050.0 + 100.0 * gy)))
+            f.setAttributes([1.0])
+            feats.append(f)
+    assert lyr.dataProvider().addFeatures(feats)
+    lyr.updateExtents()
+    fb = Heard()
+    processing.run(ALG_COUNTS, dict(
+        layer=lyr, refmode=1, pop="pop", k="100",
+        outfc=str(tmp_path / "advice.gpkg"), **SETTINGS), feedback=fb)
+    text = "\n".join(fb.said)
+    assert ("[unitsize] The Cell size box is at its default, 100 m. "
+            "This data may want another size:") in text, text
+    assert "a cell size of 500 is coarser, so cheaper" in text, text
+    assert ("NOTHING IS CHANGED BY THIS - change the Cell size box "
+            "(under Advanced parameters) yourself if you want it."
+            ) in text, text
+    assert "unit(" not in text and "equipop unit" not in text, text
+
+
 def test_a_barrier_run_keeps_an_empty_groups_columns(tmp_path):
     """BACKLOG 488 in a real QGIS: a group asked for and holding nobody
     keeps T_ and R_ (zeros) on the effort engine."""

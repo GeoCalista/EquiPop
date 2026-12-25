@@ -1379,6 +1379,51 @@ def test_pyt_machine1_with_barrier_ingredient():
     assert any("effort engine" in m for m in msg.log)
 
 
+def test_pyt_the_cell_size_advice_names_the_box_of_this_dialog():
+    """BROKEN WITH: the toolbox printing advise_on_run's lines without
+    door="pro".
+
+    BACKLOG 559, GitHub issue 73. Pro printed the same lines as QGIS:
+    "unit() was not given ... `equipop unit` shows the whole table",
+    which are Stata's option and Stata's command. Pro's box is Cell
+    size, in the Neighbourhood section. A town of 1,600 people, one
+    every 100 m: with k = 100 a coarser cell is as good and cheaper.
+    """
+    gx, gy = np.meshgrid(np.arange(40) * 100.0 + 500050.0,
+                         np.arange(40) * 100.0 + 6000050.0)
+    n = gx.size
+    t = pd.DataFrame({"OBJECTID": np.arange(1, n + 1),
+                      "SHAPE@X": gx.ravel(), "SHAPE@Y": gy.ravel(),
+                      "Population": np.ones(n)})
+    _install_fake_arcpy(t)
+    pyt = _load_pyt()
+    msg = _Messages()
+    pyt._run_tool("counts", "reg", msg, weight_field="Population",
+                  k_text="100")
+    text = "\n".join(str(m) for m in msg.log)
+    assert ("[unitsize] The Cell size box is at its default, 100 m. "
+            "This data may want another size:") in msg.log, text
+    assert ("  k=100: a cell size of 500 is coarser, so cheaper - 64 "
+            "cells against 1,600.") in msg.log, text
+    assert ("  NOTHING IS CHANGED BY THIS - change the Cell size box "
+            "(in the Neighbourhood section) yourself if you want it."
+            ) in msg.log, text
+    assert "unit(" not in text and "equipop unit" not in text
+
+    # a size the user chose, and one that estimates: the warning
+    _install_fake_arcpy(t)
+    pyt = _load_pyt()
+    msg = _Messages()
+    pyt._run_tool("counts", "reg", msg, weight_field="Population",
+                  k_text="100", unit=1000.0)
+    text = "\n".join(str(m) for m in msg.log)
+    assert ("[unitsize] WARNING: at a cell size of 1000 some answers "
+            "are ESTIMATED rather than measured.") in msg.log, text
+    assert ("  This is the cell size you set and EquiPop has not "
+            "changed it.") in msg.log, text
+    assert "unit(" not in text and "equipop unit" not in text
+
+
 # ------------------------------------------------- v1.16 GIS input rework
 def test_pyt_regression_line_shapefile_barrier():
     """THE reported failure (v1.15 field test): a LINE shapefile with

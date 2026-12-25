@@ -245,6 +245,45 @@ def test_the_pane_hears_the_engines_own_voice():
     assert "[time] calculating" in said
 
 
+def test_the_cell_size_advice_names_the_box_of_this_dialog():
+    """BROKEN WITH: the door printing advise_on_run's lines without
+    door="qgis".
+
+    BACKLOG 559, GitHub issue 73 (Marina Toger, QGIS 3.44 on macOS):
+    tool 1 on Gridby with k = 100 ended "unit() was not given ... set
+    unit() yourself ... `equipop unit` shows the whole table". Those
+    are Stata's option and Stata's command; this dialog has a Cell
+    size box, under Advanced parameters, and no table command. The
+    same run, and the same numbers as in the issue: 384 cells against
+    2,360.
+    """
+    _, fb = _run(CountsAndShares, qgis_stub.gridby_source(),
+                 refmode=[1], pop="count_all", k="100")
+    said = [ln for ln in fb.info if "[unitsize]" in ln
+            or ln.startswith("  ")]
+    text = "\n".join(said)
+    assert ("[unitsize] The Cell size box is at its default, 100 m. "
+            "This data may want another size:") in said, text
+    assert ("  k=100: a cell size of 250 is coarser, so cheaper - 384 "
+            "cells against 2,360.") in said, text
+    assert ("  NOTHING IS CHANGED BY THIS - change the Cell size box "
+            "(under Advanced parameters) yourself if you want it."
+            ) in said, text
+    everything = "\n".join(fb.info + fb.warnings)
+    assert "unit()" not in everything and "unit(" not in everything
+    assert "equipop unit" not in everything
+
+    # a size the user chose, and one that estimates: the warning
+    _, fb = _run(CountsAndShares, qgis_stub.gridby_source(),
+                 refmode=[1], pop="count_all", k="100", unit=1000.0)
+    everything = "\n".join(fb.info + fb.warnings)
+    assert ("[unitsize] WARNING: at a cell size of 1000 some answers "
+            "are ESTIMATED rather than measured.") in fb.info
+    assert ("  This is the cell size you set and EquiPop has not "
+            "changed it.") in fb.info
+    assert "unit(" not in everything and "equipop unit" not in everything
+
+
 # ------------------------------------------- categories & decay
 def test_a_text_category_field_survives_being_read():
     """Forcing every column to a number turned a POI-type field into

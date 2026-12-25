@@ -816,9 +816,12 @@ class CountsAndShares(EquipopAlgorithm):
                 pts.data["x"], pts.data["y"], kw.get("weight"),
                 k_values=kw.get("k_values") or [100], current=unit,
                 self_rule=kw.get("self_rule") or "include")
+            # door="qgis": the lines name the Cell size box of this
+            # dialog, not Stata's unit() option (BACKLOG 559).
             for line in unitsize.advise_on_run(
                     adv, unit=unit,
-                    unit_was_set=abs(unit - default) > 1e-9):
+                    unit_was_set=abs(unit - default) > 1e-9,
+                    door="qgis"):
                 ch.info(line)
         except Exception:
             pass
