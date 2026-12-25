@@ -81,8 +81,8 @@ then "ready for next": the cell size advice in each dialog's own words
 (560; issue 72). Two more are open on GitHub and are not in this queue:
 INSTALL.md and the packaging (64), and coordinates Stata holds as float
 (65). Found while building 560, and not in the queue either: from the
-dialog, QGIS's ten-character check for a shapefile and its warning
-about a synced folder do not see the output's path (560 says why).*
+dialog, QGIS's ten-character check for a shapefile does not see that
+the output is one (560 says why).*
 
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
@@ -3876,18 +3876,26 @@ because machine 3 stores tiles that way and says so in its manifest.
   "finished: ? s", because only the branch that writes a file set it.
   FOUND ON THE WAY: THE DIALOG'S OUTPUT BOX IS AN OBJECT, NOT A
   STRING. The Processing dialog hands an output box over as a
-  QgsProcessingOutputLayerDefinition; a script passes a string. The
-  record was opened before the run at str() of the box (159), which
-  for the object is "<...QgsProcessingOutputLayerDefinition object at
-  0x...>": a file of that name in the working folder, left behind
-  saying "running", or refused by Windows (no < or > in a name).
-  asked_output() reads the box either way, the stand-in has the class,
-  and tools/stub_audit.py asks a real QGIS for it.
-  NOT DONE HERE, FOR JOHN TO ORDER. refuse_long_names() and
-  check_target() read the box with the same str() (489), so from the
-  dialog the ten-character check for a shapefile and the warning about
-  a synced folder see no path. Read in the code, not yet shown in a
-  real QGIS; it wants its own issue and its own test there.
+  QgsProcessingOutputLayerDefinition; a script passes a string. str()
+  of the object holds the path and is not the path: "<QgsProcessing
+  OutputLayerDefinition {'sink':C:/x/out.gpkg, 'createOptions': {}}>"
+  (read off a real QGIS 3.38, 3.44 and 4 in CI; a first guess here,
+  that it prints no path at all, was wrong, and the test written to
+  check the guess is what said so). The record was opened before the
+  run at that text (159). For a file it names no folder that exists,
+  so the record was not open during a run from the dialog, which is
+  what 159 was for; for a temporary output it named a file in the
+  working folder. asked_output() reads the box either way and the
+  record is opened at what the user asked for; the stand-in has the
+  class, printed as QGIS prints it.
+  NOT DONE HERE, FOR JOHN TO ORDER. refuse_long_names() reads the box
+  with the same str() and asks whether it ENDS in .shp (489). From a
+  script it does; from the dialog the text ends in "'createOptions':
+  {}}>", so the ten-character check for a shapefile does not see one.
+  Read in the code and from the text QGIS prints, not yet run in a
+  real QGIS; it wants its own issue and its own test there. (The
+  warning about a synced folder looks for a word anywhere in the
+  text, and so still sees it.)
   Tests (tests/test_qgis_temporary_record.py): the stand-in's answer
   to five ways of asking for a temporary output; the rule, with the
   file named without a folder that must keep its record; tools 1 and 2
@@ -3895,8 +3903,8 @@ because machine 3 stores tiles that way and says so in its manifest.
   record in the log, nothing written, no "Could not write"; a file
   named in the dialog with its record beside it and nowhere else. In a
   real QGIS (tests_real_qgis): the same runs, the id QGIS hands back
-  held to its pattern, and str() of the dialog's box held to not being
-  its path. Broken on purpose seven ways, each seen red.
+  held to its pattern, and str() of the dialog's box held to the text
+  the stand-in gives. Broken on purpose eight ways, each seen red.
   NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: none. NO LONGER
   WRITTEN: Results_<id>.meta.json and .meta.txt in the working folder,
   for a temporary output.

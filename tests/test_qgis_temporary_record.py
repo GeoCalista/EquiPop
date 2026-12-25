@@ -21,7 +21,9 @@ written there, or lost where that folder cannot be written.
 So: the stand-in now hands back what QGIS hands back, the rule for "no
 file" lives in one place (equipop.meta.sidecar_for), and the door reads
 its output box as the dialog fills it - an object, not a string.
-tests_real_qgis/ runs the same cases in a real QGIS.
+tests_real_qgis/ runs the same cases in a real QGIS, and it is what
+holds this file's stand-in to QGIS: the id handed back for a temporary
+output, and the text an output box prints as.
 """
 import os
 import re
@@ -107,9 +109,12 @@ def test_the_stand_in_hands_back_the_file_the_dialog_named(tmp_path):
     for asked in (out, _dialog(out)):
         assert alg.parameterAsSink({"outfc": asked}, "outfc", None, [],
                                    None, None)[1] == out
-    # and the dialog's object is no path when it is turned into text,
-    # as in PyQGIS - which is why the door may not read it with str()
-    assert out not in str(_dialog(out))
+    # turned into text, the dialog's object holds the path and is not
+    # the path - PyQGIS's own wording, which tests_real_qgis reads off
+    # a real QGIS. It is why the door may not read the box with str().
+    assert str(_dialog(out)) == (
+        "<QgsProcessingOutputLayerDefinition {'sink':%s, "
+        "'createOptions': {}}>" % out)
 
 
 # ----------------------------------------------------------- the rule
@@ -165,15 +170,8 @@ def test_a_temporary_output_prints_its_record_and_writes_no_file(
 
 def test_a_file_named_in_the_dialog_gets_its_record_beside_it(
         tmp_path, monkeypatch):
-    """BROKEN WITH: `destination=str(parameters.get(self.OUT) or "")`.
-
-    The dialog hands the box over as an object. Turned into text it is
-    "<...QgsProcessingOutputLayerDefinition object at 0x...>", and the
-    record was OPENED at that: a file of that name, in the working
-    folder, left behind saying "running" - or refused by Windows,
-    which allows no < or > in a name, and by the Mac's read-only root.
-    The record must be beside the output and nowhere else.
-    """
+    """The dialog's form of the box, with a file in it: the record is
+    beside the output and nowhere else."""
     work = tmp_path / "working folder"
     out = tmp_path / "results"
     work.mkdir()
@@ -184,6 +182,42 @@ def test_a_file_named_in_the_dialog_gets_its_record_beside_it(
     said = "\n".join(fb.info)
     assert "Run provenance written to town.meta.json" in said, said
     assert sorted(os.listdir(out)) == ["town.meta.json", "town.meta.txt"]
+    assert os.listdir(work) == [], os.listdir(work)
+
+
+@pytest.mark.parametrize("alg_cls", [CountsAndShares, ValueStatistics])
+def test_the_record_is_opened_at_what_the_user_asked_for(
+        tmp_path, monkeypatch, alg_cls):
+    """BROKEN WITH: `destination=str(parameters.get(self.OUT) or "")`.
+
+    BACKLOG 159 opens the record BEFORE the run, at the output, so
+    that a run which dies leaves it behind saying "running". From the
+    dialog it was opened at str() of the box - "<QgsProcessingOutput
+    LayerDefinition {'sink':..., 'createOptions': {}}>". For a file
+    that names no folder that exists, so nothing was open during the
+    run; for a temporary output it named a file in the working folder.
+    """
+    import equipop.meta as meta
+    asked = []
+    real = meta.record
+
+    def spy(*a, **kw):
+        asked.append(kw.get("destination"))
+        return real(*a, **kw)
+
+    monkeypatch.setattr(meta, "record", spy)
+    work = tmp_path / "working folder"
+    out = tmp_path / "results"
+    work.mkdir()
+    out.mkdir()
+    monkeypatch.chdir(work)
+    more = {} if alg_cls is CountsAndShares else {
+        "values": ["Population"], "measures": [0], "r": ""}
+    town = str(out / "town.gpkg")
+    _run(alg_cls, _dialog(town), tmp_path, **more)
+    _run(alg_cls, _dialog("TEMPORARY_OUTPUT"), tmp_path, **more)
+    _run(alg_cls, town, tmp_path, **more)
+    assert asked == [town, "TEMPORARY_OUTPUT", town]
     assert os.listdir(work) == [], os.listdir(work)
 
 

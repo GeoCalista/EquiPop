@@ -761,11 +761,18 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
         BACKLOG 560. The Processing DIALOG hands an output box over as
         a QgsProcessingOutputLayerDefinition, an object whose `sink`
         holds the path or TEMPORARY_OUTPUT; a script (processing.run)
-        passes the string itself. str() of the object is not a path -
-        "<...QgsProcessingOutputLayerDefinition object at 0x...>" -
+        passes the string itself. str() of the object holds the path
+        and is not the path:
+
+            <QgsProcessingOutputLayerDefinition {'sink':C:/x/out.gpkg,
+            'createOptions': {}}>
+
         and `record()` was given exactly that as the destination of
-        every run started from the dialog. Returns "" when the box is
-        empty or holds an expression, which has no value until the run.
+        every run started from the dialog. For a file it named no
+        folder that exists, so the record was not open during the run
+        (159 meant it to be); for a temporary output it named a file
+        in the working folder. Returns "" when the box is empty or
+        holds an expression, which has no value until the run.
         """
         value = parameters.get(name)
         sink = getattr(value, "sink", None)

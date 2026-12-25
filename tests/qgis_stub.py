@@ -971,19 +971,26 @@ class QgsProcessingOutputLayerDefinition:
     holds the path, or TEMPORARY_OUTPUT. processing.run() from a
     script passes the string itself.
 
-    BACKLOG 560. It has no __str__ here because PyQGIS gives it none:
-    str() of one is "<...QgsProcessingOutputLayerDefinition object at
-    0x...>", which is not a path. A door that reads its output box
-    with str() works from a script and not from the dialog, and until
-    this class existed the stand-in could only be handed strings.
-    """
+    BACKLOG 560. str() of one is what PyQGIS prints (3.38, 3.44 and 4,
+    read off a real QGIS in CI):
 
-    sink = None            # on the class too, as in PyQGIS
+        <QgsProcessingOutputLayerDefinition {'sink':C:/x/out.gpkg,
+        'createOptions': {}}>
+
+    It holds the path and is not the path. A door that reads its
+    output box with str() gets a path from a script and this from the
+    dialog, and until this class existed the stand-in could only be
+    handed strings. `sink` is on the instance only, as in PyQGIS.
+    """
 
     def __init__(self, sink=None, destinationProject=None):
         self.sink = (sink if isinstance(sink, QgsProperty)
                      else QgsProperty(sink))
         self.destinationProject = destinationProject
+
+    def __repr__(self):
+        return ("<QgsProcessingOutputLayerDefinition {'sink':%s, "
+                "'createOptions': {}}>" % (self.sink.staticValue(),))
 
 
 def _layer_id(name):

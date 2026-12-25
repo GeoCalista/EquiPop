@@ -386,9 +386,10 @@ def test_a_temporary_output_prints_its_record(tmp_path, monkeypatch):
 def test_a_file_named_as_the_dialog_names_it_has_its_record_beside_it(
         tmp_path, monkeypatch):
     """BACKLOG 560. The dialog hands an output box over as a
-    QgsProcessingOutputLayerDefinition, and str() of one is not its
-    path. The record was opened at that text before the run. It must
-    be beside the output, complete, and nowhere else."""
+    QgsProcessingOutputLayerDefinition, and str() of one holds its
+    path without being it. The record was opened at that text before
+    the run. It must be beside the output, complete, and nowhere
+    else."""
     import json
     from qgis.core import QgsProcessingOutputLayerDefinition
 
@@ -397,10 +398,13 @@ def test_a_file_named_as_the_dialog_names_it_has_its_record_beside_it(
     work.mkdir()
     res.mkdir()
     monkeypatch.chdir(work)
-    box = QgsProcessingOutputLayerDefinition(str(res / "town.gpkg"))
-    assert "town.gpkg" not in str(box), (
-        "PyQGIS now prints the path of an output box: the stand-in's "
-        "QgsProcessingOutputLayerDefinition says it does not")
+    town = str(res / "town.gpkg")
+    box = QgsProcessingOutputLayerDefinition(town)
+    # what the stand-in's class is held to: the path is in `sink`, and
+    # str() of the box holds the path without being it
+    assert box.sink.staticValue() == town
+    assert str(box) == ("<QgsProcessingOutputLayerDefinition {'sink':%s, "
+                        "'createOptions': {}}>" % town), str(box)
     lyr, _d = _points()
     processing.run(ALG_COUNTS, dict(
         layer=lyr, refmode=1, pop="pop", k="10", unit=100, outfc=box,
