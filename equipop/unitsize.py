@@ -64,7 +64,8 @@ import numpy as np
 
 __all__ = ["advise_unit", "fingerprint_points", "CANDIDATES",
            "DEFAULT_TOLERANCE", "format_advice", "advice_matrix",
-           "advise_on_run", "pack_advice", "unpack_advice",
+           "advise_on_run", "RUN_ADVICE_DOORS", "pack_advice",
+           "unpack_advice",
            "CACHE_VERSION", "MAX_PACKED", "ORIGIN_RULES", "INCLUDE",
            "EXCLUDE"]
 
@@ -609,8 +610,63 @@ def advice_matrix(advice: dict):
     return vals, cols, rownames
 
 
+# BACKLOG 559 (GitHub issue 73, Marina Toger). WHAT EACH DOOR CALLS THE
+# CELL SIZE. Until 1.70.0 the lines below were written once, in Stata's
+# words - "unit() was not given ... set unit() yourself ... `equipop
+# unit` shows the whole table" - and QGIS and Pro printed them as they
+# came. Neither dialog has a unit() option or a table command; both
+# have a box called "Cell size in map units", under Advanced parameters
+# in QGIS and in the Neighbourhood section in Pro. House rule 7: a
+# message names the box or the option the user sees.
+#
+# The words are HERE and not in the doors (house rule 6: one rule, one
+# place), so the three doors still say the same thing about the same
+# numbers. A door passes its own name; a name with no entry is refused
+# rather than given Stata's words, which is how issue 73 came about.
+# tests/test_unitsize_doors.py reads the box's name and its place from
+# the doors' own source, so a renamed or moved box fails there.
+#   at         the size in a sentence: "at <at> some answers are ..."
+#   unset      what it means that no size was chosen
+#   candidate  a size that would serve better
+#   yours      the size was chosen, and is left alone
+#   change     where to change it
+#   table      where the whole table is, for the door that has one
+_RUN_WORDS = {
+    "stata": {
+        "at": "unit({u:g})",
+        "unset": "unit() was not given, so the {u:g} m default is in "
+                 "use.",
+        "candidate": "unit({u:g})",
+        "yours": "This is your unit() and EquiPop has not changed it.",
+        "change": "set unit() yourself if you want it.",
+        "table": " `equipop unit` shows the whole table.",
+    },
+    "qgis": {
+        "at": "a cell size of {u:g}",
+        "unset": "The Cell size box is at its default, {u:g} m.",
+        "candidate": "a cell size of {u:g}",
+        "yours": "This is the cell size you set and EquiPop has not "
+                 "changed it.",
+        "change": "change the Cell size box (under Advanced "
+                  "parameters) yourself if you want it.",
+        "table": "",
+    },
+    "pro": {
+        "at": "a cell size of {u:g}",
+        "unset": "The Cell size box is at its default, {u:g} m.",
+        "candidate": "a cell size of {u:g}",
+        "yours": "This is the cell size you set and EquiPop has not "
+                 "changed it.",
+        "change": "change the Cell size box (in the Neighbourhood "
+                  "section) yourself if you want it.",
+        "table": "",
+    },
+}
+RUN_ADVICE_DOORS = tuple(_RUN_WORDS)
+
+
 def advise_on_run(advice: dict, *, unit: float, unit_was_set: bool,
-                  k_values=None) -> list:
+                  k_values=None, door: str = "stata") -> list:
     """What a door should say on an ORDINARY run. Often nothing.
 
     John's rule, and the reason this is not just `format_advice`: an
@@ -625,8 +681,18 @@ def advise_on_run(advice: dict, *, unit: float, unit_was_set: bool,
         nobody will check it again.
       * otherwise -> SILENCE. The common case.
 
+    `door` is the door that will print the lines - "stata", "qgis" or
+    "pro" - so that they name the option or the box its user sees
+    (BACKLOG 559). Left out, the words are Stata's, as they always
+    were.
+
     Returns a list of lines, empty when there is nothing to say.
     """
+    if door not in _RUN_WORDS:
+        raise ValueError(
+            f"advise_on_run: door={door!r} has no words for the cell "
+            f"size. Use one of: {', '.join(RUN_ADVICE_DOORS)}.")
+    words = _RUN_WORDS[door]
     rows = {r["unit"]: r for r in advice["rows"]}
     here = rows.get(float(unit))
     tol = advice["tolerance"]
@@ -670,8 +736,8 @@ def advise_on_run(advice: dict, *, unit: float, unit_was_set: bool,
         hurt = [k for k in ks if here["share_people"][k] > tol]
         if not hurt:
             return out
-        out.append(f"[unitsize] WARNING: at unit({unit:g}) some answers "
-                   "are ESTIMATED rather than measured.")
+        out.append(f"[unitsize] WARNING: at {words['at'].format(u=unit)} "
+                   "some answers are ESTIMATED rather than measured.")
         for k in hurt:
             rec = advice["recommended"][k]
             tail = (f" A finer {rec:g} m would bring it under "
@@ -682,8 +748,7 @@ def advise_on_run(advice: dict, *, unit: float, unit_was_set: bool,
                 f"in a cell that already holds k, so the whole "
                 f"neighbourhood is that one cell and Dist_{k} comes "
                 f"from the self-potential formula.{tail}")
-        out.append("  This is your unit() and EquiPop has not changed "
-                   "it. `equipop unit` shows the whole table.")
+        out.append(f"  {words['yours']}{words['table']}")
         return out
 
     # They did not choose. Recommend only a CHANGE, never the unit
@@ -694,8 +759,8 @@ def advise_on_run(advice: dict, *, unit: float, unit_was_set: bool,
     too_dense = [k for k in ks if advice["recommended"][k] is None]
     if not better and not too_dense:
         return out
-    out.append(f"[unitsize] unit() was not given, so the {unit:g} m "
-               "default is in use. This data may want another size:")
+    out.append(f"[unitsize] {words['unset'].format(u=unit)} This data "
+               "may want another size:")
     for k in ks:
         rec = advice["recommended"][k]
         if rec is None:
@@ -714,9 +779,10 @@ def advise_on_run(advice: dict, *, unit: float, unit_was_set: bool,
             if here is not None and here["cells"]:
                 cost = (f" - {row['cells']:,} cells against "
                         f"{here['cells']:,}")
-            out.append(f"  k={k}: unit({rec:g}) is {how}{cost}.")
-    out.append("  NOTHING IS CHANGED BY THIS - set unit() yourself if "
-               "you want it. `equipop unit` shows the whole table.")
+            out.append(f"  k={k}: {words['candidate'].format(u=rec)} "
+                       f"is {how}{cost}.")
+    out.append(f"  NOTHING IS CHANGED BY THIS - {words['change']}"
+               f"{words['table']}")
     return out
 
 

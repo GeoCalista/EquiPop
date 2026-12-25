@@ -3027,9 +3027,12 @@ def _unit_advice(messages, x, y, kw, unit, default=100.0):
             x, y, kw.get("weight"),
             k_values=kw.get("k_values") or [100], current=unit,
             self_rule=kw.get("self_rule") or "include")
+        # door="pro": the lines name the Cell size box of this
+        # dialog, not Stata's unit() option (BACKLOG 559).
         for line in unitsize.advise_on_run(
                 adv, unit=unit,
-                unit_was_set=abs(unit - float(default)) > 1e-9):
+                unit_was_set=abs(unit - float(default)) > 1e-9,
+                door="pro"):
             messages.addMessage(line)
     except Exception:
         pass

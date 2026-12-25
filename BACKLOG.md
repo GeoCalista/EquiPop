@@ -74,6 +74,13 @@ Then an external review of that build: three findings that could lose
 or misplace data were fixed before the release, at John's word - "Fix
 all three first" (556 to 558).*
 
+*25 December 2026: the cell size advice in each dialog's own words (559;
+GitHub issue 73, Marina Toger) was built ahead of this queue at John's
+word - "please start #73". Three more of Marina's reports of 8 and 9
+December are open on GitHub and are not in this queue: the run record
+lost with a temporary output in QGIS (issue 72), INSTALL.md and the
+packaging (64), and coordinates Stata holds as float (65).*
+
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
    5 December 2026: "let us use the UN definition"), beside the total
@@ -3833,6 +3840,52 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 559 | BUILT 25 DECEMBER 2026, NOT YET RELEASED (for 1.70.1) | THE
+  CELL SIZE ADVICE IN EACH DIALOG'S OWN WORDS. GitHub issue 73 (Marina
+  Toger, 9 December 2026; 1.70.0 in QGIS 3.44.11 on macOS): tool 1 in
+  QGIS ended "[unitsize] unit() was not given, so the 100 m default is
+  in use ... NOTHING IS CHANGED BY THIS - set unit() yourself if you
+  want it. `equipop unit` shows the whole table." unit() is Stata's
+  option and `equipop unit` Stata's command; the QGIS dialog has
+  neither. House rule 7: a message names the box or the option the
+  user sees. The issue had not tried Pro; read here, Pro printed the
+  same lines from the same call.
+  THE CAUSE. advise_on_run (equipop/unitsize.py) wrote the lines once,
+  in Stata's words, and all three doors printed them as they came,
+  since 1.54.0 (385).
+  WHAT WAS BUILT. advise_on_run takes the door that will print the
+  lines. door="qgis" and door="pro" name the Cell size box - under
+  Advanced parameters in QGIS, in the Neighbourhood section in Pro -
+  and no table command, since neither has one. The issue's run, tool 1
+  on Gridby with k = 100, now ends: "The Cell size box is at its
+  default, 100 m. This data may want another size: / k=100: a cell
+  size of 250 is coarser, so cheaper - 384 cells against 2,360. /
+  NOTHING IS CHANGED BY THIS - change the Cell size box (under
+  Advanced parameters) yourself if you want it." The warning about a
+  size the user chose likewise: "at a cell size of 1000 some answers
+  are ESTIMATED ... This is the cell size you set and EquiPop has not
+  changed it." The words are one table in unitsize.py (house rule 6),
+  a door with no entry there is refused, and Stata's lines are
+  unchanged to the letter.
+  THE ADO NAMES NO DOOR, on purpose. It runs on engines older than
+  itself (385), an engine from before this has no `door`, and the
+  TypeError would be caught by the ado's own `except Exception: pass`:
+  Stata would lose the advice without a word. Stata's words are the
+  ones given when no door is named. QGIS and Pro refuse a package
+  older than themselves, so they can name theirs.
+  Tests: both messages, for each dialog, without unit( or `equipop
+  unit`; Stata's five lines to the letter; an unknown door refused;
+  each dialog's call read from its source for door=, and the ado's for
+  its absence; the box's name and its place read from the doors' own
+  source, so a renamed or moved box fails; tool 1 through the QGIS and
+  the Pro stand-in, the issue's run among them; and the same run in a
+  real QGIS (tests_real_qgis). Broken on purpose seven ways, each seen
+  red.
+  NOT CHANGED: the whole table (format_advice), which only Stata's
+  `equipop unit` and Python print; the note on degrees, which names
+  all three programs. NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP:
+  none.
 
 - 558 | DONE v1.70.0, 9 DECEMBER 2026 (built 9 December, #69) | TOOL 3:
   A RASTER THAT CHANGES BETWEEN THE TWO READINGS STOPS THE RUN. The
