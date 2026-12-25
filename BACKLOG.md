@@ -3908,11 +3908,16 @@ because machine 3 stores tiles that way and says so in its manifest.
   NUMBERS THAT CHANGE: none. RUNS THAT NOW STOP: none. NO LONGER
   WRITTEN: Results_<id>.meta.json and .meta.txt in the working folder,
   for a temporary output.
-  OPEN, MARINA'S QUESTION ON THE ISSUE, FOR JOHN: R-33 puts the record
-  of a geodatabase or GeoPackage in an EquiPop_runs folder beside the
-  container. Pro does that for a feature class inside one; QGIS writes
-  town.meta.json and town.meta.txt beside town.gpkg. Is the folder
-  Pro's alone, or QGIS's too?
+  MARINA'S QUESTION ON THE ISSUE, AND JOHN'S ANSWER. R-33 put the
+  record of a geodatabase or GeoPackage in an EquiPop_runs folder
+  beside the container. Pro does that for a feature class inside one;
+  QGIS writes town.meta.json and town.meta.txt beside town.gpkg. Is
+  the folder Pro's only, or QGIS's too? Asked the same day with both
+  options, John chose the first: the folder is Pro's only, and QGIS
+  stays as it is. R-33 is amended to say so, and to say what QGIS
+  does: two files beside the output file, and the record of a
+  temporary output printed in the Log. Two of this entry's tests pin
+  it.
 
 - 559 | BUILT 25 DECEMBER 2026, NOT YET RELEASED (for 1.70.1) | THE
   CELL SIZE ADVICE IN EACH DIALOG'S OWN WORDS. GitHub issue 73 (Marina

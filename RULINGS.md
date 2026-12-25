@@ -364,14 +364,15 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 ### R-33 · Every run leaves a record where the user can find it
 **Rule.**
 - A GIS run writes a manifest beside its output.
-- For a geodatabase or GeoPackage, the manifest goes in an `EquiPop_runs` folder beside the container, never inside it.
+- In ArcGIS Pro, for a feature class inside a geodatabase or GeoPackage, the manifest goes in an `EquiPop_runs` folder beside the container, never inside it. The folder is Pro's only.
+- In QGIS, the record is two files beside the output file: `town.meta.json` and `town.meta.txt` beside `town.gpkg`. A temporary output has no file to write beside, so its record is printed in the Log.
 - Stata prints the record in the log and returns the settings in r().
 - CSVs are comma-separated UTF-8 with a byte-order mark.
 
-**Why.** On the folder, John's ruling: "a manifest per run would otherwise scatter through the project folder". On the comma: Excel's import covers it, and the encoding was the real fault. In Stata, `log using` is where reproducibility already lives.
-**Source.** BACKLOG 166 (v1.30.2), 293 (v1.50.0), 320 (v1.48.1).
-**Pinned by.** `tests/test_arcgis_stub.py::test_sidecars_never_land_inside_a_geodatabase`, `tests/test_packaging.py::test_the_run_manifests_carry_a_bom_for_excel`
-**Status.** In force.
+**Why.** On the folder, John's ruling: "a manifest per run would otherwise scatter through the project folder". It is Pro's only (John, 25 December 2026, asked on GitHub issue 72 whether QGIS should use it too): in Pro a file beside a feature class would lie inside the container, where the Catalog does not show it; in QGIS the output is the file itself, and its record lies beside it in plain view, where a QGIS user already looks. On the comma: Excel's import covers it, and the encoding was the real fault. In Stata, `log using` is where reproducibility already lives.
+**Source.** BACKLOG 166 (v1.30.2), 293 (v1.50.0), 320 (v1.48.1), 560.
+**Pinned by.** `tests/test_arcgis_stub.py::test_sidecars_never_land_inside_a_geodatabase`, `tests/test_packaging.py::test_the_run_manifests_carry_a_bom_for_excel`, `tests/test_qgis_temporary_record.py::test_a_temporary_output_prints_its_record_and_writes_no_file`, `tests/test_qgis_temporary_record.py::test_a_file_named_in_the_dialog_gets_its_record_beside_it`
+**Status.** In force. *Amended 25 December 2026 (560): the folder is ArcGIS Pro's only; QGIS writes beside the output file, and prints the record of a temporary output.*
 
 ### R-34 · Words, not numbers, in every door
 **Rule.**
