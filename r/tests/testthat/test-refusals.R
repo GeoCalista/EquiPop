@@ -114,9 +114,13 @@ test_that("a missing code is not taken out of the population, and R is told", {
   # blanked first, as the note says: the first place holds nobody and
   # still gets its own results - the ten people of the other place
   two$pop[two$pop == 999] <- NA
-  out <- suppressMessages(equipop(two, x = "X", y = "Y", pop = "pop",
-                                  treat = "g", k = 100, missing = 999))
+  # R's NA is a NaN of a kind of its own, and Python printed "All-NaN
+  # slice encountered" into the console when it met one (BACKLOG 566)
+  printed <- reticulate::py_capture_output(
+    out <- suppressMessages(equipop(two, x = "X", y = "Y", pop = "pop",
+                                    treat = "g", k = 100, missing = 999)))
   expect_equal(out$N_100, c(10, 10))
+  expect_no_match(printed, "RuntimeWarning|All-NaN")
 })
 
 test_that("what the engine allows with a note is a message, not a stop", {

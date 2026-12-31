@@ -4391,11 +4391,28 @@ because machine 3 stores tiles that way and says so in its manifest.
   again. Both now say what works: set those rows to missing before
   the run, with the line for Stata, for R and for GIS, and that
   declaring a code does not do it.
+  THE ADVICE, FOLLOWED IN A REAL R, MET A TRAP OF THE R DOOR - found
+  by doing it. d$pop[d$pop == 999] <- NA gave the right numbers and
+  printed two lines of Python into the R console: "RuntimeWarning:
+  All-NaN slice encountered". R's NA for a number is a NaN with a
+  mark of its own (payload 1954) and its quiet bit off; it crosses
+  bit for bit, and NumPy's nanmin and nanmax do not skip it. Run
+  here, numpy 2.6: (NA, 10) gives nan and the warning; (1, NA, 10)
+  gives a smallest value of 10 and (3, NA, 7, 9) of 7, with no word.
+  The counts were right - pandas and isnan read it as missing - but
+  the run record takes the smallest and largest of every column, and
+  the checks on the coordinates take theirs. r_bridge._column now
+  makes it an ordinary NaN as each column leaves the frame, so
+  nothing behind the door meets R's kind. Tested on what the door
+  hands on, bit for bit, in each of the four columns it reads, and in
+  R itself; seen red in both. (Stata, QGIS, Pro and Python hand over
+  the ordinary kind.)
   WRITTEN FOR THE USER: the help of missing() in doors/help.py, and
   so Stata's help file, made again; the R help and guide; MANUAL.md's
   table of missing data - where the row on a missing group value
   still gave the rule from before R-10, and is corrected to R-10.
-  SEEN RED, eight ways: the effort branch's two checks taken out (19
+  SEEN RED, eight ways (and the R door's trap a ninth, above): the
+  effort branch's two checks taken out (19
   tests, and friction gave -8.75, 1.333 and N = 5 again); the
   negative check asked only when a population came (T = -8, R = -4
   again); the note taken out of dispatch, of knn_to_rows and of
