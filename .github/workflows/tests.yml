@@ -1,10 +1,14 @@
 # EquiPop's automatic tests. Runs on every push to main, on every pull
 # request, and by hand (Actions tab -> tests -> Run workflow).
 #
-# Three jobs, each answering one question:
+# Four jobs, each answering one question:
 #   suite  - does the full test suite pass on Windows and Linux, on the
 #            oldest and newest Python we support, and on macOS on
 #            the newest?
+#   r      - does the R door run in a REAL R, on Linux and Windows,
+#            with the numbers of the engine of this very commit? R's
+#            own package check, with the tests in r/tests. tests/ can
+#            read the R files but cannot run them (BACKLOG 563).
 #   qgis   - does the QGIS plugin run in a REAL QGIS (3.38 minimum,
 #            3.44 LTR, 4.x latest on Linux; 4.x on Windows), with
 #            the same numbers as the engine? Everything in tests/
@@ -76,6 +80,51 @@ jobs:
           python -m pip install -e ".[test,geo,io]" matplotlib libpysal esda
       - name: Run the suite
         run: python -m pytest -q -p no:cacheprovider tests
+
+  r:
+    name: R door · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install the engine of this commit
+        # the R door is tested against THIS checkout's engine, never
+        # against the one on PyPI: the two halves change together
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Point R at that Python
+        shell: bash
+        run: echo "RETICULATE_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: r
+          extra-packages: any::rcmdcheck
+          needs: check
+      - name: Check the R package and run its tests
+        # EQUIPOP_R_MUST_RUN: without the engine the R tests skip, and
+        # a skip here would be a green tick that tested nothing, so on
+        # CI a missing engine is a failure (r/tests/testthat/helper-engine.R)
+        uses: r-lib/actions/check-r-package@v2
+        env:
+          EQUIPOP_R_MUST_RUN: "1"
+        with:
+          working-directory: r
+          args: 'c("--no-manual")'
+          build_args: 'c("--no-manual")'
+          error-on: '"warning"'
 
   qgis:
     name: real QGIS ${{ matrix.qgis }} · ${{ matrix.os }}

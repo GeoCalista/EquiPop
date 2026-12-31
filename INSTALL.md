@@ -185,6 +185,23 @@ Python: `pip install "equipop[mcp]"`, then point the assistant at
 `equipop mcp`. The whole of it, and what leaves your computer (ruling
 R-63), is in README_MCP.md.
 
+## 5. R — built 31 December 2026, not yet released
+
+**[R]**
+```r
+install.packages("remotes")
+remotes::install_github("GeoCalista/EquiPop", subdir = "r")
+library(equipop)
+equipop_doctor()
+```
+
+The first run fetches Python and the engine by itself (reticulate does
+it, once). To use a Python that is already on the computer - a server
+without internet, or a development copy - name it before
+`library(equipop)`:
+`Sys.setenv(RETICULATE_PYTHON = "the full path of that python")`. The
+whole of it is in r/README.md.
+
 ## Verify — the same line in every host
 
 ```

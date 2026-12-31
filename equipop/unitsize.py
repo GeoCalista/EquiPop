@@ -661,6 +661,16 @@ _RUN_WORDS = {
                   "section) yourself if you want it.",
         "table": "",
     },
+    # the R door (BACKLOG 563): an argument, written as R writes one
+    "r": {
+        "at": "unit = {u:g}",
+        "unset": "unit was not given, so the {u:g} m default is in "
+                 "use.",
+        "candidate": "unit = {u:g}",
+        "yours": "This is your unit and EquiPop has not changed it.",
+        "change": "set unit yourself if you want it.",
+        "table": "",
+    },
 }
 RUN_ADVICE_DOORS = tuple(_RUN_WORDS)
 

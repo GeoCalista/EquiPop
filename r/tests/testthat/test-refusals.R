@@ -1,0 +1,112 @@
+# Refuse, don't ignore (house rule 4), and in the words of the R door
+# (house rule 7): a refusal names the argument as R writes it and is one
+# sentence, never a Python traceback.
+
+places <- function() {
+  data.frame(X = c(0, 100, 200, 300), Y = c(0, 0, 100, 100),
+             pop = c(10, 20, 30, 40), minority = c(1, 5, 0, 8),
+             name = c("a", "b", "c", "d"))
+}
+
+refusal_of <- function(expr) {
+  err <- tryCatch({
+    suppressMessages(expr)
+    NULL
+  }, error = function(e) e)
+  if (is.null(err)) return(NA_character_)
+  gsub("\\s+", " ", conditionMessage(err))
+}
+
+test_that("what cannot be a run is refused before Python is needed", {
+  expect_match(refusal_of(equipop(1:3, x = "X", y = "Y", k = 25)),
+               "data must be a data frame")
+  expect_match(refusal_of(equipop(places(), k = 25)),
+               "give the coordinate columns by name")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Z", k = 25)),
+               "not in the data: Z")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", treat = "name",
+                                  k = 25)),
+               "name is not a column of numbers: it is character")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", k = 25,
+                                  project = "yes")),
+               "project is TRUE or FALSE")
+  expect_match(refusal_of(equipop(places(), x = X_without_quotes, y = "Y",
+                                  k = 25)),
+               'x is given as a column name in quotes, such as x = "X"')
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", k = 25,
+                                  pop = 3)),
+               "pop is given as a column name in quotes")
+})
+
+test_that("the engine's refusals arrive as one sentence in R's words", {
+  need_engine()
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y")),
+               "Give k, r or both")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", k = 25.5)),
+               "whole numbers above 0")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", r = -5)),
+               "radius in metres")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", k = 25,
+                                  unit = 0)),
+               "unit is the cell size")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", k = 25,
+                                  epsg = 32633)),
+               "needs project = TRUE")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", k = 25,
+                                  treatmode = "shares")),
+               'treatmode must be "counts" or "flags"')
+  # a negative number of people: the engine's own refusal, with its
+  # two remedies, and no traceback with it
+  below_zero <- places()
+  below_zero$minority[1] <- -5
+  said <- refusal_of(equipop(below_zero, x = "X", y = "Y", pop = "pop",
+                             treat = "minority", k = 25))
+  expect_match(said, "a number of people cannot be negative")
+  expect_no_match(said, "Traceback|py_call_impl|File \"")
+})
+
+test_that("what the engine allows with a note is a message, not a stop", {
+  need_engine()
+  # a group larger than the population at its place: allowed since the
+  # engine learned that R can be a ratio; the run must say so and go on
+  many <- places()
+  many$minority[1] <- 500
+  expect_message(
+    out <- equipop(many, x = "X", y = "Y", pop = "pop", treat = "minority",
+                   k = 25),
+    "exceeds the reference population")
+  expect_true("R_minority_25" %in% names(out))
+})
+
+test_that("an argument Stata has and R has not yet is refused by name", {
+  need_engine()
+  said <- refusal_of(equipop(places(), x = "X", y = "Y", k = 25,
+                             decay = "negexp", halflife = 500))
+  expect_match(said, "decay is not in the R door yet")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", k = 25,
+                                  overshoot = "whole")),
+               "overshoot is not in the R door yet")
+  expect_match(refusal_of(equipop(places(), x = "X", y = "Y", k = 25,
+                                  tret = "minority")),
+               "there is no argument called tret")
+  expect_match(refusal_of(equipop(places(), "X", "Y", "minority", 25, NULL,
+                                  "pop", 100, FALSE, NULL, "counts", NULL,
+                                  FALSE, 7)),
+               "every argument is given by name")
+})
+
+test_that("an earlier run's columns are kept unless replace = TRUE", {
+  need_engine()
+  first <- suppressMessages(equipop(places(), x = "X", y = "Y", pop = "pop",
+                                    k = 25))
+  said <- refusal_of(equipop(first, x = "X", y = "Y", pop = "pop", k = 25))
+  expect_match(said, "already has N_25, Dist_25")
+  expect_match(said, "replace = TRUE")
+
+  changed <- first
+  changed$pop <- changed$pop * 2
+  again <- suppressMessages(equipop(changed, x = "X", y = "Y", pop = "pop",
+                                    k = 25, replace = TRUE))
+  expect_identical(names(again), names(first))
+  expect_false(isTRUE(all.equal(again$Dist_25, first$Dist_25)))
+})

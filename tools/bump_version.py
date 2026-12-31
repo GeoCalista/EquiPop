@@ -71,7 +71,26 @@ DECLARATIONS = [
     ("CITATION.cff", r'^(version:\s*)\S+()'),
     ("equipop_test_pass.do", r'^(\*! EquiPop )\S+(\s)'),
     ("equipop_test_pass.do", r'^(global EQP_EXPECT\s+")[^"]+(")'),
+    # The R door (BACKLOG 563). The R package asks reticulate for an
+    # engine of its own version or newer, so it must carry the release
+    # number. "R": written by r_version() below, because R does not
+    # read a try build's name.
+    ("r/DESCRIPTION", r'^(Version:\s*)\S+()', "R"),
 ]
+
+
+def r_version(new: str) -> str:
+    """`new` as R can read it. R takes numbers and dots and nothing
+    else, so a try build (1.71.0.dev7+g3fa21c9) cannot be written into
+    an R package as it stands. Like the try build itself it is named
+    after the release it leads to, with a fourth number from 9000,
+    which is R's own mark for work in progress: 1.71.0.9007. A release
+    is written as it is."""
+    dev = re.fullmatch(r"(\d+\.\d+\.\d+)\.dev(\d+)\+g[0-9a-f]{7}", new)
+    if not dev:
+        return new
+    return f"{dev.group(1)}.{9000 + int(dev.group(2))}"
+
 
 #: Files where the version appears inside a FILENAME the reader is
 #: told to type - equipop-1.47.12-py3-none-any.whl and friends. Those
@@ -174,6 +193,8 @@ def main(argv):
         if len(entry) > 2 and entry[2] == "TODAY":
             import datetime
             repl = datetime.date.today().strftime("%Y%m%d")
+        if len(entry) > 2 and entry[2] == "R":
+            repl = r_version(new)
         fixed, n = re.subn(pat, lambda m: m.group(1) + repl + m.group(2),
                            pending[path], flags=re.M)
         if not n:

@@ -622,6 +622,12 @@ INTERNAL = {
     "pointmerge",
     # v1.68.0, BACKLOG 522: the MCP server and the `equipop` command
     "mcp", "mcp.server", "mcp.files", "cli", "cite",
+    # BACKLOG 563: the Python half of the R door. A door's bridge, as
+    # stata_bridge is - machinery, not a capability. Which capabilities
+    # R reaches is not in the matrix yet: the R door is one slice old
+    # (counts and shares), and its own list of what it lacks is NOT_YET
+    # in the module and the table in r/README.md.
+    "r_bridge",
     "doors.help", "doors.report", "doors.fields", "doors.loader",
     "doors.rungs", "doors.registry", "doors.reference",
     "doors.decaynames", "doors.demography", "doors.continental",
