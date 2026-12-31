@@ -94,20 +94,33 @@ is counts and shares. What can follow it is listed in 563 and is NOT
 in this queue: each is for John to place.*
 
 *31 December 2026, the same afternoon: a full code and release review
-of the try build 1.71.0.dev8 reached John. Eleven of its claims were
-run here and all eleven held, most to the last digit. 564 closes the
-two about the R door (R1, R2), at John's word. ITS OTHER FINDINGS ARE
-NOT ENTERED YET and are not in this queue - B1 to B3, C1, C2, D1 to
-D5, G1 to G4, M1 to M6, T1 to T3 in the review's own labels. Six of
-them were reproduced here and are older than the R door: a group
-column named _w or _x replaces the engine's own population or
-coordinate (B1); a negative count is accepted when no population is
-given (B2); the raster weight asked for as a group turns people into
-pixels, 91,254.74 to 267,632 on the project's fixtures (D1); Moran's
-I on a constant field is undefined with p = 0.001 (M3); the reference
-check passes a table with one row missing and another doubled (T1);
-and downhill travel with a strong facilitator has a cost below zero
-(M1, by reading). Each is to be entered and placed by John.*
+of the try build 1.71.0.dev8 reached John. 564 closes the two about
+the R door (R1, R2), at John's word. ITS OTHER FINDINGS ARE
+ENTERED AS 565 TO 586 AND NONE IS PLACED IN THIS QUEUE: that is for
+John. Thirteen of the review's claims have been run here and six more
+read in the code, and each held; every entry says which it is. In the
+review's own order of urgency:
+  wrong numbers with no warning, in every door: 565 (a group column
+    named like the engine's own), 566 (inputs that are refused in one
+    engine and counted in another), 567 (the raster weight asked for
+    as a group: 91,254.74 people become 267,632);
+  what leaves the computer, and what is written over: 568 (the
+    assistant's server), 569, 570, 571;
+  impossible travel and wrong surfaces: 572, 573, 574, 575;
+  significance, access and assignment: 576, 577, 578;
+  rasters and tiled runs: 579, 580, 581;
+  decisions, checks and teaching: 582 to 586.
+Seventeen are P1 in the review's words: fix before the feature they
+touch is released, or refuse that combination meanwhile. ALREADY IN
+THIS QUEUE, AND RUN AGAIN BY THE REVIEW - they stand: at item 2, F06
+(Pro's copies matched by position; the ward counts moved from
+15/9/24/0 to 0/24/9/15), F07 (Stata's replace with shortened names -
+NOW WITH A WRONG NUMBER SHOWN: after the group was set to zero and
+replace given, R_h72004_africanamericanalon_100 still held 0.5 and a
+second column held the 0; the review makes it P1 for repeated runs
+with long names), F08, F09, F10, F11, F13, F14, F16, F17, the H3
+outline across the 180 degree meridian, the fixture that assumes
+pandas 3, and 556's three; at item 13, tool 3c's four.*
 
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
@@ -3879,6 +3892,444 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 586 | OPEN | P2 to P3, review of 1.71.0.dev8 (its T3); the help
+  lookup run here | SMALL THINGS THAT ARE NEW IN THIS REVIEW. (Its
+  other T3 items are already recorded and are not repeated here: tool
+  3c's four, queue item 13; a text column called `layer`, tool 3d's
+  names after Pro has changed them, QGIS multipoints and the fixture
+  that assumes pandas 3, queue item 2.)
+  THE HELP FINDS THE WRONG TOOL BY ITS NUMBER. `equipop help 6` shows
+  5c, "Fetch the rows you selected", not 6, the folder inventory; and
+  `equipop help 3c` still shows the withheld tool, because matching by
+  label goes round the number map 554 corrected. Both run here. It
+  shows help and starts nothing. Derive the lookup from the tools that
+  are listed, and test every displayed number there and back
+  (equipop/mcp/server.py, cli.py, doors/help.py).
+  MEMORY THAT IS NOT SAID. equipop/fca.py computes distances in chunks
+  and then allocates the whole matrix: 20,000 by 20,000 places is one
+  array of 3.2 GB before masks, sorting or flows. rasterfolder.py keeps
+  the final wide table, and run_raster_folder.py reloads every tile
+  for a combined CSV or GeoPackage. Say the expected peak before the
+  run; prefer sparse links where a catchment is finite; stream the
+  exports. Not measured by the review or here.
+  SCRIPTS NO TEST RUNS. tools/make_bundle.sh packs the plugin by
+  itself, beside tools/make_plugin_zip.py; the two gave the same files
+  this time. One builder, or a test that compares them.
+  tools/make_test_data.py replaces the only copy of a fixture in
+  place: stage and check first. tools/live_fetch_check.py must stay
+  out of the offline suite.
+
+- 585 | OPEN | P2, review of 1.71.0.dev8 (its T2); not run here | THE
+  EXAMPLES CAN TEACH ANOTHER METHOD THAN THE ONE THEY NAME.
+  THE STATA SHOWCASE. stata/equipop_showcase.do restores the 400 m
+  result under the name R_HighEdu_200 and compares it with a 100 m
+  decay run. On the shipped example data the review found 3,095 of
+  10,883 usable differences with the OPPOSITE SIGN from a like-for-
+  like 100 m comparison. Proposed: gen ctx_gradient = RD_HighEdu_200 -
+  R_u100_200, the printed summary and the expected results redone,
+  and the 100 against 400 m comparison kept as an exercise of its own.
+  BERLIN. demo_berlin.py expects a file name that is not shipped, and
+  with the packaged workbook under that name it stops on
+  IntervalSumCountAll_50_orig: the engine's default names are the
+  short ones now. Use the packaged workbook, name the sheets, and ask
+  for naming="legacy" or map the fields; say which tie and overshoot
+  rule the historical answer key was made with.
+  THE MUNICIPALITY PAIR. examples/make_synthetic_jobs_people.py moves
+  coordinates together and leaves attributes as they are, then prints
+  "all results reproduce exactly"; rounding to 0.1 m and the later
+  snapping to cells contradict that (20 points 100 m apart became 18
+  cells in the review's trial). Call it transformed data, not
+  synthetic. equipop/datasets.py and the book's chapter 13 describe
+  the distributed pair in the same words. FOR JOHN: its provenance and
+  the permission to redistribute it are for the data's owner to
+  confirm; the review says plainly that it found nobody identified
+  and does not know that the files were made with this helper.
+  THE MAUP EXAMPLE. examples/cookbook_09_hex_maup.py is fine as a
+  picture and not as a method: it copies residents onto the square
+  centres and compares ranges over two different sets of cells. For a
+  paper, bring each result back to the same focal points, weight once
+  by the original population, and report how many cases change by
+  re-snapping alone.
+
+- 584 | OPEN | P2, review of 1.71.0.dev8 (its T1); run here | THE
+  REFERENCE CHECK PASSES A TABLE WITH A ROW MISSING AND ANOTHER
+  DOUBLED. equipop/doors/reference.py, compare(): after rounding the
+  coordinates it compares the LENGTH of an inner join with the length
+  of the reference, not the two sets of keys. Run here: the first row
+  of a correct Gridby result replaced by a copy of the second gives
+  rows_compared 2360, row_mismatch None and nothing differing. A
+  doubled row cancels a missing one. This is the check every door is
+  judged by (R, 563, among them - where it stands, because Gridby's
+  coordinates are distinct and the R door returns the rows it was
+  given). Require unique keys on both sides, a one-to-one outer merge
+  and every key in both tables; test dropped, doubled, reordered and
+  slightly rounded points.
+
+- 583 | OPEN | P2, review of 1.71.0.dev8 (its D5); not run here |
+  GEOGRAPHIC EDGE CASES THAT ARE NEW IN THIS REVIEW. (South-up rasters
+  F09, the old raster helper's nodata F11, H3 across the 180 degree
+  meridian, and the formats the server lists F13 are already at queue
+  item 2; the review ran them again and they stand.)
+  A SUPERGRID MOVES WHEN A POINT IS DROPPED. equipop/area.py anchors
+  the supergrid at the data's own minimum: with x = 50, 150, 200, 270
+  and width 200, dropping only x = 50 moves the point at 270 from
+  SG1_0 to SG0_0. A design limit, not an error, and it matters for
+  comparisons over time. FOR JOHN: accept a fixed origin (x0, y0) and
+  record it?
+  OVERLAPPING AREAS OF ONE CLASS ARE ADDED. Two polygons of the same
+  class, each half a cell, overlapping by a quarter: the active
+  areas_to_cells returns 1.0 where the union covers 0.75
+  (equipop/vectorjoin.py, run_osm_friction.py). Dissolve by class
+  first. This is outside tool 3c, which has the same question at
+  item 13.
+  A MISSING COUNTRY TAKES THE LAST COUNTRY'S COEFFICIENT.
+  equipop/rasterfolder.py uses a categorical code as an index; with
+  pandas 3 a missing value is -1, and -1 indexes the last coefficient.
+  Countries (SWE, missing), counts (10, 20), SWE at 0.5 gave (5, 10).
+  Mask negative codes. Whether a door lets a missing country through
+  is not known.
+  THE SERVER AND WHOLE-NUMBER LONGITUDES. Points (13, 55), (14, 56)
+  given as integers stop under pandas 3.1 when projected decimals are
+  assigned into the integer columns (equipop/mcp/files.py). Replace
+  the columns as floats. And the server's own lock file carries none
+  of openpyxl, xlrd, pyarrow, fastparquet, pyreadstat or dbfread: it
+  should tell the formats it knows of from those it can read as
+  installed.
+
+- 582 | OPEN, A DECISION FOR JOHN | P2, review of 1.71.0.dev8 (its
+  M6); run here | WITH THE ORIGIN EXCLUDED, SELF-POTENTIAL STILL MOVES
+  THE DISTANCE - AND THE PROGRAM SAYS IT HAS NO EFFECT. Two cells of
+  100 people, 100 m apart, k = 1, origin rule "exclude". Run here:
+  Dist_1 is 10 m with self-potential 0 and 57.01989 m with
+  self-potential 1, in counts and in value statistics; with that
+  distance as the half-life the decayed count goes from 0.00097656 to
+  0.296525. equipop/selfrule.py says the setting has "no effect" there
+  (fastcounts.py, analysis.py, stata_bridge.py). THE QUESTION: when
+  the origin's own people are left out, should the radius still be
+  interpolated through its cell? If yes, the sentence and the method
+  record are what is wrong; if no, the interpolation goes, in every
+  path, and k-based distances under "exclude" move. Either way no
+  earlier run is changed silently.
+  (The review's two other M6 rows are already at queue item 2: F08,
+  a radius that meets the grid exactly, and F14, Atkinson after the
+  round-off guard.)
+
+- 581 | OPEN | P1, review of 1.71.0.dev8 (its D4); not run here | A
+  TILE THAT IS VALID IS NOT AN ANALYSIS THAT IS COMPLETE.
+  equipop/bigrun.py. (The cell shape missing from a tiled run's
+  fingerprint is F16 at queue item 2; the review ran it again: a
+  square run resumed as hexagons returned the square's 46.06589 m
+  where a fresh hexagon run gives 42.86914 m.) NEW:
+    INTERRUPTED BEFORE THE LAST TILE. Stopped before tile two of
+      three, load_tiled(verify=True) returned ONE row of three with
+      no finish marker. The loader checks the files it has a record
+      of, not that the run is whole.
+    INTERRUPTED WHILE A DERIVED COLUMN IS WRITTEN. The base run
+      resumed and finished; map_tiles was then stopped after its
+      first rewrite, and the default verified load returned the new
+      index as [42, NaN, NaN]. Tiles are rewritten one by one while
+      the earlier "complete" mark survives. Tool 4 goes this way
+      (equipop/doors/demography.py).
+  Proposed: the expected tile ids and row counts, a run id and the
+  columns per phase, written before the first tile; a phase marked
+  pending before its first change and complete after all are
+  verified; a mixed or partial read refused unless asked for; resume
+  to CHECK the tiles it finds, not only find them.
+
+- 580 | OPEN | P1, review of 1.71.0.dev8 (its D3); not run here | A
+  PROJECTED COORDINATE SYSTEM IS NOT ALWAYS IN METRES. Two places 100
+  US survey feet apart in EPSG:2263 are 30.48 m apart. With 1 m
+  cells, a radius of 90 m and populations 10 and 20, folder_to_cells
+  returned (10, 20) by default and (30, 30) with EPSG:32618 forced -
+  and that second manifest paired the right code, 32618, with the
+  NAME "EPSG:2263". A forced geographic target, 4326, was accepted
+  too (equipop/rasterfolder.py, doors/continental.py). Require a
+  projected analysis system in metres, keep the display system
+  separate from it, and take name and code from the same object.
+  AND AT EXACTLY +180 DEGREES equipop/projection.py proposes "UTM
+  zone 61N", EPSG:32661, which is UPS North; equipop/utm.py already
+  holds the zone at 60. One zone function for both, tested at plus
+  and minus 180, in both hemispheres and across the date line.
+
+- 579 | OPEN | P1, review of 1.71.0.dev8 (its D2); not run here | THE
+  SECOND RASTER, AND THE SECOND READING, NEED THE CHECKS THE FIRST
+  GETS. equipop/rasterfolder.py. The earlier review's counterexample
+  is repaired - a pixel rewritten between the two readings stops the
+  loader - and this review went on from there:
+    A SECOND FILE WITH A SHEAR. First file north-up, second with an
+      affine shear of 8 on 10 m pixels: a centre at x = 500017 became
+      500005, 12 m off. Rotation is checked only when the first
+      reference is set.
+    AN ORIGIN MOVED BETWEEN THE READINGS. 1,000 m, pixels identical:
+      accepted at the old place. The fingerprint is of the values.
+    A VALUE HIDDEN BY THE MASK. 99 under a valid-data mask, 1 beside
+      it: tool 3's table held both. (Not the old helper of F11.)
+  Compare the coordinate system, the whole transform, the size and
+  the validity rule for every file on both readings; use the band's
+  mask as well as nodata and finiteness, as equipop/pixels.py does;
+  check the first file the same way in equipop/latticejoin.py. Until
+  then, a frozen copy of a finished download is the safe input.
+
+- 578 | OPEN | P1, review of 1.71.0.dev8 (its M5); run here | IN THE
+  ASSIGNMENT, A SPEED SETTING CHANGES WHERE PEOPLE GO.
+  equipop/assign.py: `candidates` is meant to save time. One origin
+  of 1,000 people at 0; 99 destinations of capacity 1 at x = 0 to 98;
+  two of capacity 1,000 at x = 300 and 301; decay with a half-life of
+  10, groups of 1, one run, seed 1. Run here: with candidates = 100
+  the two far destinations receive (901, 0), with 101 (458, 443). The
+  two are all but equally attractive once the near ones are full. The
+  tail left out is bounded against the weights BEFORE capacity is
+  used up, and the search widens only when every kept choice is full.
+  Proposed: bound against what is still available, and judge decay
+  from the nearest AVAILABLE distance. Moved out to x = 20,000 the two
+  give (901, 0) even when both are kept: the weights underflow. Check
+  the first tier of tool 7b, which shares the path, and the stop
+  calculation in equipop/day.py; compare with every choice enumerated
+  on small cases.
+
+- 577 | OPEN | P1, review of 1.71.0.dev8 (its M4); the cause read
+  here, not run | FCA: THE ANSWER CAN DEPEND ON THE ORDER OF THE
+  COLUMNS. equipop/fca.py takes the coordinates as "the first two
+  columns" (demand.iloc[:, 0], [:, 1] - read here) and uses masses of
+  one as place-holders. The review's two places at (0, 0) and
+  (0, 100), demand (10, 20), supply (10, 40), one group at propensity
+  1:
+    fca_propensity, r = 5, columns x, y, id: local ratios (1, 2).
+    the same data as id, x, y:               (1.6667, 1.6667).
+    the first order again, with k = 5:       (1.6667, 1.6667), where
+                                             plain fca gives (1, 2).
+    demand at x = 0, 100, supply at x = 500, 600, r = 1, balanced:
+      access (1.6667, 1.6667) and competition (1, 1) with NO link
+      between any pair, row error 20, column error 24.
+  And fca_segments(k_side="both", reach="k") stops with KeyError 'R'.
+  Proposed: coordinates by name; the reference masses for the
+  propensity k decided, or that combination refused until they are;
+  positive margins only where places are connected, and convergence
+  judged on the margins. These are the extensions; nothing here says
+  an ordinary two-step estimate is wrong.
+
+- 576 | OPEN | P1, review of 1.71.0.dev8 (its M3); run here | A
+  SPATIAL AUTOCORRELATION THAT IS UNDEFINED CAN COME OUT SIGNIFICANT.
+  equipop/autocorr.py. Run here: four observations of 1, each joined
+  to the other three. Moran's I is NaN and p = 0.001 with 999
+  permutations; local_morans gives four NaN, all four marked
+  high-high, each p = 0.001. (The review, through the Stata bridge's
+  default: 0.005.) An observation with no neighbours gets local I = 0
+  and "high-high" under its own warning.
+  AND THE PERMUTATION IS NOT ONE. The neighbours are drawn with
+  rng.choice, which draws WITH replacement (read here: no
+  replace=False). With values 1, 2, 3, 4 and equal weights to the
+  other three, permuting cannot change their sum, every draw ties and
+  p must be 1; 9,999 draws gave 0.63.
+  Proposed: an undefined statistic, its p and its class refused or
+  marked TOGETHER, before any comparison; distinct neighbours within
+  each draw; a test against exact enumeration on small graphs. WHO IS
+  TOUCHED: local significance reported from this routine
+  (examples/cookbook_04_lisa.py, the Stata bridge). Ordinary k-counts
+  are not.
+
+- 575 | OPEN | P1, review of 1.71.0.dev8 (its G2); stand-in for QGIS,
+  not run here | QGIS CAN CHANGE THE RUN, OR THE PEOPLE IN IT, AND SAY
+  NOTHING.
+    A FRICTION SURFACE OF ZEROS TURNS EFFORT OFF. With only an
+      all-zero friction raster, k = 4 and tau = 3, the result is
+      straight distance, without Rounds_4 or N_tau3 (the review
+      points to qgis/equipop_qgis/barriers.py, where no rows of
+      friction means no effort model).
+      A flat effort run is the control case of every barrier study:
+      keep the mode that was asked for, or refuse.
+    COHORT CODES ARE NAMES, NOT NUMBERS. In tool 7b's test town the
+      text "1" selected 695 people in QGIS and 351 in Pro; the other
+      344 are coded "01". Selecting "01" failed in QGIS and gave 344
+      in Pro (qgis/equipop_qgis/base.py, alg_day.py). Read the field
+      as the type it declares; test the first activity and the later
+      chains.
+
+- 574 | OPEN | P1, review of 1.71.0.dev8 (its G1); stand-in for QGIS,
+  not run here | IN QGIS A RASTER IN ANOTHER COORDINATE SYSTEM CAN
+  DEFINE THE NEIGHBOURHOOD. Twelve points in EPSG:3006, a 20 by 20
+  elevation raster with a 250 m ridge: labelling the raster as the
+  unrelated EPSG:32631, its numbers unchanged, gave the SAME result
+  with no warning (at point five Rounds_4 about 4,448 against 2 on
+  flat ground, N_tau3 1 against 7). A friction raster was taken the
+  same way (qgis/equipop_qgis/alg_counts.py, barriers.py). Pro
+  refuses this (arcgis/EquiPop.pyt): do the same, on the system
+  actually worked in, its units, origin and pixel orientation, and do
+  not quietly resample a surface of classes.
+
+- 573 | OPEN | P1, review of 1.71.0.dev8 (its M2); not run here |
+  RESOLUTION AND EMPTY POINTS CHANGE DISTANCES IN THE EFFORT MODEL.
+    FLAT GROUND BECOMES A HILL. One 200 m pixel at elevation 100 over
+      four 100 m cells gave elevations [0, 0, 0, 100]: three centres
+      counted as outside the raster (equipop/slope.py assigns pixel
+      centres to cells, without the fallback to the pixel a cell lies
+      in). Test a coarse flat raster, a hole of nodata and a point
+      truly outside, separately. A graph of one cell also stops, on
+      an empty maximum.
+    R-54, AN EMPTY POINT MOVES A DISTANCE. People at (50, 50) and
+      (250, 50), friction +1 on the line between; adding an EMPTY
+      point at (50, 350) moves the first origin's Dist_2 from 200 to
+      300 m, N still 2, rounds still 3, under both overshoot rules.
+      equipop/friction.py leaves empty rings out but takes every row
+      for the extent of a mixed ring. Take the extent from the
+      reference population only - without losing rows that hold only
+      jobs or places.
+
+- 572 | OPEN, PARTLY A DECISION FOR JOHN | P1, review of 1.71.0.dev8
+  (its M1); the formula read and the sum checked here, not run |
+  DOWNHILL AND A STRONG FACILITATOR TOGETHER COST LESS THAN NOTHING.
+  equipop/slope.py: cost = step * (penalty(slope) + friction). A
+  friction that is legal alone is not legal after the slope is
+  added: at 5 per cent downhill Tobler's term is about 0.8395, and
+  with a facilitator of -0.9 the step costs -0.06. On eleven 100 m
+  cells falling 5 m each, friction -0.99, one person at each end, the
+  review got a warning from the solver and Rounds_1 = -0.51543, with
+  Dist_1 = 1,000 m and Dist_2 = 56.42 m from the high end: the other
+  person reached before the one standing there. Both GIS doors and
+  the Stata bridge pass such steps on.
+  STOP IT FIRST: before the graph is built, refuse a step whose cost
+  is not finite and above zero (blocked steps apart). THEN DECIDE,
+  with R-58's floor in mind: refuse the combination, bound the
+  speed-up, or combine the two differently. Another solver would not
+  make negative travel mean something.
+
+- 571 | OPEN | P1, review of 1.71.0.dev8 (its G4); stand-in for Pro,
+  not run here | IN PRO, TWO OUTPUTS OF ONE RUN CAN BE GIVEN THE SAME
+  PLACE. In tool 7b, out_chain and out_people both set to "memory/p":
+  the people layer was replaced by the chain, and the log said
+  replaced. The staged writer protects ONE output (the review
+  confirms that repair); the four of a run are not compared with each
+  other. Resolve every input and
+  output of a run together before anything is written; test other
+  spellings of one place, and a failure on the LAST write, so that a
+  user knows whether four results belong together.
+  (The review's other G4 point - a copy read back in another order
+  moved the ward counts from 15/9/24/0 to 0/24/9/15 - is F06 at queue
+  item 2, run again; it shows the order matters, not how often Pro
+  changes it.)
+
+- 570 | OPEN | P1, review of 1.71.0.dev8 (its G3); stand-in for QGIS,
+  not run here | QGIS REPORTS A PARTLY WRITTEN OUTPUT AS DONE. With
+  the test sink refusing its second row, tools 3 and 4 each returned
+  an ordinary destination holding ONE feature and 100 people of three
+  features and 600 (qgis/equipop_qgis/alg_continental.py,
+  alg_demography.py). Check each batch, the last flush and a
+  cancellation, as the checked writer in base.py does for the other
+  tools; a layer that failed gets no record of a finished run. Test a
+  failure after one whole batch too.
+
+- 569 | OPEN | P1, review of 1.71.0.dev8 (its C2); two read here, not
+  run | A FILE THAT LOOKS TEMPORARY MAY BE THE USER'S.
+    TOOL 5c. Fetch roads.partial.gpkg first and roads.gpkg second:
+      the recipe holds both and only the second file is left.
+      equipop/doors/fetchrows.py refuses an existing final path and
+      then removes its staging path, which has a fixed name - the
+      first output's. A scratch folder of the run's own on the same
+      disk, and only files this run made are removed. Test both
+      orders and an interrupted conversion.
+    THE HELPER FOR SHARED DATA. examples/make_synthetic_jobs_people.py
+      names its output with .replace(".sav", "_synthetic.sav"), which
+      is case-sensitive (read here): for People.SAV the output IS the
+      input, and the script writes there. Nothing was overwritten in
+      the review. Path.with_name, and both outputs checked against
+      both inputs and against what exists.
+  (Already recorded, and found again: fetch()'s .source note in the
+  namespace of the files, 556 and queue item 2; the bundle folder,
+  F10 - a move that fails leaves only the marker, tools/bundle_out.py.)
+
+- 568 | OPEN | P1, review of 1.71.0.dev8 (its C1); not run here | THE
+  SERVER KEEPS SMALL NUMBERS OUT OF ITS SUMMARIES AND NOT OUT OF ITS
+  MESSAGES. R-63 keeps row values and statistics of fewer than ten
+  out of what the assistant's server returns. With rows = False, one
+  artificial row, population 10, group 597, k = 9, the summary was
+  withheld and the MESSAGES carried 59.70 as the exact ratio and 587
+  as the excess; a group of -839 came back twice in the error text.
+  Nobody has to ask for rows. equipop/mcp/files.py guards the
+  summaries; equipop/mcp/server.py also returns the engine's printed
+  lines and the text of errors, and equipop/stata_bridge.py writes
+  extremes into those on purpose, for somebody working locally.
+  Proposed: messages of the server's own for what leaves it - a code,
+  the field, what to do - never the engine's printed lines or a raw
+  error; the full text stays on the computer. Test whole answers, of
+  runs that work and runs that stop, at 1, 9 and 10 observations and
+  with fewer than ten valid values in a larger table. UNTIL THEN:
+  restricted data stays away from the server.
+  RELATED, AND CONDITIONAL: a stand-in QGIS source that carried a
+  password in source() and not in publicSource() saw it written into
+  the run record and its text companion (qgis/equipop_qgis/base.py,
+  alg_counts.py, alg_stats.py). Use the public form for inputs and
+  outputs alike. No real secret was looked at.
+
+- 567 | OPEN | P1, review of 1.71.0.dev8 (its D1); run here | ASKING
+  FOR THE REFERENCE POPULATION AS A GROUP CHANGES THE POPULATION.
+  equipop/rasterfolder.py, folder_to_cells: when a group IS the
+  weight its column is set to 1 - and that same column is then read
+  as the population. People become pixels. Run here on the project's
+  own WorldPop fixtures, unit 1,000 m, EPSG:32735:
+    no group asked for:        total 91,254.7361 in 3,162 cells,
+                               median Dist_100 945.04 m;
+    groups = ["f_15_2020"]:    total 267,632 in the same 3,162 cells,
+                               median Dist_100 586.14 m.
+  On two points of weight (10, 20) the total goes from 30 to 2; a
+  second group then gives T_15 = 3 or 0.2 by the ORDER of the two
+  names, and a name given twice can be divided twice.
+  tests/test_raster_review.py checks the ratio only, which is 1
+  either way. WHO IS TOUCHED: a run that names the weight raster as a
+  group. Not the age indices in general: their numerators and
+  denominators are made under other names.
+  The review gives the test to write first: the cells, the
+  population and N_100 and Dist_100 the same with and without the
+  group. Keep the population in a column of its own before any group
+  becomes a share; refuse or merge a repeated group.
+  THE SAME KIND, IN THE NAMES: a raster called gx.tif, or a composed
+  measure called gx, moved a cell's easting from 500005 to 500995.
+  Grid, coordinate and provenance names are to be reserved, or the
+  geometry kept out of the table of measures. (See 565.)
+
+- 566 | OPEN, PARTLY A DECISION FOR JOHN | P1, review of 1.71.0.dev8
+  (its B2); run here | WHAT COUNTS AS A POSSIBLE INPUT DEPENDS ON THE
+  ENGINE, AND ON WHETHER A POPULATION WAS GIVEN.
+  equipop/stata_bridge.py. Run here, through the R door:
+    NO POPULATION, group (-9, 1), k = 2: T = -8 and R = -4 for both
+      rows, no refusal. With a population of ones the same data is
+      refused ("a number of people cannot be negative").
+      validate_treatment returns early when there is no weight,
+      having looked at the largest value only.
+    POPULATION (999, 10), missing = 999, k = 100: N = 100. The code
+      is declared and the population still counts as 999.
+  And from the review: counts (-9, 1) with population (10, 20) is
+  refused by counts and returned by friction as T = (-8.75, 0.75);
+  flags (2, 0) give R = 1.333; a population of (10, -1) gives N = 9
+  on the effort path (equipop_run.ado).
+  Proposed: declared missing values taken out first, then population,
+  counts and flags checked the SAME way in every engine, before
+  grouping. Keep what is legitimate: places per person above one, and
+  values with a sign.
+  FOR JOHN: do missing codes apply to the population column? The
+  review advises an option of its own for the population, or an
+  instruction to recode, since a treatment may use 1 as "not known"
+  where a household of one person is real.
+
+- 565 | OPEN | P1, review of 1.71.0.dev8 (its B1); run here | A GROUP
+  COLUMN CAN TAKE THE PLACE OF THE ENGINE'S OWN POPULATION OR
+  COORDINATE BY ITS NAME. equipop/stata_bridge.py, knn_to_rows,
+  builds its table with the names _x, _y, _w, _E, _N and __ok__* and
+  then writes the user's columns into THE SAME table. Run here, two
+  places of ten people 100 m apart, group (10, 0), k = 15:
+    the group called g:   N = (15, 15), shares (0.6667, 0.3333);
+    called _w:            N = (10, 10), shares (1, 1);
+    called _x:            N = (15, 15), shares (0.5, 0.5) - both
+                          places in one cell.
+  The run finishes. Older than the R door, and reachable from every
+  door that takes column names as given: Stata, R, the assistant's
+  server.
+  Proposed: generated names for ALL measures inside the engine, with
+  the way back to the names shown; until then those names refused.
+  Test renamed inputs, two groups whose names collide with each
+  other's validity columns, and repeated labels; putting the columns
+  in another order must not move a place. (The raster folder has the
+  same fault with gx: 567.)
 
 - 564 | BUILT 31 DECEMBER 2026, NOT YET RELEASED | THE R DOOR: A NAME
   ON A VECTOR COULD CHANGE THE QUESTION, AND THE DOCTOR SAID "CAN RUN"
