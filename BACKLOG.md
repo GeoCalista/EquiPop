@@ -101,9 +101,10 @@ John. Thirteen of the review's claims have been run here and six more
 read in the code, and each held; every entry says which it is. In the
 review's own order of urgency:
   wrong numbers with no warning, in every door: 565 (a group column
-    named like the engine's own), 566 (inputs that are refused in one
-    engine and counted in another), 567 (the raster weight asked for
-    as a group: 91,254.74 people become 267,632);
+    named like the engine's own - BUILT the same day: the names are
+    refused), 566 (inputs that are refused in one engine and counted
+    in another), 567 (the raster weight asked for as a group:
+    91,254.74 people become 267,632);
   what leaves the computer, and what is written over: 568 (the
     assistant's server), 569, 570, 571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
@@ -4286,6 +4287,12 @@ because machine 3 stores tiles that way and says so in its manifest.
   measure called gx, moved a cell's easting from 500005 to 500995.
   Grid, coordinate and provenance names are to be reserved, or the
   geometry kept out of the table of measures. (See 565.)
+  LEFT HERE BY 565, 31 December: folder_to_cells writes the projected
+  coordinates into the folder's own table as _x and _y, over a
+  measure of that name if there is one. 565's guard is not called
+  there - the table is this function's, and its names are this
+  entry's to reserve, with gx. (A folder measure called _E or _N IS
+  refused since 565, by build_cells.)
 
 - 566 | OPEN, PARTLY A DECISION FOR JOHN | P1, review of 1.71.0.dev8
   (its B2); run here | WHAT COUNTS AS A POSSIBLE INPUT DEPENDS ON THE
@@ -4311,7 +4318,9 @@ because machine 3 stores tiles that way and says so in its manifest.
   instruction to recode, since a treatment may use 1 as "not known"
   where a household of one person is real.
 
-- 565 | OPEN | P1, review of 1.71.0.dev8 (its B1); run here | A GROUP
+- 565 | BUILT 31 DECEMBER 2026, NOT YET RELEASED; the names are
+  REFUSED, the better design is left open (below) | P1, review of
+  1.71.0.dev8 (its B1); run here | A GROUP
   COLUMN CAN TAKE THE PLACE OF THE ENGINE'S OWN POPULATION OR
   COORDINATE BY ITS NAME. equipop/stata_bridge.py, knn_to_rows,
   builds its table with the names _x, _y, _w, _E, _N and __ok__* and
@@ -4330,6 +4339,52 @@ because machine 3 stores tiles that way and says so in its manifest.
   other's validity columns, and repeated labels; putting the columns
   in another order must not move a place. (The raster folder has the
   same fault with gx: 567.)
+  WHAT WAS BUILT, 31 DECEMBER 2026, John having agreed the order
+  ("Agree with the order of things - please commence"). ONE GUARD,
+  equipop.cells.refuse_engine_names, and the list it reads,
+  ENGINE_COLUMNS: _x, _y, _w, _E, _N, and any name beginning with
+  __ok__. It is called where such a table is built:
+    knn_to_rows, for the groups - so for every door that counts:
+      Stata's `equipop`, R, QGIS, Pro and the assistant's server
+      through dispatch;
+    dispatch's value statistics, for the values. THE SAME FAULT WAS
+      THERE, and the review had not looked: its table is built the
+      same way, and a value called _x was a coordinate;
+    build_cells, which is the Python door's way in, for the two names
+      IT writes into its copy of the table, _E and _N - as a group, a
+      value, the population, a label or a coordinate. (_x, _y and _w
+      it must take: the bridge hands its own columns in under them.)
+  The run stops with one sentence that names the column, says what it
+  was given as, and offers a name: "a column called '_w' cannot be
+  used as a group ... 'w_' would do". Stata shows it as its own error
+  and creates no variable; R as one sentence.
+  ONLY THOSE NAMES. w_, _W, _X, ok__g, a bare _ are ordinary names
+  and give the ordinary answer: this is not a rule about underscores.
+  And the population or a coordinate may be CALLED anything, _w
+  included, in the doors that hand them over as numbers.
+  TWO RESULTS UNDER ONE NAME, the review's "repeated labels". A
+  result is named from the group and the k or radius, joined: the
+  group a at a radius of 1.5 and the group a_r1 at k = 5 are both
+  T_a_r1_5. Refused in words before anything is handed back.
+  THE LIST AND THE CODE ARE HELD TOGETHER by a test that reads
+  knn_to_rows for the working columns it writes: a new one fails
+  there until it is on the list.
+  SEEN RED: each of the four guards taken away in turn. Without the
+  first, the three lines above came back to the digit.
+  LEFT OPEN, AND WHY. (1) Generated names inside the engine, so that
+  no user name ever shares a table with an engine name and nothing
+  need be refused: it is the right design and it is a change in every
+  engine that builds such a table, the decomposition among them. A
+  refusal cannot give a wrong number, and the names are rare; this
+  waits for a reason to do it. (2) The decomposition's own columns
+  are named with brackets, "[group]", which no GIS field can be
+  called; in R, Stata or Python a column can. Not guarded here: value
+  statistics has no door there that passes names through unchanged
+  except Python's. (3) The raster folder's gx: 567.
+  Numbers that change: none. Runs that now stop: a group or a value
+  called _x, _y, _w, _E or _N, or beginning with __ok__ - runs that
+  gave a wrong number until now; and through build_cells a column
+  called _E or _N in any of its named roles.
 
 - 564 | BUILT 31 DECEMBER 2026, NOT YET RELEASED | THE R DOOR: A NAME
   ON A VECTOR COULD CHANGE THE QUESTION, AND THE DOCTOR SAID "CAN RUN"

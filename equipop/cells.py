@@ -194,6 +194,51 @@ def split_sum_name(var: str, code: int) -> str:
     return f"{var}#{int(code)}"
 
 
+#: THE NAMES THE ENGINE WRITES INTO ITS OWN WORKING TABLES (BACKLOG
+#: 565; review of 1.71.0.dev8, B1). The bridge puts the coordinates,
+#: the population and each measure's "is it known here" beside the
+#: user's columns, in ONE table, under these names; build_cells() below
+#: writes the cell midpoints as _E and _N. A user's column called by
+#: one of them was not read as the user's column: a group called _w
+#: BECAME the population, and one called _x a coordinate. Two places of
+#: ten people, group (10, 0), k = 15 gave N = (15, 15) and shares
+#: (0.667, 0.333) with the group called g, N = (10, 10) and shares
+#: (1, 1) with the same group called _w, and shares (0.5, 0.5) with it
+#: called _x. The run finished each time.
+ENGINE_COLUMNS = ("_x", "_y", "_w", "_E", "_N")
+ENGINE_PREFIXES = ("__ok__",)
+
+
+def refuse_engine_names(names, role: str,
+                        kept=ENGINE_COLUMNS,
+                        prefixes=ENGINE_PREFIXES) -> None:
+    """Stop, in words, when a column the user named would be taken for
+    one of the engine's own (see ENGINE_COLUMNS).
+
+    REFUSED, NOT WORKED AROUND. The better design is that no user name
+    ever shares a table with an engine name - generated names inside,
+    and the way back at the end. That is a change to every engine that
+    builds such a table; this is the guard that makes the wrong number
+    impossible meanwhile, in the one place all of them can call. The
+    names are unusual, so the price is small: rename one column.
+
+    `role` is what the column was given AS, in the sentence: "a group",
+    "a value", "the population".
+    """
+    for name in names or ():
+        text = str(name)
+        if text in kept or (prefixes and text.startswith(tuple(prefixes))):
+            also = (", and any name that begins with "
+                    + " or ".join(prefixes)) if prefixes else ""
+            raise ValueError(
+                f"a column called '{text}' cannot be used as {role}. "
+                "EquiPop keeps that name for a working column of its "
+                "own, and with it the run would have counted the wrong "
+                "thing and said nothing. Rename the column - "
+                f"'{text.strip('_') or 'c'}_' would do - and run again. "
+                f"The names EquiPop keeps are {', '.join(kept)}{also}.")
+
+
 def build_cells(
     df: pd.DataFrame,
     e_col: str,
@@ -240,6 +285,19 @@ def build_cells(
     binary_vars = binary_vars or []
     value_vars = value_vars or []
     sum_vars = list(sum_vars or [])
+    # BACKLOG 565. This function writes the cell midpoints into its copy
+    # of the table as _E and _N, so a column of the user's with either
+    # name would be replaced by them before it is read. (_x, _y and _w
+    # are NOT written here: the bridge hands its own coordinates and
+    # population in under those names.)
+    here = ("_E", "_N")
+    refuse_engine_names([e_col, n_col], "a coordinate", here, ())
+    refuse_engine_names(binary_vars, "a group", here, ())
+    refuse_engine_names(value_vars, "a value", here, ())
+    refuse_engine_names([c for c in (weights,) if c], "the population",
+                        here, ())
+    refuse_engine_names([c for c in (label_col,) if c], "a label",
+                        here, ())
     df = df.copy()
 
     # --- coerce to numeric; blanks become NaN ---

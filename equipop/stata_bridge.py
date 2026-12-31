@@ -528,6 +528,13 @@ def knn_to_rows(x, y, k_values=None, treat: dict | None = None,
     y = np.asarray(y, dtype=float)
     n_rows = len(x)
     treat = treat or {}
+    # BACKLOG 565. The table below holds the coordinates as _x and _y,
+    # the population as _w, the cells as _E and _N and each group's
+    # "known here" as __ok__<group> - BESIDE the groups, under the names
+    # the user gave them. A group called _w was the population from the
+    # next line on. Refused before the table exists.
+    from .cells import refuse_engine_names
+    refuse_engine_names(treat, "a group")
     w = (np.ones(n_rows) if weight is None
          else np.asarray(weight, dtype=float))
 
@@ -663,6 +670,17 @@ def knn_to_rows(x, y, k_values=None, treat: dict | None = None,
                 + [f"Dist_{k}" for k in k_values]
                 + [f"T_{v}_{k}" for v in treat for k in k_values + labs]
                 + [f"R_{v}_{k}" for v in treat for k in k_values + labs])
+    # BACKLOG 565. A result's name is the group's name and the k or
+    # radius, joined. Two different pairs can spell the same name - the
+    # group a at a radius of 1.5 and the group a_r1 at k = 5 are both
+    # T_a_r1_5 - and one would be handed back as the other.
+    twice = sorted({c for c in out_cols if out_cols.count(c) > 1})
+    if twice:
+        raise ValueError(
+            f"two different results would both be called {twice[0]}: "
+            "a group's name, joined to a k or a radius, spells the "
+            "same as another group's. Rename one of the groups and "
+            "run again.")
     if decay is not None:                    # BACKLOG 185: at k, not
         out_cols += [c for c in                      # unbounded
                      tuple(f"ND_{k}" for k in k_values + labs)
@@ -1028,6 +1046,10 @@ def dispatch(engine: str, x, y, unit_size: float = 100.0,
     if engine == "stats":
         from .analysis import run_knn_stats
         values = values or {}
+        # BACKLOG 565: the same table as knn_to_rows builds, the same
+        # names in it, and a value called _x was a coordinate.
+        from .cells import refuse_engine_names
+        refuse_engine_names(values, "a value")
         df = pd.DataFrame({"_x": x, "_y": y})
         for v, arr in values.items():
             a = np.asarray(arr, float)

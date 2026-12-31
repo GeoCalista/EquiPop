@@ -110,6 +110,13 @@ project the data yourself and give `x` and `y` in metres.
 in R, and the R door sends the values. `k`, `r` and `missing` must be
 numbers: the text `"25"` is refused, not read as 25.
 
+### Six column names EquiPop keeps
+
+A `treat` column cannot be called `_x`, `_y`, `_w`, `_E` or `_N`, or
+begin with `__ok__`. EquiPop uses those names for its own working
+columns. The run stops and says which column to rename. Your
+coordinates and your population may be called anything.
+
 ### What `treat` contains
 
 By default a `treat` column holds the **number of people** of the group

@@ -121,6 +121,13 @@ equipop [fweight=pop], x(lon) y(lat) treat(minority) k(25) project
 The run reports which projection it used and returns it in `r(epsg)`
 and `r(crs)`. If your data is already projected, leave this off.
 
+### Six variable names EquiPop keeps
+
+A variable in `treat()` cannot be called `_x`, `_y`, `_w`, `_E` or
+`_N`, or begin with `__ok__`. EquiPop uses those names for its own
+working columns. The command stops and says which variable to rename.
+Your coordinates and your population may be called anything.
+
 ### What `treat()` contains
 
 By default `treat()` holds the **number of people** of the group at
