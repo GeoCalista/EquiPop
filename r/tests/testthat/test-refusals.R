@@ -65,6 +65,25 @@ test_that("the engine's refusals arrive as one sentence in R's words", {
   expect_no_match(said, "Traceback|py_call_impl|File \"")
 })
 
+test_that("a column named like one of the engine's own is refused", {
+  need_engine()
+  # BACKLOG 565: a group called _w was read as the population, and the
+  # run finished with N = (10, 10) where the answer is (15, 15)
+  two <- data.frame(X = c(5000, 5100), Y = c(4000, 4000), pop = c(10, 10),
+                    `_w` = c(10, 0), check.names = FALSE)
+  said <- refusal_of(equipop(two, x = "X", y = "Y", pop = "pop",
+                             treat = "_w", k = 15))
+  expect_match(said, "a column called '_w' cannot be used as a group")
+  expect_match(said, "Rename the column")
+  expect_no_match(said, "Traceback|py_call_impl")
+  # the population itself may be called _w
+  names(two) <- c("X", "Y", "_w", "g")
+  out <- suppressMessages(equipop(two, x = "X", y = "Y", pop = "_w",
+                                  treat = "g", k = 15))
+  expect_equal(out$N_15, c(15, 15))
+  expect_equal(out$T_g_15, c(10, 5))
+})
+
 test_that("what the engine allows with a note is a message, not a stop", {
   need_engine()
   # a group larger than the population at its place: allowed since the
