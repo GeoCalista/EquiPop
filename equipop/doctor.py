@@ -475,6 +475,21 @@ def _hint_lines(lib: str, tag: str) -> list[str]:
     return []
 
 
+def required_libraries() -> list:
+    """[(name, state, detail, tag)] for the libraries machine 1 cannot
+    run without, in the order of REQUIRED. state is "ok" or not.
+
+    THE VERDICT AS DATA (BACKLOG 564, review of 1.71.0.dev8, R2). The
+    report below prints these and draws Stata's verdict from them. The
+    R door writes a verdict of its own, in its own words, and it drew
+    that from the door contract ALONE: with SciPy unable to load, the
+    report listed scipy as BROKEN and the R door's last line said it
+    could run. A door that writes its own verdict asks here, so that
+    there is one answer to "can machine 1 run" and not one per door.
+    """
+    return [(lib,) + tuple(_probe(lib)) for lib in REQUIRED]
+
+
 def report(ado_version: str = "",
            min_engine: str = "") -> list[str]:
     """The whole report as a list of lines, safest first.
@@ -494,8 +509,7 @@ def report(ado_version: str = "",
 
     out += ["", "REQUIRED - machine 1 cannot run without these"]
     verdict_ok = True
-    for lib in REQUIRED:
-        state, detail, tag = _probe(lib)
+    for lib, state, detail, tag in required_libraries():
         out.append(f"  {lib:<12} : {state:<7} {detail}")
         out += _hint_lines(lib, tag)
         if state != "ok":

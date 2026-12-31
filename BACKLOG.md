@@ -93,6 +93,22 @@ the wrapper is a good start", kept the native port (200) for later -
 is counts and shares. What can follow it is listed in 563 and is NOT
 in this queue: each is for John to place.*
 
+*31 December 2026, the same afternoon: a full code and release review
+of the try build 1.71.0.dev8 reached John. Eleven of its claims were
+run here and all eleven held, most to the last digit. 564 closes the
+two about the R door (R1, R2), at John's word. ITS OTHER FINDINGS ARE
+NOT ENTERED YET and are not in this queue - B1 to B3, C1, C2, D1 to
+D5, G1 to G4, M1 to M6, T1 to T3 in the review's own labels. Six of
+them were reproduced here and are older than the R door: a group
+column named _w or _x replaces the engine's own population or
+coordinate (B1); a negative count is accepted when no population is
+given (B2); the raster weight asked for as a group turns people into
+pixels, 91,254.74 to 267,632 on the project's fixtures (D1); Moran's
+I on a constant field is undefined with p = 0.001 (M3); the reference
+check passes a table with one row missing and another doubled (T1);
+and downhill travel with a strong facilitator has a cost below zero
+(M1, by reading). Each is to be entered and placed by John.*
+
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
    5 December 2026: "let us use the UN definition"), beside the total
@@ -3864,6 +3880,83 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 564 | BUILT 31 DECEMBER 2026, NOT YET RELEASED | THE R DOOR: A NAME
+  ON A VECTOR COULD CHANGE THE QUESTION, AND THE DOCTOR SAID "CAN RUN"
+  WITH A REQUIRED LIBRARY BROKEN. From the review of the try build
+  1.71.0.dev8 (its findings R1 and R2), the afternoon of the day 563
+  was merged. Both are faults of 563, not of the engine.
+  R1, THE ONE THAT MATTERS. reticulate hands a NAMED R vector or list
+  to Python as a dict, and the Python half read a dict the way Python
+  reads one: by its KEYS. So
+    k = c("7" = 15)          ran as k = 7, columns N_7, T_g_7;
+    r = c("1" = 200)         measured a radius of 1 metre;
+    missing = c("10" = 999)  blanked every 10 in the data - on the
+                             review's two places both shares became 0;
+    k = c(a = 15, a = 20)    lost one of its two values;
+    k = c(small = 15)        was refused, "this is not one: small".
+  The first three FINISH, with believable numbers. All were run here
+  in a real R before anything was changed. 563 had asked what
+  reticulate does with a vector of length one, with an integer NA and
+  with NaN, and had a test for each; it never asked about names, and
+  its tests gave k as plain numbers.
+  In R a name is a label on a value. So the R function strips names
+  from EVERY argument before it crosses - one helper, plain(), and a
+  test that reads the call and fails when an argument does not go
+  through it. And the Python half no longer relies on that line in
+  another language: a mapping where a value belongs is refused in
+  words, for every argument. The two were taken away separately and
+  together: without R's half the run stops with the sentence; without
+  both, the tests show N_7 and N_r1 again.
+  NUMBERS ARE NUMBERS. The same readers took float("25") for 25, so a
+  text, or a factor, was quietly read as a k. That leniency is what
+  made a label into a number. k, r, unit, missing and epsg take
+  numbers now, finite ones; a text is refused with the value named.
+  R2, THE DOCTOR. Its last line was drawn from the door contract
+  alone. With SciPy unable to load, the engine's own report - which
+  the R doctor prints - listed scipy as BROKEN, and the R door's
+  verdict under it said "The R door can run" and returned ok = TRUE.
+  equipop.doctor now answers "can machine 1 run" AS DATA,
+  required_libraries(), the same answer its printed report is drawn
+  from; the R doctor asks it, and names the library in its verdict.
+  (An engine from before the question could be asked is read from its
+  printed lines.) A RUN with a required library broken ended in a
+  Python traceback inside R; it ends in one sentence that names the
+  doctor. And the doctor prints the R package's build in full: a try
+  build is 1.71.0.9008, and "1.71.0" alone passed for the release.
+  R2, THE EDGES.
+    A radius reached the clash check through `:g`, six significant
+      digits: r = 100.000001 was looked for as N_r100 and refused as
+      overwriting a column it would never have written. It is handed
+      over whole now; the column's name stays equipop.labels' job, and
+      a test compares the two for awkward radii.
+    epsg = Inf escaped as OverflowError. Refused in words.
+    The help said epsg is "the number of the projected coordinate
+      system". It is a UTM zone on WGS 84 and nothing else (utm.py);
+      SWEREF 99 TM, 3006, is refused, in words, and the help and the
+      guide say which numbers are taken and what to do otherwise.
+    tests/test_r_bridge.py compared the R package's version with
+      pyproject's as two texts. In a DOWNLOADED try build they differ
+      on purpose (1.71.0.9008 beside 1.71.0.dev8+g4220cfb), so the test
+      failed exactly where a reviewer runs it. It compares through
+      bump_version.r_version() now, and was run on a stamped copy.
+  THE GUIDE. How to pin a release; that names change nothing; and that
+  R sorts a try build's 1.71.0.9008 ABOVE the release 1.71.0, so the
+  released package has to be installed again by hand after a try.
+  LEFT OPEN FROM R2, AND WHY. That a first-time user gets Python and
+  the engine fetched for them is tried by hand (563) and by no
+  automatic test: until a release with the R door is on PyPI there is
+  nothing for the fetch to find. A job for it belongs with that
+  release. And a try-build recipe "from the bundle" needs the R
+  package IN the bundle, which is on 563's list.
+  Numbers that change: none for a run given plain values. A run given
+  a NAMED vector now answers the question its values ask.
+  Runs that now stop: k, r, unit, missing or epsg given as text or as
+  a factor (they were read as numbers); a mapping in place of a value.
+  TESTED: tests/test_r_bridge.py, 63 tests; the R tests, 20 tests and
+  79 expectations in a real R. Six fixes were taken away one at a
+  time and each went red; the whole of test_r_bridge.py also passes on
+  a copy stamped as a try build.
+
 - 563 | BUILT 31 DECEMBER 2026, NOT YET RELEASED (a new door, so a
   minor release) | THE R DOOR, FIRST SLICE: COUNTS AND SHARES FROM R.
   John had been asked whether EquiPop could be had in R, and thought
@@ -3903,6 +3996,8 @@ because machine 3 stores tiles that way and says so in its manifest.
       table crosses as a pandas DataFrame and k as a list; the Python
       half takes either shape anyway.
     the engine's NaN is not R's NA. Results come back as NA.
+  (THERE WAS A FOURTH, AND THIS ENTRY MISSED IT: names. Found by
+  review the same day and closed in 564.)
   WHAT 200 FEARED, AND WHAT STANDS AGAINST IT. "A wrapper would
   inherit every Python-environment problem." Two things have changed
   that sentence's weight without removing it. reticulate, from 1.41,

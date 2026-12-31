@@ -29,6 +29,15 @@ engine come by themselves at the first run: reticulate fetches them
 once (about a minute or two, with an internet connection) and keeps
 them for later sessions.
 
+The line above takes the newest state of the repository. For work that
+must be repeatable, name the release instead, from the first release
+that has the R door:
+
+**[R]**
+```r
+remotes::install_github("GeoCalista/EquiPop", subdir = "r", ref = "v1.71.0")
+```
+
 ## 2. If anything goes wrong, ask the doctor
 
 **[R]**
@@ -90,6 +99,17 @@ out <- equipop(towns, x = "lon", y = "lat", pop = "pop", k = 1000,
 The run says which projection it used, and
 `attr(out, "equipop")$epsg` holds its number.
 
+With `project = TRUE`, `epsg` may name the UTM zone yourself. It must
+be a zone on WGS 84 (32601 to 32660 north of the equator, 32701 to
+32760 south). For another projected system, such as a national grid,
+project the data yourself and give `x` and `y` in metres.
+
+### Names on your vectors change nothing
+
+`k = c(small = 25, large = 400)` asks for 25 and 400. A name is a label
+in R, and the R door sends the values. `k`, `r` and `missing` must be
+numbers: the text `"25"` is refused, not read as 25.
+
 ### What `treat` contains
 
 By default a `treat` column holds the **number of people** of the group
@@ -143,6 +163,12 @@ Sys.setenv(RETICULATE_PYTHON = "the path the last line printed")
 library(equipop)
 equipop_doctor()
 ```
+
+The doctor prints the build of the R package in full. A try build is
+numbered like `1.71.0.9008`, which R sorts **above** the release
+`1.71.0`. So after trying one, install the released R package again
+yourself, with the line of section 1: R will not replace a try build
+with a release on its own.
 
 ## 5. Not in the R door yet
 

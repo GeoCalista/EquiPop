@@ -240,12 +240,16 @@ def test_the_r_package_carries_the_engines_version():
                         _read("pyproject.toml"), re.M).group(1)
     stated = re.search(r"^Version:\s*(\S+)$", _read("r", "DESCRIPTION"),
                        re.M).group(1)
-    assert stated == version
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     try:
         import bump_version
     finally:
         sys.path.pop(0)
+    # THROUGH THE TOOL'S OWN CONVERSION (BACKLOG 564, review of
+    # 1.71.0.dev8). In a downloaded try build pyproject says
+    # 1.71.0.dev8+g4220cfb and the R package 1.71.0.9008, on purpose;
+    # comparing the two texts failed there and passed in a checkout.
+    assert stated == bump_version.r_version(version)
     assert any(e[0] == "r/DESCRIPTION" for e in bump_version.DECLARATIONS)
 
 
@@ -324,6 +328,21 @@ FRAME = pd.DataFrame({"X": [0.0, 100.0, 200.0, 300.0],
     (dict(k=[25], treat=["nobody"]), "Not in the data: nobody."),
     (dict(k=[25], pop="people"), "Not in the data: people."),
     (dict(k=[25], treat=[7]), "treat is one or more column names"),
+    # BACKLOG 564: numbers are numbers. A text that LOOKS like one is
+    # refused, not read - a door that reads text as a number is how a
+    # label became a k.
+    (dict(k=["25"]), "This is not one: 25"),
+    (dict(k="25"), "This is not one: 25"),
+    (dict(r=["200"]), "radius in metres"),
+    (dict(k=[25], unit="250"), "unit is the cell size"),
+    (dict(k=[25], missing=["-99"]), "This is not one: -99"),
+    (dict(k=[25], project=True, epsg="32633"), "epsg is the number"),
+    # ... and a number that is not finite is not a number of anything
+    (dict(k=[float("inf")]), "whole numbers above 0"),
+    (dict(k=[25], unit=float("nan")), "unit is the cell size"),
+    (dict(k=[25], project=True, epsg=float("inf")), "epsg is the number"),
+    (dict(k=[25], project=True, epsg=float("nan")), "epsg is the number"),
+    (dict(k=[25], missing=[float("inf")]), "missing is one or more"),
 ])
 def test_what_cannot_be_a_run_is_a_sentence_in_rs_words(kw, words):
     ans = RB.counts(FRAME, x="X", y="Y", **kw)
@@ -367,6 +386,127 @@ def test_an_argument_not_in_the_r_door_yet_has_a_sentence():
         said = RB.not_yet(name)
         assert said.startswith(f"{name} is not in the R door yet.")
         assert "Stata" in said
+
+
+# ------------------------------------- BACKLOG 564: names never cross
+@pytest.mark.parametrize("name, value", [
+    ("k", {"7": 15}), ("r", {"1": 200}), ("missing", {"10": 999}),
+    ("treat", {"group": "minority"}), ("x", {"east": "X"}),
+    ("pop", {"people": "pop"}), ("unit", {"cell": 100}),
+    ("epsg", {"zone": 32633}), ("existing", {"N_25": "N_25"}),
+])
+def test_a_mapping_where_a_value_belongs_is_refused(name, value):
+    """Review of 1.71.0.dev8, R1. reticulate hands a NAMED R vector
+    over as a dict, and the readers took a dict's KEYS: k = c("7" =
+    15) ran as k = 7, and missing = c("10" = 999) blanked every 10.
+    The R function strips names now; this is the other half, so that
+    one forgotten line in R is a sentence here and not a wrong run."""
+    kw = dict(x="X", y="Y", pop="pop", k=[25])
+    kw[name] = value
+    ans = RB.counts(FRAME, **kw)
+    assert ans["ok"] is False
+    assert f"{name} arrived with names attached" in ans["refusal"]
+
+
+def test_every_argument_crosses_without_its_names():
+    """The R half of the same promise, read as text: every argument
+    handed to the Python half goes through plain(), which strips
+    names. A new argument cannot be added without it."""
+    src = _read("r", "R", "equipop.R")
+    assert "plain <- function(value) if (is.null(value)) NULL else " \
+           "unname(value)" in src
+    call = re.search(r"answer <- bridge\(\)\$counts\(\n(.*?)\)\n\n", src,
+                     re.S).group(1)
+    sent = dict(re.findall(r"^\s+(\w+) = (.+?),?$", call, re.M))
+    python = list(inspect.signature(RB.counts).parameters)
+    assert sorted(sent) == sorted(python)
+    for name in python:
+        if name != "frame":
+            assert "plain(" in sent[name], f"{name} crosses with its names"
+
+
+def test_a_radius_is_looked_for_under_the_name_it_will_be_written_as():
+    """R2. The clash check asked for radii through `:g`, six
+    significant digits, so r = 100.000001 was looked for as N_r100
+    and refused as overwriting a column it would never have written."""
+    from equipop.labels import radius_suffix
+    there = list(FRAME.columns) + ["N_r100"]
+    ans = RB.counts(FRAME, x="X", y="Y", pop="pop", r=[100.000001],
+                    existing=there)
+    assert ans["ok"], ans.get("refusal")
+    assert list(ans["columns"].columns) == ["N_r100_000001"]
+    # the true clash is still caught, and before the run
+    no = RB.counts(FRAME, x="X", y="Y", pop="pop", r=[100.000001],
+                   existing=there + ["N_r100_000001"])
+    assert not no["ok"] and "already has N_r100_000001" in no["refusal"]
+    for radius in (100.5, 1234567.25, 0.25):
+        name = "N_" + radius_suffix(radius)
+        ans = RB.counts(FRAME, x="X", y="Y", pop="pop", r=[radius])
+        assert list(ans["columns"].columns) == [name]
+        no = RB.counts(FRAME, x="X", y="Y", pop="pop", r=[radius],
+                       existing=[name])
+        assert not no["ok"] and f"already has {name}" in no["refusal"]
+
+
+def test_a_projection_that_is_not_a_utm_zone_is_refused_in_words():
+    """R2. project = TRUE projects to a UTM zone on WGS 84 and to
+    nothing else; the help said 'a projected coordinate system'."""
+    lonlat = pd.DataFrame({"X": [17.6, 17.7], "Y": [59.8, 59.9]})
+    ans = RB.counts(lonlat, x="X", y="Y", k=[1], project=True, epsg=3006)
+    assert ans["ok"] is False
+    assert "EPSG:3006 is not a WGS84 UTM zone" in ans["refusal"]
+    assert "Traceback" not in ans["refusal"]
+    help_text = _read("r", "R", "equipop.R")
+    assert "32601 to 32660 north" in help_text
+    assert "32701 to 32760 south" in help_text
+
+
+def test_a_library_that_will_not_load_is_a_sentence(tmp_path):
+    """R2. With SciPy unable to load, a run ended in a Python
+    traceback inside R. It is the doctor's subject, so the run says
+    so and names the doctor."""
+    (tmp_path / "scipy").mkdir()
+    (tmp_path / "scipy" / "__init__.py").write_text(
+        'raise ImportError("masked for a test")\n', encoding="utf-8")
+    code = ("import pandas as pd\n"
+            "from equipop import r_bridge as RB\n"
+            "a = RB.counts(pd.DataFrame({'X': [0., 100.], 'Y': [0., 0.]}),"
+            " x='X', y='Y', k=[1])\n"
+            "print(a['ok']); print(a.get('refusal'))\n")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(tmp_path), ROOT] + ([env["PYTHONPATH"]]
+                                 if env.get("PYTHONPATH") else []))
+    out = subprocess.run([sys.executable, "-c", code], cwd=str(tmp_path),
+                         env=env, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr[-600:]
+    first, rest = out.stdout.split("\n", 1)
+    assert first == "False"
+    assert "cannot load a library it needs" in rest
+    assert "equipop_doctor()" in rest
+
+
+def test_the_doctor_answers_can_machine_1_run_as_data(monkeypatch):
+    """R2. The R door writes its own verdict, and drew it from the
+    door contract alone: SciPy BROKEN in the report, 'The R door can
+    run' on the last line. One answer now, asked for by both."""
+    from equipop import doctor
+    got = doctor.required_libraries()
+    assert [g[0] for g in got] == list(doctor.REQUIRED)
+    assert all(g[1] == "ok" for g in got), got
+
+    real = doctor._probe
+    monkeypatch.setattr(doctor, "_probe", lambda name: (
+        ("BROKEN", "masked for a test", "") if name == "scipy"
+        else real(name)))
+    assert [(g[0], g[1]) for g in doctor.required_libraries()] == [
+        ("numpy", "ok"), ("pandas", "ok"), ("scipy", "BROKEN")]
+    # the printed report draws its verdict from the same answer
+    assert not any("machine 1 can run" in ln for ln in doctor.report())
+    # and the R doctor asks it
+    asked = _read("r", "R", "doctor.R")
+    assert 'import("equipop.doctor")$required_libraries()' in asked
+    assert "ok <- fits && length(unloadable) == 0L" in asked
 
 
 # ------------------------------------------------------ what comes back

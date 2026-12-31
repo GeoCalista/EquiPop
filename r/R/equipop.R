@@ -41,7 +41,9 @@
 #'   unless `project = TRUE`.
 #' @param treat The names of the group columns, in quotes, such as
 #'   `c("minority", "old")`. Left out, only `N_` and `Dist_` are made.
-#' @param k Numbers of people, such as `c(25, 100)`.
+#' @param k Numbers of people, such as `c(25, 100)`. Names on the
+#'   vector are ignored, here and in every other argument: `c(small =
+#'   25)` asks for 25.
 #' @param r Radii in metres, such as `c(500, 1000)`. Give `k`, `r` or
 #'   both.
 #' @param pop The name of the column with the number of people each row
@@ -50,8 +52,11 @@
 #' @param project `TRUE` when `x` and `y` are longitude and latitude in
 #'   degrees: they are projected to UTM metres for the run, and the run
 #'   says which projection it used.
-#' @param epsg With `project = TRUE`, the number of the projected
-#'   coordinate system to use in place of the one EquiPop picks.
+#' @param epsg With `project = TRUE`, the number of the UTM zone to use
+#'   in place of the one EquiPop picks. It must be a zone on WGS 84:
+#'   32601 to 32660 north of the equator, 32701 to 32760 south. Another
+#'   projected system, such as a national grid, is refused: project the
+#'   data yourself and give `x` and `y` in metres.
 #' @param treatmode `"counts"`: a `treat` column holds the number of
 #'   people of the group at the row (the default). `"flags"`: it holds 0
 #'   or 1, a share of the row's population.
@@ -156,12 +161,28 @@ equipop <- function(data, x, y, treat = NULL, k = NULL, r = NULL,
   send <- structure(send, class = "data.frame",
                     row.names = .set_row_names(nrow(data)))
 
+  # NAMES ARE STRIPPED BEFORE ANYTHING CROSSES (BACKLOG 564). reticulate
+  # turns a named R vector or list into a Python dict, and a dict is
+  # read by its keys: k = c("7" = 15) asked for the 7 nearest people.
+  # In R a name is a label on a value, so the values are what is sent.
+  # Every argument goes through plain(); tests/test_r_bridge.py reads
+  # this call and fails when one does not.
+  plain <- function(value) if (is.null(value)) NULL else unname(value)
   answer <- bridge()$counts(
-    frame = send, x = x, y = y, treat = as.list(treat),
-    k = as.list(k), r = as.list(r), pop = pop, unit = unit,
-    project = project, epsg = epsg, treatmode = treatmode,
-    missing = as.list(missing), replace = replace,
-    existing = as.list(names(data)))
+    frame = send,
+    x = plain(x),
+    y = plain(y),
+    treat = as.list(plain(treat)),
+    k = as.list(plain(k)),
+    r = as.list(plain(r)),
+    pop = plain(pop),
+    unit = plain(unit),
+    project = plain(project),
+    epsg = plain(epsg),
+    treatmode = plain(treatmode),
+    missing = as.list(plain(missing)),
+    replace = plain(replace),
+    existing = as.list(plain(names(data))))
 
   say(answer$messages)
   if (!isTRUE(answer$ok)) {
