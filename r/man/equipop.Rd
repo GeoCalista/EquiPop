@@ -31,7 +31,8 @@ unless \code{project = TRUE}.}
 \item{treat}{The names of the group columns, in quotes, such as
 \code{c("minority", "old")}. Left out, only \code{N_} and \code{Dist_} are made.}
 
-\item{k}{Numbers of people, such as \code{c(25, 100)}.}
+\item{k}{Numbers of people, such as \code{c(25, 100)}. Names on the
+vector are ignored, here and in every other argument: \code{c(small = 25)} asks for 25.}
 
 \item{r}{Radii in metres, such as \code{c(500, 1000)}. Give \code{k}, \code{r} or
 both.}
@@ -45,8 +46,11 @@ stands for. Left out, every row is one person.}
 degrees: they are projected to UTM metres for the run, and the run
 says which projection it used.}
 
-\item{epsg}{With \code{project = TRUE}, the number of the projected
-coordinate system to use in place of the one EquiPop picks.}
+\item{epsg}{With \code{project = TRUE}, the number of the UTM zone to use
+in place of the one EquiPop picks. It must be a zone on WGS 84:
+32601 to 32660 north of the equator, 32701 to 32760 south. Another
+projected system, such as a national grid, is refused: project the
+data yourself and give \code{x} and \code{y} in metres.}
 
 \item{treatmode}{\code{"counts"}: a \code{treat} column holds the number of
 people of the group at the row (the default). \code{"flags"}: it holds 0

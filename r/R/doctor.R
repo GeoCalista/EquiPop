@@ -26,7 +26,9 @@ equipop_doctor <- function() {
   line("R")
   line("  R            : ", R.version.string)
   line("  system       : ", R.version$platform)
-  line("  this package : ", floor)
+  # the build in full: a try build's R package is 1.71.0.9008, and
+  # "1.71.0" alone would pass for the release
+  line("  this package : ", as.character(utils::packageVersion("equipop")))
   line("  reticulate   : ", as.character(utils::packageVersion("reticulate")))
 
   chosen <- Sys.getenv("RETICULATE_PYTHON", unset = "")
@@ -99,7 +101,32 @@ equipop_doctor <- function() {
       as.integer(reticulate::import("equipop.r_bridge")$CONTRACT),
       error = function(e) NA_integer_)
   }
-  ok <- !is.na(contract) && contract == .eqp_contract
+  fits <- !is.na(contract) && contract == .eqp_contract
+
+  # CAN MACHINE 1 RUN? The engine answers, as data (BACKLOG 564). The
+  # verdict below is the R door's own, and it used to be drawn from the
+  # contract alone: with SciPy unable to load, the report above listed
+  # scipy as BROKEN and the last line said the door could run.
+  unloadable <- character()
+  if (fits) {
+    libraries <- tryCatch(
+      reticulate::import("equipop.doctor")$required_libraries(),
+      error = function(e) NULL)
+    if (is.null(libraries)) {
+      # an engine from before the question could be asked: its report,
+      # which is printed above, still says ok or not for each library
+      wanted <- grep("^  (numpy|pandas|scipy) +: ", report, value = TRUE)
+      unloadable <- sub("^  (\\w+) .*$", "\\1",
+                        wanted[!grepl("^  \\w+ +: ok ", wanted)])
+    } else {
+      for (entry in libraries) {
+        if (!identical(as.character(entry[[2]]), "ok")) {
+          unloadable <- c(unloadable, as.character(entry[[1]]))
+        }
+      }
+    }
+  }
+  ok <- fits && length(unloadable) == 0L
 
   # The line that puts an engine into THIS Python, with its path filled
   # in: pip run by that very Python cannot land anywhere else.
@@ -119,6 +146,12 @@ equipop_doctor <- function() {
     line("  The R door can run: engine ", version, ", door contract ",
          contract, ".")
     line('  Next: ?equipop, or equipop(data, x = "X", y = "Y", k = 25).')
+  } else if (fits) {
+    line("  The R door cannot run: this Python cannot load ",
+         paste(unloadable, collapse = " and "),
+         ", and the engine needs ",
+         if (length(unloadable) == 1L) "it" else "them", ".")
+    line("  The lines under REQUIRED, above, say what is wrong and what to do.")
   } else if (is.null(version)) {
     line("  The R door cannot run: this Python has no EquiPop engine.")
     if (!is.null(install)) {

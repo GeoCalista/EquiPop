@@ -21,6 +21,15 @@ names, every one already a double. R makes them doubles BEFORE they
 cross, because reticulate hands an integer column's NA over as
 -2147483648, which is a number, and a number is counted.
 
+NAMES NEVER CROSS (BACKLOG 564, review of 1.71.0.dev8, R1).
+reticulate turns a NAMED R vector or list into a Python dict, and a
+dict is read by its keys: k = c("7" = 15) asked for the 7 nearest
+people, and missing = c("10" = 999) blanked every 10 in the data. The
+R function strips names from every argument before it crosses. And
+because that is one line in another language, this file does not rely
+on it: a mapping where values belong is refused in words, and k, r and
+missing take NUMBERS - a text "25" is not quietly read as 25.
+
 WHAT GOES BACK. A dict, and never an exception for something the user
 can put right: {"ok": False, "refusal": sentence} is a refusal, and R
 stops with that sentence alone. A Python traceback in an R console
@@ -46,6 +55,7 @@ from __future__ import annotations
 import contextlib
 import io
 import math
+from collections.abc import Mapping
 
 #: The shape of what crosses between R and Python. The R package
 #: states the contract it was written for and refuses when the two
@@ -72,6 +82,16 @@ def not_yet(name: str) -> str:
 
 
 # ------------------------------------------------------------ readers
+def _no_names(**given) -> None:
+    """Refuse a mapping where a value belongs. See NAMES NEVER CROSS."""
+    for name, value in given.items():
+        if isinstance(value, Mapping):
+            raise Refusal(
+                f"{name} arrived with names attached, and a name is "
+                "not a value: the run would have read the names. Give "
+                f"{name} without names, as unname() makes it.")
+
+
 def _one_name(value, what: str) -> str:
     if isinstance(value, (list, tuple)) and len(value) == 1:
         value = value[0]
@@ -97,11 +117,26 @@ def _names(value) -> list:
 
 
 def _numbers(value) -> list:
+    """One value or several, as a list. A text is ONE value, not its
+    letters - and then not a number, which its reader says."""
     if value is None:
         return []
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        value = [value]
+    if isinstance(value, (int, float, str)):
+        return [value]
     return list(value)
+
+
+def _number(v):
+    """v as a float, or None when it is not a finite NUMBER. Text is
+    not a number here, even "25": the R function sends numbers, and a
+    door that reads text as a number is how a label became a k."""
+    if isinstance(v, (bool, str, bytes)) or v is None:
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return f if math.isfinite(f) else None
 
 
 def _people(k) -> list:
@@ -109,12 +144,8 @@ def _people(k) -> list:
     is refused rather than rounded - the rule of doors.numbers.to_int."""
     out = []
     for v in _numbers(k):
-        try:
-            f = float(v)
-        except (TypeError, ValueError):
-            f = float("nan")
-        if isinstance(v, bool) or not math.isfinite(f) or f <= 0 \
-                or f != int(f):
+        f = _number(v)
+        if f is None or f <= 0 or f != int(f):
             raise Refusal(
                 "k is a number of people, so whole numbers above 0, "
                 f"such as k = c(25, 100). This is not one: {v}.")
@@ -125,11 +156,8 @@ def _people(k) -> list:
 def _metres(r) -> list:
     out = []
     for v in _numbers(r):
-        try:
-            f = float(v)
-        except (TypeError, ValueError):
-            f = float("nan")
-        if isinstance(v, bool) or not math.isfinite(f) or f <= 0:
+        f = _number(v)
+        if f is None or f <= 0:
             raise Refusal("r is a radius in metres, so numbers above 0, "
                           f"such as r = c(500, 1000). This is not one: "
                           f"{v}.")
@@ -145,18 +173,20 @@ def _cell(unit):
         return 100.0, False
     if isinstance(unit, (list, tuple)) and len(unit) == 1:
         unit = unit[0]
-    try:
-        f = float(unit)
-    except (TypeError, ValueError):
-        f = float("nan")
-    if isinstance(unit, bool) or not math.isfinite(f) or f <= 0:
+    f = _number(unit)
+    if f is None or f <= 0:
         raise Refusal("unit is the cell size in metres and must be one "
                       "number above 0, such as unit = 250.")
     return f, True
 
 
-def _fmt(v) -> str:
-    return f"{v:g}"
+def _exactly(v: float) -> str:
+    """A radius as text that reads back as the SAME number. `:g` keeps
+    six significant digits, so 100.000001 was looked for as N_r100 and
+    refused as a clash with a column it would never have written
+    (BACKLOG 564, R2). The column's own name is equipop.labels' job;
+    this only hands the number over whole."""
+    return repr(float(v))
 
 
 # ---------------------------------------------------- counts and shares
@@ -182,11 +212,22 @@ def counts(frame, *, x, y, treat=None, k=None, r=None, pop=None,
                        replace=replace, existing=existing)
     except Refusal as no:
         return {"ok": False, "refusal": str(no), "messages": said}
+    except ImportError as broken:
+        # numpy, pandas or scipy will not load in this Python. That is
+        # the doctor's subject, and it is not a fault in EquiPop: a
+        # sentence that names the way to find out, not a traceback.
+        return {"ok": False, "messages": said, "refusal": (
+            "the EquiPop engine cannot load a library it needs in this "
+            f"Python ({str(broken).splitlines()[0]}). Run "
+            "equipop_doctor(): it says which one and what to do.")}
 
 
 def _counts(frame, said, *, x, y, treat, k, r, pop, unit, project,
             epsg, treatmode, missing, replace, existing) -> dict:
     # ---- the arguments, before any library is touched ------------
+    _no_names(x=x, y=y, treat=treat, k=k, r=r, pop=pop, unit=unit,
+              project=project, epsg=epsg, treatmode=treatmode,
+              missing=missing, replace=replace, existing=existing)
     x = _one_name(x, "x")
     y = _one_name(y, "y")
     treats = _names(treat)
@@ -206,13 +247,10 @@ def _counts(frame, said, *, x, y, treat, k, r, pop, unit, project,
         if not project:
             raise Refusal("epsg says which projection to use, so it "
                           "needs project = TRUE as well.")
-        try:
-            code = float(epsg)
-            if isinstance(epsg, bool) or code != int(code) or code <= 0:
-                raise ValueError
-        except (TypeError, ValueError):
-            raise Refusal("epsg is the number of a projected coordinate "
-                          "system, such as epsg = 32633.")
+        code = _number(epsg)
+        if code is None or code != int(code) or code <= 0:
+            raise Refusal("epsg is the number of a UTM zone on WGS 84, "
+                          "such as epsg = 32633.")
         epsg = int(code)
     if isinstance(treatmode, (list, tuple)) and len(treatmode) == 1:
         treatmode = treatmode[0]
@@ -224,12 +262,13 @@ def _counts(frame, said, *, x, y, treat, k, r, pop, unit, project,
             "the row's population.")
     codes = []
     for v in _numbers(missing):
-        try:
-            codes.append(float(v))
-        except (TypeError, ValueError):
+        f = _number(v)
+        if f is None:
             raise Refusal("missing is one or more numbers that stand "
                           "for 'not known' in your data, such as "
-                          "missing = c(-99, -666666666).")
+                          f"missing = c(-99, -666666666). This is not "
+                          f"one: {v}.")
+        codes.append(f)
 
     have = [str(c) for c in frame.columns]
     absent = [n for n in [x, y] + ([pop] if pop else []) + treats
@@ -244,7 +283,7 @@ def _counts(frame, said, *, x, y, treat, k, r, pop, unit, project,
     from .doors.fields import predict_result_fields
     promised = predict_result_fields(
         "counts", " ".join(str(v) for v in ks),
-        " ".join(_fmt(v) for v in rs), "", treats, [], [],
+        " ".join(_exactly(v) for v in rs), "", treats, [], [],
         decaying=False, efforting=False)
     there = set(str(c) for c in (existing or []))
     clash = [n for n in promised if n in there]
