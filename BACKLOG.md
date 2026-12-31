@@ -85,6 +85,14 @@ you see it fit", and it was built the same day. Two of Marina's
 reports are open on GitHub and are not in this queue: INSTALL.md and
 the packaging (64), and coordinates Stata holds as float (65).*
 
+*31 December 2026: the R door (563) was started ahead of this queue at
+John's word. Asked whether EquiPop could be had in R by calling the
+Python from R, he wrote "one code 5 doors is the right way ... I think
+the wrapper is a good start", kept the native port (200) for later -
+"Lets keep the native port" - and then "Please start". The first slice
+is counts and shares. What can follow it is listed in 563 and is NOT
+in this queue: each is for John to place.*
+
 1. **Old-age dependency as a named index in machine 4** (546) - people
    aged 65 and over per person aged 15-64, the UN's definition (John,
    5 December 2026: "let us use the UN definition"), beside the total
@@ -899,6 +907,17 @@ because machine 3 stores tiles that way and says so in its manifest.
   CRAN is its own Kit Baum with its own weeks; remotes::
   install_github() works the day it is pushed, exactly like
   net install.
+  31 DECEMBER 2026, JOHN ON THE ROUTE. Asked again, by people who
+  have R and do not know Python, he chose the wrapper as the door
+  for R - "one code 5 doors is the right way" - and it is built as
+  563. And: "Lets keep the native port". So this entry stays OPEN and
+  SCOPED, for the setting it was argued from: a computer where Python
+  cannot be installed. (Not SCB's MONA: John, the same day, "we
+  already have the py version on SCB.se MONA system so I assume they
+  can call from within".) What changes for this entry is its judge:
+  the wrapper runs the engine from R, so a native port can be checked
+  IN R, the same data frame through both, column by column - beside
+  the stored reference, which 563 already reproduces from R.
 
 - ~~193~~ | DONE v1.40.5 | THE FIELD PASS NOW ENFORCES ITS
   INVARIANTS. Every stated property is a check with an [ok]/[FAIL]
@@ -3844,6 +3863,125 @@ because machine 3 stores tiles that way and says so in its manifest.
   the suite would pass. That is the guard written after inventory.py
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
+
+- 563 | BUILT 31 DECEMBER 2026, NOT YET RELEASED (a new door, so a
+  minor release) | THE R DOOR, FIRST SLICE: COUNTS AND SHARES FROM R.
+  John had been asked whether EquiPop could be had in R, and thought
+  the easiest way was to call the Python from R. 200 had argued the
+  other way ("NATIVE R, NOT reticulate"). Both were put to him, and
+  he ruled: "I agree - one code 5 doors is the
+  right way - those asking have r on their computers and don't know
+  python well so I think the wrapper is a good start". The native
+  port is kept (200).
+  WHAT IT IS. An R package in r/: equipop(data, x, y, treat, k, r,
+  pop, unit, project, epsg, treatmode, missing, replace) and
+  equipop_doctor(). A data frame in, the same data frame out with the
+  new columns, the engine's sentences as R messages, the run note in
+  attr(out, "equipop"). It is THE STATA COMMAND UNDER ANOTHER ROOF,
+  on purpose: the same argument names (John, 28 December: the Stata
+  names "are named well and should not change"), the same defaults,
+  the same result columns in the same order.
+  EVERYTHING THE DOOR DECIDES IS IN PYTHON, in equipop/r_bridge.py:
+  which arguments exist, what is refused and in which words, the
+  order of the steps. The R files move a data frame over and print
+  what comes back. That is house rule 6 taken at its word, and it has
+  a price worth paying: the door's logic is guarded by pytest on
+  every machine with no R installed, and the R half is small enough
+  to read in one sitting (four files, some 450 lines with the help
+  text). A refusal
+  comes back as DATA - {"ok": False, "refusal": sentence} - and R
+  stops with the sentence alone; a Python traceback in an R console
+  names arguments nobody typed.
+  THE THREE TRAPS OF THE CROSSING, each found by asking what
+  reticulate does with it, each with a test that was seen red when
+  its protection was taken away:
+    an integer column's NA arrives in Python as -2147483648, a
+      number, and would be counted. R makes every column a double
+      before it crosses.
+    a vector of length one arrives as a single number, so a one-row
+      table or a single k is not a table or a list any more. The
+      table crosses as a pandas DataFrame and k as a list; the Python
+      half takes either shape anyway.
+    the engine's NaN is not R's NA. Results come back as NA.
+  WHAT 200 FEARED, AND WHAT STANDS AGAINST IT. "A wrapper would
+  inherit every Python-environment problem." Two things have changed
+  that sentence's weight without removing it. reticulate, from 1.41,
+  fetches a Python with the declared packages by itself: the R
+  package declares `equipop>=its own version` at load, and a user
+  with no Python gets one at the first run. Tried here from nothing:
+  R, the package, no Python chosen - reticulate fetched Python 3.12
+  and the engine from PyPI and the doctor reported on them. (PyPI's
+  engine is 1.70.0, from before this door, and the doctor said so:
+  until the release that carries 563 the engine comes from the same
+  copy as the R package, as r/README.md describes.) And
+  equipop_doctor() DETECTS AND INSTRUCTS, the Pro half of 128: which
+  Python, who chose it (the user, reticulate from what it found, or
+  reticulate by fetching), the engine's own report from
+  equipop.doctor, and a verdict that ends in the line to type - pip
+  run BY THAT PYTHON, path filled in, so it cannot land elsewhere.
+  THE HALVES CAN BE UPGRADED SEPARATELY, so the door states a
+  contract (CONTRACT = 1 in r_bridge.py, .eqp_contract in r/R/zzz.R;
+  a test reads both) and refuses in words when they differ - the rule
+  of equipop.doors.require. An engine with no R door at all is told
+  from one that is merely absent.
+  JUDGED THREE WAYS.
+    AGAINST STATA: tests/test_r_bridge.py runs the Stata command
+      through its stand-in and the Python half on the same data, four
+      times - individuals with two groups, two k and a radius;
+      weighted rows with a 0/1 marker; declared missing codes;
+      degrees projected - and compares every column to twelve digits.
+    AGAINST THE REFERENCE: the Gridby town, key 'proportional', from
+      Python and again from R. Every counts column agrees on all 2,360
+      rows. The five columns of value statistics are NAMED as missing
+      in both tests, so the half of the reference this door does not
+      answer yet is declared and cannot hide; when tool 2 arrives the
+      tests ask for report["ok"].
+    BY HAND: two places of ten people, k = 15. Each takes its own ten
+      and five of the other's: N 15 and 15, T 10 and 5.
+  A NEW STATA OPTION CANNOT ARRIVE UNNOTICED. A test reads the syntax
+  statement of equipop.ado: every option is an R argument or is named
+  in NOT_YET, and R refuses a NOT_YET name BY NAME (house rule 4),
+  never with R's own "unused argument". A second test reads the R
+  function's arguments and its help page against the Python half's.
+  IN A REAL R. A job of its own in tests.yml, "R door", on Linux and
+  Windows: R's own package check with the tests in r/tests, against
+  the engine OF THE SAME COMMIT, never PyPI's. Without an engine the
+  R tests skip, and a skip on CI would be a green tick that tested
+  nothing, so there EQUIPOP_R_MUST_RUN=1 makes it a failure. The job
+  does not block a merge until an owner adds it to the ruleset.
+  TWO SMALL CHANGES IN THE ENGINE, AND NO NUMBER MOVES.
+  stata_bridge.degrees_warning() takes the words of the door that
+  prints it ("x and y", "project = TRUE"); left out they are Stata's,
+  as before, and a test pins both. unitsize.advise_on_run() has words
+  for door "r".
+  THE VERSION. r/DESCRIPTION carries the release number and
+  tools/bump_version.py stamps it. A try build's name
+  (1.71.0.dev7+g3fa21c9) is not a version to R, which reads numbers
+  and dots; bump_version.r_version() writes 1.71.0.9007.
+  THE MAINTAINER'S ADDRESS. R will not install a package whose
+  DESCRIPTION names no maintainer with an e-mail address - not check,
+  INSTALL. Asked which, John chose the one pyproject.toml already
+  shows. A test compares the two files, so one cannot change alone.
+  NOT IN THIS SLICE, each a branch of its own when John places it:
+    decay(), halflife(), halflifevar(), bins(), calibration();
+    selfpot(), selfpotname(), overshoot(), originrule() - until then
+      the engine's defaults are PASSED BY VALUE and the run note
+      states them (99, 293);
+    prefix(); [if] and [in]; `equipop unit`;
+    value statistics, friction, slope, access (equipop_run);
+    an sf object's own geometry as the coordinates;
+    the R help pages GENERATED from equipop/doors/help.py, as the
+      .sthlp files are - today they are written by hand in the
+      comments of r/R/equipop.R, which is a second copy of the
+      wording and will drift;
+    the shared refusals that spell an option Stata's way -
+      "missing(-5)", "treatmode(flags)" - reach R as they are. The
+      names are the same in R, only the brackets are not;
+    the R package among the release's files, and CRAN ("its own Kit
+      Baum", 200).
+  Numbers that change: none. Runs that now stop: none.
+  (562 is not a gap by mistake: it is held by the CLAUDE.md branch of
+  another session, not yet pushed.)
 
 - 561 | BUILT 25 DECEMBER 2026, NOT YET RELEASED (for 1.70.1) | QGIS:
   FROM THE DIALOG, THE SHAPEFILE CHECK SEES THE SHAPEFILE. Found while

@@ -1,0 +1,29 @@
+Package: equipop
+Type: Package
+Title: Bespoke Neighbourhoods of the k Nearest People
+Version: 1.70.0
+Authors@R: person("John", "Östh", role = c("aut", "cre", "cph"),
+    email = "johnosth@oslomet.no")
+Description: The R door of 'EquiPop'. For every row of a data frame it
+    measures the neighbourhood of the k nearest people, or of the people
+    within a radius, and writes what that neighbourhood holds back as new
+    columns: how many people, how far it reaches, and the number and the
+    share of each group. The numbers are computed by the 'EquiPop' engine,
+    a 'Python' package that the 'reticulate' package fetches and runs;
+    this package moves the data in and the results out.
+License: MIT + file LICENSE
+URL: https://github.com/GeoCalista/EquiPop
+BugReports: https://github.com/GeoCalista/EquiPop/issues
+Encoding: UTF-8
+Depends:
+    R (>= 4.0)
+Imports:
+    reticulate (>= 1.41.0),
+    utils
+Suggests:
+    testthat (>= 3.0.0)
+SystemRequirements: Python (>= 3.11) with the 'equipop' package. When no
+    Python has been chosen, 'reticulate' fetches both at the first run.
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1

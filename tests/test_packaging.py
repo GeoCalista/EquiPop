@@ -1301,7 +1301,9 @@ def test_the_version_bump_survives_a_round_trip(tmp_path):
                 "stata/equipop.pkg", "stata/equipop.ado",
                 "CITATION.cff", "equipop_test_pass.do", "INSTALL.md",
                 # v1.61.4: the two older commands' banners
-                "stata/equipop_knn.ado", "stata/equipop_run.ado"]
+                "stata/equipop_knn.ado", "stata/equipop_run.ado",
+                # BACKLOG 563: the R package
+                "r/DESCRIPTION"]
     for rel in declared:
         src = os.path.join(ROOT, rel)
         dst = tmp_path / rel

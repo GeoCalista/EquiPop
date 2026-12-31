@@ -8,7 +8,7 @@ Read this first, then [RULINGS.md](RULINGS.md), the method decisions you must no
 
 ## 1. How the code is laid out
 
-EquiPop is **one engine with four doors**. A number is computed once, in the engine; each door only collects the question in its own program and shows the answer.
+EquiPop is **one engine with five doors**: QGIS, ArcGIS Pro, Stata, an AI assistant (MCP) and R. A number is computed once, in the engine; each door only collects the question in its own program and shows the answer.
 
 | Folder | What it is |
 |---|---|
@@ -18,6 +18,9 @@ EquiPop is **one engine with four doors**. A number is computed once, in the eng
 | `qgis/equipop_qgis/` | The QGIS plugin (QGIS 3.38 to 4.x). |
 | `arcgis/EquiPop.pyt` | The ArcGIS Pro toolbox. |
 | `stata/` | The Stata commands. The `.sthlp` help files are **generated**: edit `tools/make_sthlp.py`, never the `.sthlp`. |
+| `equipop/mcp/` | The MCP server: the door an AI assistant uses (since 1.68.0). |
+| `r/` | The R package (BACKLOG 563): a data frame in, the same data frame with new columns out. Its help pages in `r/man/` are **generated** from the comments above each function: after changing them, run `roxygen2::roxygenise("r")` in R. |
+| `equipop/r_bridge.py` | The Python half of the R door. **Everything the R door decides is here**, so that `tests/` guards it without R; the R files only move data. |
 | `tests/` | The test suite (about 2,900 tests). It runs anywhere, using three stand-ins for programs CI cannot have: `tests/qgis_stub.py` (PyQGIS), `tests/test_arcgis_stub.py` (arcpy), `tests/stata_sim.py` (Stata's Python interface). |
 | `tests_real_qgis/` | The plugin run inside a **real** QGIS, numbers compared with the engine's. |
 | `tools/` | Release tools: version bump, help generator, bundle builder. |
@@ -35,6 +38,15 @@ python -m pytest -q -p no:cacheprovider tests        (about 6 minutes)
 ```
 
 `-e` installs the checkout itself, so a change takes effect without reinstalling. Run one file while working (`python -m pytest tests/test_wstats.py`), and the whole suite before you open a pull request.
+
+**The R door** (optional locally; CI always does it). With R and the engine installed as above, from the checkout's folder:
+
+```
+Rscript -e "install.packages(c('reticulate', 'testthat'))"       (once)
+R CMD INSTALL r
+set RETICULATE_PYTHON=%CD%\.venv\Scripts\python.exe      (Windows)   or   export RETICULATE_PYTHON=$PWD/.venv/bin/python
+Rscript -e "testthat::test_dir('r/tests/testthat', package = 'equipop', load_package = 'installed')"
+```
 
 **In a real QGIS** (optional locally; CI always does it). With [micromamba](https://mamba.readthedocs.io) or conda:
 
@@ -54,9 +66,10 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests_real_qgis     (Windows: set QT_
 |---|---|
 | **suite** | Does the full suite pass on Windows and Linux on Python 3.11 and 3.14, and on macOS on 3.14? (Python 3.15 runs too, but does not block: its packages lag.) If GitHub has no Mac free ("not acquired by Runner"), re-run the job; it is not a test failure. |
 | **qgis** | Does the plugin run in a real QGIS: 3.38 (the oldest we promise), 3.44 (LTR) and 4.x on Linux, and 4.x on Windows? |
+| **R door** | Does the R package pass R's own check, and do its tests in `r/tests` pass in a real R on Linux and Windows, against the engine of this very commit? Without the engine those tests skip; on CI a skip is a failure. |
 | **bundle** | Can a complete release be built from this commit? Its files are a **download** on the run's page for 14 days. Use that download for the hand checks in Pro and Stata. It is a **try build**, named after the release it leads to and its commit, such as `equipop-1.66.0.dev7+g3fa21c9`; its `BUILD.txt` says so, and Pro, QGIS and `equipop doctor` show that name (BACKLOG 513). |
 
-A red check is a stop: fix it, or say in the pull request why it is not yours. Nine checks **block** a merge (*Settings → Rules → Rulesets → protect main*): the suite on Linux and Windows on Python 3.11 and 3.14, the four real-QGIS jobs, and the bundle. The macOS and Python 3.15 jobs run but do not block.
+A red check is a stop: fix it, or say in the pull request why it is not yours. Nine checks **block** a merge (*Settings → Rules → Rulesets → protect main*): the suite on Linux and Windows on Python 3.11 and 3.14, the four real-QGIS jobs, and the bundle. The macOS and Python 3.15 jobs run but do not block. Nor do the two **R door** jobs yet: they are new (BACKLOG 563), and an owner adds them to the required checks once they have been seen green on a few pull requests.
 
 **A job's name is its check's name.** Renaming a job in `tests.yml`, or changing its matrix, renames the check. An owner must then change the required checks to match, or every pull request waits for a check that never comes ("Expected — Waiting for status to be reported").
 

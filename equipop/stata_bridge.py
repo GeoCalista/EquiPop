@@ -443,7 +443,8 @@ def project_for_stata(x, y, epsg=None):
     return east, north, code, describe(code)
 
 
-def degrees_warning(x, y):
+def degrees_warning(x, y, names="x() and y()",
+                    option="the option -project-"):
     """A sentence if these coordinates look like unprojected lat/long,
     otherwise None.
 
@@ -452,17 +453,23 @@ def degrees_warning(x, y):
     why; silently counting in degrees - which is what happened before
     1.37 - gives a wrong answer with no signal at all. A sentence
     naming the option is the only honest option of the three.
+
+    `names` and `option` are how THE DOOR THAT PRINTS IT writes its
+    coordinates and its projection switch (house rule 7; BACKLOG 563).
+    Left out, the words are Stata's, as they always were; the R door
+    passes "x and y" and "project = TRUE". One sentence, two doors,
+    rather than a second copy to drift.
     """
     from .utm import looks_like_degrees
 
     if not looks_like_degrees(x, y):
         return None
-    return ("WARNING: x() and y() look like longitude and latitude in "
+    return (f"WARNING: {names} look like longitude and latitude in "
             "degrees. Distances computed on degrees are not distances: "
             "a degree of longitude is shorter than a degree of latitude "
             "everywhere except the equator, so neighbourhoods come out "
             "stretched and the k nearest neighbours are not the nearest "
-            "k. Add the option -project- to project to UTM first, or "
+            f"k. Add {option} to project to UTM first, or "
             "pass coordinates that are already in metres.")
 
 

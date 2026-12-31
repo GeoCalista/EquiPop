@@ -39,6 +39,17 @@ reference.
 
 <!-- mcp-name: io.github.GeoCalista/equipop -->
 
+## From R
+`equipop()` in R is the Stata command `equipop` under another roof:
+the same arguments, the same numbers, a data frame in and the same
+data frame with new columns out. R computes nothing itself; it reaches
+this engine through the reticulate package, which fetches Python and
+the engine at the first run. The first version does counts and shares.
+```r
+remotes::install_github("GeoCalista/EquiPop", subdir = "r")
+```
+r/README.md is the guide; `equipop_doctor()` in R says what R found.
+
 ## Quick start
 ```python
 import pandas as pd
