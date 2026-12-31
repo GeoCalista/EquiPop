@@ -448,6 +448,15 @@ def test_the_bridge_loads_where_the_heavy_libraries_do_not():
     assert out.stdout.strip() == "[]"
 
 
+def test_the_source_archive_carries_the_r_door():
+    """MANIFEST.in: 'the doors that pip cannot deliver' ride in the
+    source archive, and so do the tests - which read r/. Without the
+    line, the archive ships tests that cannot run (the gap 1.18.0
+    closed for the toolbox and for Stata)."""
+    lines = [ln.strip() for ln in _read("MANIFEST.in").splitlines()]
+    assert "graft r" in lines
+
+
 def test_the_automatic_tests_run_the_r_half():
     """The R files are tested in R, by a job of their own. Without it
     this file would be the only guard, and it cannot see R."""

@@ -46,6 +46,10 @@ graft arcgis
 # do not commit them, do ship them.
 include arcgis/*.pyt.xml
 graft stata
+# BACKLOG 563: the R door, the fifth that pip cannot deliver - an R
+# user installs the R package from r/. And tests/test_r_bridge.py
+# reads its files, and the tests ship.
+graft r
 graft qgis
 
 # Fixtures the shipped tests actually read. (The datasets the Book
