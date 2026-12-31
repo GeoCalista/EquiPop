@@ -110,6 +110,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-74 | A field name that two layers have gets its layer's short name in front in both, and a column `layer` says which layer a row came from | In force |
 | R-75 | A typed group counts in the reference's count field, unless the user chooses one per row | In force |
 | R-76 | A typed group that is 0 in every row is written so, with a warning that says why | In force |
+| R-77 | A missing code is taken out of groups and values, never out of the population | In force |
 
 ---
 
@@ -118,8 +119,8 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 ### R-01 · k counts people, so a population is never negative
 **Rule.** A neighbourhood is grown outward from its origin until it holds k of the population (the weight column), not k points. A negative population is refused by every machine.
 **Why.** With a negative weight the running total can rise, fall and cross k several times, so "the radius at which k was reached" has no answer. John: "negative population is refused and for a good reason."
-**Source.** BACKLOG 351 (v1.51.2).
-**Pinned by.** `tests/test_review_1_51.py::test_f2_a_negative_population_is_refused_by_both_machines`
+**Source.** BACKLOG 351 (v1.51.2); 566 (the effort engines, friction and slope, had not checked).
+**Pinned by.** `tests/test_review_1_51.py::test_f2_a_negative_population_is_refused_by_both_machines`, `tests/test_inputs_in_every_engine.py::test_what_cannot_be_true_is_refused_by_every_engine`
 **Status.** In force.
 
 ### R-02 · The ring that crosses k: proportional share by default
@@ -201,8 +202,8 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 ### R-12 · A treatment holds counts of people
 **Rule.** A treatment column holds the number of people of the group at that point, in every door. The old reading, a 0/1 flag multiplied by the population, is available by name (`treatmode(flags)`). Impossible combinations are refused: a flag outside 0 to 1, or counts with no population.
 **Why.** It matches the help and both GIS doors. Counts read by the flag rule gave a share of 3000%.
-**Source.** BACKLOG 179 (v1.37.1), 475 (`equipop_run`, v1.63.8); HANDOVER_11 §3.
-**Pinned by.** `tests/test_treatment_contract.py::test_the_reviewers_case_now_gives_the_arithmetic_the_help_promises`, `tests/test_treatment_contract.py::test_counts_without_a_population_are_refused`
+**Source.** BACKLOG 179 (v1.37.1), 475 (`equipop_run`, v1.63.8), 566 (the effort engines had not checked; a negative count ran when no population was given); HANDOVER_11 §3.
+**Pinned by.** `tests/test_treatment_contract.py::test_the_reviewers_case_now_gives_the_arithmetic_the_help_promises`, `tests/test_treatment_contract.py::test_counts_without_a_population_are_refused`, `tests/test_inputs_in_every_engine.py::test_what_cannot_be_true_is_refused_by_every_engine`
 **Status.** In force.
 
 ### R-13 · A group larger than its population is reported, not refused
@@ -729,4 +730,11 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 **Why.** John, 9 December 2026, checking 553 on Gridby's merged layer: both settings gave columns of zeros, and nothing in the messages said why, in Pro or in QGIS. Offered three answers - stop and say why, run but warn, leave it - he chose "Run, but warn".
 **Source.** BACKLOG 555.
 **Pinned by.** `tests/test_zero_groups.py::test_qgis_places_outside_the_reference_run_and_are_said`, `tests/test_zero_groups.py::test_pro_places_outside_the_reference_run_and_are_said`, `tests/test_zero_groups.py::test_qgis_places_counted_in_the_count_field_run_and_are_said`, `tests/test_zero_groups.py::test_pro_places_counted_in_the_count_field_run_and_are_said`, `tests/test_zero_groups.py::test_the_two_doors_say_the_same`, `tests_real_qgis/test_real_qgis.py::test_a_group_outside_the_reference_is_written_and_said`
+**Status.** In force.
+
+### R-77 · A missing code is taken out of groups and values, never out of the population
+**Rule.** A declared missing code is applied to the group and value columns only. The population column is never blanked by it: a population that equals a declared code still counts as that many people. When the population holds a declared code above zero, the run says so once, with the number of rows and the line to type to blank them. A user who means "not known" in the population too sets those rows to missing before the run; a row with no population holds nobody, is nobody's neighbour, and still gets its own results. A negative population stays refused (R-01), declared as a code or not, and the refusal names the same remedy.
+**Why.** John, 31 December 2026, offered three answers (keep the rule and say so; apply the codes to the population as well; an option of its own for the population): "A is the best solution". The reason is one data set away: a group may use 1 for "not known" where a household of one person is real, and one list of codes for both columns would empty every such household without a word. Before this ruling nothing said that the population had kept a declared code, and the refusal of a negative population advised `missing()`, which did not reach the population in any door.
+**Source.** BACKLOG 566 (the review of 1.71.0.dev8, its B2). R-10 says what a code does to a group or a value.
+**Pinned by.** `tests/test_inputs_in_every_engine.py::test_a_declared_code_is_not_taken_out_of_the_population`, `tests/test_inputs_in_every_engine.py::test_the_run_says_so_when_the_population_holds_a_declared_code`, `tests/test_inputs_in_every_engine.py::test_the_case_the_decision_was_made_for`, `tests/test_inputs_in_every_engine.py::test_a_negative_population_is_no_longer_sent_to_missing`
 **Status.** In force.

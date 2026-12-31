@@ -135,6 +135,18 @@ A row with a missing coordinate gets `NA` in every new column. Numbers
 that stand for "not known" in your data are declared with `missing`,
 for example `missing = c(-99, -666666666)`.
 
+`missing` is for the `treat` columns only. It is never applied to
+`pop`: a group may use 1 for "not known" where a household of one
+person is real. If `pop` holds a declared number, those rows still
+count as that many people, and the run says so. If the number means
+"not known" in `pop` too, blank it first:
+
+```r
+people$pop[people$pop == 999] <- NA
+```
+
+A row with no population holds nobody and still gets its own results.
+
 ## 4. A Python of your own choice
 
 Left alone, reticulate fetches its own Python with the engine. To use a

@@ -444,7 +444,16 @@ HELP = {
         "PEOPLE towards k, and still receives its own results; only "
         "its value drops out. Shares are then divided by the people "
         "actually observed, never by everybody present: 400 people "
-        "with 60 of unknown group gives a denominator of 340.",
+        "with 60 of unknown group gives a denominator of 340. "
+        # BACKLOG 566, R-77 (John, 31 December 2026)
+        "The codes are taken out of the group and value columns "
+        "only, never out of the population: a group may use 1 for "
+        "'not known' where a household of one person is real. A "
+        "population that holds a declared code still counts as that "
+        "many people, and the run says so. If the code means 'not "
+        "known' in the population too, set those rows to missing "
+        "before the run; they then hold nobody and still get their "
+        "own results.",
 
     "layer": "The points to analyse - a point layer (coordinates are "
              "read straight from the geometry) or a plain table with "

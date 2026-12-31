@@ -198,31 +198,20 @@ def validate_treatment(treat, weight, treat_are_counts, say=print):
                     f"treatmode(counts), which is the default.")
         return
 
-    # Count rule: the group at a point cannot exceed the population at
-    # that point, and without a population there is nothing to compare
-    # it against - N would count ROWS while T summed PEOPLE.
-    if weight is None:
-        for name, arr in treat.items():
-            a = np.asarray(arr, dtype=float)
-            fin = a[np.isfinite(a)]
-            if len(fin) and fin.max() > 1:
-                raise ValueError(
-                    f"'{name}' holds counts of people (it reaches "
-                    f"{fin.max():g}), but no population was given, so "
-                    f"every row would count as one person while the "
-                    f"group summed many. Add pop(varname) or "
-                    f"[fweight=varname]. If '{name}' is really a 0/1 "
-                    f"marker, use treatmode(flags).")
-        return
-
-    w = np.asarray(weight, dtype=float)
+    # A NEGATIVE COUNT IS IMPOSSIBLE, WITH OR WITHOUT A POPULATION.
+    # BACKLOG 566 (review of 1.71.0.dev8, B2). This check stood BELOW
+    # the "no population" branch, which returned having looked at the
+    # largest value only. So counts of (-9, 1) with no population ran:
+    # T = -8 and R = -4 at both places, and the same two numbers with
+    # a population of ones were refused. What is possible must not
+    # depend on whether a population was named.
     for name, arr in treat.items():
         a = np.asarray(arr, dtype=float)
-        # A NEGATIVE count is impossible too, and the check for "bigger
-        # than the population" cannot see it - a sentinel of
-        # -666666666 is comfortably SMALLER than any population. Found
-        # in 1.38 by a test that expected the undeclared Census
-        # sentinel to be refused and watched it sail through.
+        # The check for "bigger than the population" below cannot
+        # see it - a sentinel of -666666666 is comfortably SMALLER
+        # than any population. Found in 1.38 by a test that expected
+        # the undeclared Census sentinel to be refused and watched it
+        # sail through.
         fin = a[np.isfinite(a)]
         if len(fin) and fin.min() < 0:
             # BACKLOG 351: the same message gap as validate_weight -
@@ -244,6 +233,27 @@ def validate_treatment(treat, weight, treat_are_counts, say=print):
                 f"engine(stats) values(); GIS: tool 2, value "
                 f"statistics) and you get its population-weighted "
                 f"mean, median and SD over each neighbourhood.")
+
+    # Count rule: the group at a point cannot exceed the population at
+    # that point, and without a population there is nothing to compare
+    # it against - N would count ROWS while T summed PEOPLE.
+    if weight is None:
+        for name, arr in treat.items():
+            a = np.asarray(arr, dtype=float)
+            fin = a[np.isfinite(a)]
+            if len(fin) and fin.max() > 1:
+                raise ValueError(
+                    f"'{name}' holds counts of people (it reaches "
+                    f"{fin.max():g}), but no population was given, so "
+                    f"every row would count as one person while the "
+                    f"group summed many. Add pop(varname) or "
+                    f"[fweight=varname]. If '{name}' is really a 0/1 "
+                    f"marker, use treatmode(flags).")
+        return
+
+    w = np.asarray(weight, dtype=float)
+    for name, arr in treat.items():
+        a = np.asarray(arr, dtype=float)
         both = np.isfinite(a) & np.isfinite(w)
         over = int(np.count_nonzero(a[both] > w[both]))
         if over:
@@ -343,9 +353,19 @@ def validate_weight(weight, say=print):
     [-15, -3.75, 7.5], and -15 is exactly (-50*10 + 20*10)/20.
     1.44.3's rule: if the code knows the right answer, a refusal that
     only names the problem is a wasted trip.
+
+    BACKLOG 566, R-77. THE FIRST REMEDY WAS A WASTED TRIP TOO. It said
+    "declare it with missing(-9) and those rows hold nobody" - and a
+    missing code has never been taken out of the population, in any
+    door. A user who did as told got the same refusal again. John's
+    decision of 31 December 2026 keeps the rule (codes are for group
+    and value columns; a group may use 1 for "not known" where a
+    household of one is real), so the sentence now says what works:
+    blank the rows before the run, with the line to type.
     """
     if weight is None:
         return
+    from .cells import BLANK_THE_POPULATION
     w = np.asarray(weight, dtype=float)
     fin = w[np.isfinite(w)]
     if len(fin) and fin.min() < 0:
@@ -359,9 +379,13 @@ def validate_weight(weight, say=print):
             f"single answer.\n"
             f"Two things this usually means.\n"
             f"  NO DATA. Census and raster extracts use codes like "
-            f"-666666666, -9999 or -9. Declare it with "
-            f"missing({worst:g}) and those rows hold nobody while "
-            f"still getting their own results.\n"
+            f"-666666666, -9999 or -9. Set those rows to missing in "
+            f"the population before the run ("
+            + BLANK_THE_POPULATION.format(code=f"{worst:g}")
+            + "). They then hold nobody and still get their own "
+            "results. Declaring a missing code does not do this: "
+            "missing codes are taken out of group and value columns "
+            "only, never out of the population.\n"
             f"  A CHANGE, or net migration - a quantity that is "
             f"legitimately negative. That is not a population: pass it "
             f"as a VALUE variable (Stata: equipop_run, engine(stats) "
@@ -557,6 +581,13 @@ def knn_to_rows(x, y, k_values=None, treat: dict | None = None,
     if strict_treatment:
         validate_weight(weight, say=say)          # BACKLOG 343
         validate_treatment(treat, weight, treat_are_counts, say=say)
+    # R-77, BACKLOG 566: the codes were taken out of the groups above
+    # and are NOT taken out of the population; say so when it holds
+    # one. Here for the door that calls this function itself (Stata's
+    # -equipop-); dispatch() says it for the others and hands no codes
+    # on, so it is said once.
+    from .cells import note_codes_in_population
+    note_codes_in_population(weight, missing_codes, say=say)
     for name in treat:
         if not treat_are_counts:
             df[name] = df[name] * df["_w"]
@@ -916,6 +947,13 @@ def dispatch(engine: str, x, y, unit_size: float = 100.0,
                   "towards k and still receive results, but "
                   "contribute nothing of their own, and shares are "
                   "divided by the people actually observed.")
+        # R-77, BACKLOG 566. The codes are NOT taken out of the
+        # population - John's decision, 31 December 2026 - and a
+        # population that holds one is said, here, for every engine
+        # that counts people against `weight`.
+        if engine in ("counts", "stats", "friction", "slope"):
+            from .cells import note_codes_in_population
+            note_codes_in_population(weight, missing_codes)
 
     # BACKLOG 342. RESOLVE THE SEED ONCE, HERE, before anything can
     # draw its own. Under `sampled` the seed decides which cells the
@@ -1173,6 +1211,30 @@ def dispatch(engine: str, x, y, unit_size: float = 100.0,
         w = np.ones(n_rows) if weight is None else np.asarray(weight,
                                                               float)
         counts_mode = extra.pop("treat_are_counts", False)
+        # BACKLOG 566 (review of 1.71.0.dev8, B2). THE EFFORT ENGINES
+        # CHECKED NOTHING. R-01 says a negative population is refused
+        # by every machine, and R-12 that a flag outside 0 to 1, or
+        # counts with no population, are refused - and both were kept
+        # by the radial engine alone. Run here, two places 100 m
+        # apart:
+        #   counts (-9, 1), population (10, 20), k = 15: refused by
+        #     counts; friction gave T = (-8.75, 0.75);
+        #   flags (2, 0), the same population: refused by counts;
+        #     friction gave R = 1.333;
+        #   population (10, -1), k = 5: refused by counts and by value
+        #     statistics; friction gave N = (5, 5);
+        #   counts (5, 1), no population: refused by counts; friction
+        #     gave T = 6 in N = 2.
+        # The same two functions, before anything is grouped. The
+        # declared codes are already out (the block at the top of this
+        # function), so a code is seen as missing and not as a number.
+        def _seen(a):                # Stata's missing arrives huge
+            a = np.asarray(a, float)
+            return np.where(a > 8.9e307, np.nan, a)
+        _w_seen = None if weight is None else _seen(weight)
+        validate_weight(_w_seen)
+        validate_treatment({n: _seen(a) for n, a in (treat or {}).items()},
+                           _w_seen, counts_mode)
         fr = friction_file
         if isinstance(fr, str) and fr:
             fr = read_table(fr)

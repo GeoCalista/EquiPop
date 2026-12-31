@@ -57,7 +57,13 @@ people of the group at the row (the default). \code{"flags"}: it holds 0
 or 1, a share of the row's population.}
 
 \item{missing}{Numbers that stand for "not known" in your data, such
-as \code{c(-99, -666666666)}.}
+as \code{c(-99, -666666666)}. They are taken out of the \code{treat} columns
+only, never out of \code{pop}: a group may use 1 for "not known" where a
+household of one person is real. A population that holds one of
+these numbers still counts as that many people, and the run says
+so. If the number means "not known" in \code{pop} too, set those rows
+to \code{NA} before the run; they then hold nobody and still get their
+own results.}
 
 \item{replace}{\code{TRUE} to overwrite the columns of an earlier run with
 the same \code{k} or \code{r}. Left out, such a run is refused before
