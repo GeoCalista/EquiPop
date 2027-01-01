@@ -118,6 +118,49 @@ def band_width(start: int) -> int | None:
 # copying it; it can only be kept by having one of it.
 NOT_MEASUREMENTS = ("gx", "gy", "iso3", "lon", "lat")
 
+#: what each of those names is, for the sentence that refuses it
+_OWN_NAMES = {"gx": "the grid's column number",
+              "gy": "the grid's row number",
+              "lon": "the coordinate",
+              "lat": "the coordinate",
+              "iso3": "the country"}
+
+
+def refuse_loader_names(name, source: str) -> None:
+    """Stop when a measure would take one of the loader's own names.
+
+    BACKLOG 567 (review of 1.71.0.dev8, its D1, the second half). The
+    loader keeps its own columns - gx, gy, lon, lat, iso3 - in the
+    same table as the measures, and a measure of that name took the
+    column's place. Run here on the project's fixtures:
+
+      a raster called gx.tif beside the real one: every one of 87,604
+          points at the same longitude, 29.8587 - the points were
+          placed by the raster's VALUES;
+      a raster called lon.tif: loaded, and gone - the coordinates
+          were written over it, and the manifest still listed it;
+      compose={"gx": [...]}: the same as the first;
+      compose={"lon": [...]} on a point table: the coordinates
+          themselves replaced by a sum of people.
+
+    None of them said a word. The names are few and known, so the
+    measure is refused by name, with the name to use instead. (The
+    other way - the geometry kept out of the table of measures - is
+    what folder_to_cells now does for ITS columns; the loader's table
+    is what the doors write out, and gx and gy belong in it.)
+    """
+    text = str(name)
+    if text not in NOT_MEASUREMENTS:
+        return
+    raise ValueError(
+        f"{source} would make a column called '{text}', and the "
+        f"loader keeps that name for a column of its own "
+        f"({_OWN_NAMES[text]}). With it the points would have been "
+        "put in the wrong place, or the measure left out, and nothing "
+        f"said. Give it another name - '{text}_' would do - and run "
+        f"again. The names the loader keeps are "
+        f"{', '.join(NOT_MEASUREMENTS)}.")
+
 
 def normalise_year(year):
     """A year as the TEXT a cohort label carries, or None.
@@ -402,6 +445,7 @@ def apply_compose(pts, compose, tag="folder"):
     coefficients contributes nothing.
     """
     for name, spec in (compose or {}).items():
+        refuse_loader_names(name, f"the composed measure {name!r}")  # 567
         cols = list(spec["cols"] if isinstance(spec, dict) else spec)
         missing = [c for c in cols if c not in pts.columns]
         if missing:
@@ -612,6 +656,8 @@ def load_folder(folders, compose: dict | None = None,
         stem = os.path.splitext(os.path.basename(p))[0]
         fields = parse_name(stem, convention, pattern=pattern)
         lab = (labels or {}).get(stem) or _label(stem, fields)
+        # BACKLOG 567: before the raster is read, not after
+        refuse_loader_names(lab, f"the raster {os.path.basename(p)!r}")
         if fields["_convention"] is None:
             man["unparsed"].append(stem)
 
@@ -1292,6 +1338,7 @@ def folder_to_cells(folders, weight: str | None = None,
         else:
             cannot = why
     picked_for_record = None
+    people = None          # the summed population, when it is a sum
 
     # WEIGHT MAY BE A WORD (John, on his real download): "it asks for
     # the population, but all are populations". With sixty cohorts
@@ -1346,9 +1393,13 @@ def folder_to_cells(folders, weight: str | None = None,
             raise ValueError(
                 f"No {weight} columns here. Found: {value_cols[:6]}"
                 f"{' ...' if len(value_cols) > 6 else ''}")
-        pts["_people"] = _row_sum(pts, picked)
+        # BACKLOG 567: kept BESIDE the table of measures, not written
+        # into it as a column called _people - a raster of that name
+        # would have been written over. "_people" stays the name in
+        # the record of the run.
+        people = _row_sum(pts, picked)
         print(f"[folder] weight '{weight}' = the sum of {len(picked)} "
-              f"columns, {pts['_people'].sum():,.0f} people")
+              f"columns, {people.sum():,.0f} people")
         picked_for_record = (weight.lower(), list(picked))
         weight = "_people"
     elif weight is None:
@@ -1465,7 +1516,6 @@ def folder_to_cells(folders, weight: str | None = None,
     src = man.get("crs") or "EPSG:4326"
     tr = Transformer.from_crs(src, f"EPSG:{epsg}", always_xy=True)
     x, y = tr.transform(pts["lon"].to_numpy(), pts["lat"].to_numpy())
-    pts["_x"], pts["_y"] = x, y
 
     # A GROUP COLUMN IS MULTIPLIED BY THE WEIGHT inside build_cells
     # (cells.py: bsums = sum(g[v] * w)), because a group is normally a
@@ -1483,25 +1533,73 @@ def folder_to_cells(folders, weight: str | None = None,
     # reads as a loader bug. The natural way in is a single-cohort
     # folder where the user names that cohort as the treatment, or
     # weight='total' with groups=['t_15_2026'].
+    #
+    # BACKLOG 567 (review of 1.71.0.dev8, its D1). THE POPULATION AND
+    # THE GROUPS SHARED ONE TABLE, AND THE LOOP WROTE INTO IT. When a
+    # group WAS the weight, its column was set to 1.0 - and that same
+    # column was then handed to build_cells as the population. People
+    # became pixels. Run here on the project's own WorldPop fixtures,
+    # unit 1,000 m, EPSG:32735:
+    #     no group asked for:      91,254.7361 people in 3,162 cells,
+    #                              median Dist_100 945.04 m;
+    #     groups=["f_15_2020"]:    267,632 "people" in the same cells,
+    #                              median Dist_100 586.14 m.
+    # And on two points of population (10, 20) with a second cohort
+    # (1, 2): the total went from 30 to 2; the second cohort came out
+    # as (1, 2) or as (0.1, 0.1) by the ORDER of the two names, since
+    # the later one was divided by a population that had become 1;
+    # and a name given twice was divided twice - (0.1, 0.1) again.
+    # The test that pinned 356 looked at the ratio, which is 1 either
+    # way.
+    #
+    # So: THE POPULATION IS READ ONCE, here, before any share is made,
+    # and nothing below writes to it. The shares go into a table of
+    # their own, which holds the function's three columns under the
+    # engine's names - _x, _y, _w - and the groups under theirs. The
+    # folder's table of measures is not written to at all: a measure
+    # called _x or _y is no longer written over by the coordinates
+    # (565 left that here), and one called _people no longer by the
+    # sum.
     import numpy as _np
-    for gname in (groups or []):
+    from .cells import refuse_engine_names
+
+    if isinstance(groups, str):
+        groups = [groups]            # one name is one group, not letters
+    asked_groups = [str(g) for g in (groups or [])]
+    groups = list(dict.fromkeys(asked_groups))
+    for gname in groups:
         if gname not in pts.columns:
             raise ValueError(
                 f"groups names {gname!r}, which this folder does not "
                 f"have. It holds: {measurement_columns(pts)[:8]}"
                 f"{' ...' if len(measurement_columns(pts)) > 8 else ''}")
-        if gname == weight:
-            pts[gname] = 1.0
+    # the names of the table below - a group cannot have one of them
+    refuse_engine_names(groups, "a group")
+    for gname in groups:
+        times = asked_groups.count(gname)
+        if times > 1:
+            # counted once, and said - John, 1 January 2027
+            print(f"[folder] group '{gname}' was named {times} times; "
+                  "it is counted once")
+
+    # the population: the sum made above, or the one column named
+    # (a copy: it is this function's from here on)
+    w = _np.array(people if people is not None else pts[weight],
+                  dtype=float)
+    table = pd.DataFrame({"_x": _np.asarray(x, dtype=float),
+                          "_y": _np.asarray(y, dtype=float),
+                          "_w": w})
+    for gname in groups:
+        if people is None and gname == weight:
+            table[gname] = 1.0
             print(f"[folder] group '{gname}' IS the reference "
                   "population, so its share is 1.0 everywhere")
             continue
-        w = pts[weight].to_numpy(dtype=float)
-        pts[gname] = _np.where(w > 0,
-                               pts[gname].to_numpy(dtype=float) / w,
-                               0.0)
+        table[gname] = _np.where(
+            w > 0, pts[gname].to_numpy(dtype=float) / w, 0.0)
 
-    cd = build_cells(pts, "_x", "_y", unit_size=unit_size,
-                     binary_vars=groups or None, weights=weight)
+    cd = build_cells(table, "_x", "_y", unit_size=unit_size,
+                     binary_vars=groups or None, weights="_w")
     man["projection"] = {
         "epsg": int(epsg) if epsg else None,
         "name": adv.name if adv is not None else str(_src),
