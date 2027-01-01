@@ -61,7 +61,13 @@
 #'   people of the group at the row (the default). `"flags"`: it holds 0
 #'   or 1, a share of the row's population.
 #' @param missing Numbers that stand for "not known" in your data, such
-#'   as `c(-99, -666666666)`.
+#'   as `c(-99, -666666666)`. They are taken out of the `treat` columns
+#'   only, never out of `pop`: a group may use 1 for "not known" where a
+#'   household of one person is real. A population that holds one of
+#'   these numbers still counts as that many people, and the run says
+#'   so. If the number means "not known" in `pop` too, set those rows
+#'   to `NA` before the run; they then hold nobody and still get their
+#'   own results.
 #' @param replace `TRUE` to overwrite the columns of an earlier run with
 #'   the same `k` or `r`. Left out, such a run is refused before
 #'   anything is computed.

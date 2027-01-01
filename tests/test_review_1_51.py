@@ -1054,7 +1054,17 @@ def test_351_the_refusal_names_both_causes_and_the_route(field):
     msg = str(e.value)
     assert "cannot be negative" in msg or "cannot be grown" in msg
     assert "NO DATA" in msg, "the sentinel cause stopped being named"
-    assert "missing(" in msg, "the sentinel remedy stopped being named"
+    if field == "treat":
+        assert "missing(" in msg, "the sentinel remedy stopped being named"
+    else:
+        # BACKLOG 566, R-77 (31 December 2026). For the POPULATION the
+        # remedy this test used to demand, missing(), never worked: a
+        # missing code is not taken out of the population. The remedy
+        # that works is to blank the rows before the run, and the
+        # sentence must not send anybody to missing() for it.
+        assert "before the run" in msg, \
+            "the remedy for a coded population stopped being named"
+        assert "Declaring a missing code does not do this" in msg
     assert "CHANGE" in msg, "the signed-quantity cause is not named"
     assert "values()" in msg, \
         "the message refuses without naming the route that works"

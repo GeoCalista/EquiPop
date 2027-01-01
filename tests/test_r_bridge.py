@@ -606,3 +606,79 @@ def test_the_automatic_tests_run_the_r_half():
         "has gone from tests.yml")
     assert "EQUIPOP_R_MUST_RUN" in _read("r", "tests", "testthat",
                                          "helper-engine.R")
+
+
+# ------------------------------------------------ R's own missing value
+# BACKLOG 566. R's NA for a number is a NaN with a mark of its own (the
+# payload 1954) and its "quiet" bit off. It crosses into Python bit for
+# bit, and NumPy's nanmin and nanmax do not skip it: on the machine
+# this was found on, (1, NA, 10) gave a smallest value of 10. Found by
+# following R-77's own advice in a real R - d$pop[d$pop == 999] <- NA -
+# which printed "RuntimeWarning: All-NaN slice encountered" into the R
+# console. What NumPy does with such a value differs by processor, so
+# these tests look at what the DOOR hands on, not at NumPy.
+R_NA = 0x7FF00000000007A2
+PLAIN_NAN = int(np.array([np.nan]).view(np.uint64)[0])
+
+
+def _with_r_na(values, at):
+    a = np.array(values, dtype=float)
+    a.view(np.uint64)[at] = R_NA
+    return a
+
+
+def test_r_s_missing_value_is_made_an_ordinary_one_at_the_door():
+    """BROKEN WITH: _column returning frame[name].to_numpy(float) as
+    it stands, which is what the door did."""
+    frame = pd.DataFrame({"pop": _with_r_na([1.0, 0.0, 10.0], 1)})
+    assert int(frame["pop"].to_numpy().view(np.uint64)[1]) == R_NA, \
+        "the test's own value did not reach the frame bit for bit"
+    got = RB._column(frame, "pop")
+    assert int(got.view(np.uint64)[1]) == PLAIN_NAN
+    assert got[0] == 1.0 and np.isnan(got[1]) and got[2] == 10.0
+    assert np.nanmin(got) == 1.0 and np.nanmax(got) == 10.0
+    # the user's data frame is not touched
+    assert int(frame["pop"].to_numpy().view(np.uint64)[1]) == R_NA
+
+
+@pytest.mark.parametrize("column", ["X", "Y", "pop", "g"])
+def test_nothing_behind_the_door_meets_r_s_kind(column, monkeypatch):
+    """Every column the door reads, with R's NA in it: what reaches the
+    engine holds the ordinary kind only."""
+    import equipop.stata_bridge as SB
+    seen = {}
+    real = SB.dispatch
+
+    def spy(engine, x, y, **kw):
+        seen.update(X=x, Y=y, pop=kw["weight"], g=kw["treat"]["g"])
+        return real(engine, x, y, **kw)
+
+    monkeypatch.setattr(SB, "dispatch", spy)
+    data = {"X": [5000.0, 5100.0, 5200.0], "Y": [4000.0] * 3,
+            "pop": [10.0] * 3, "g": [1.0, 2.0, 3.0]}
+    data[column] = _with_r_na(data[column], 2)
+    ans = RB.counts(pd.DataFrame(data), x="X", y="Y", pop="pop",
+                    treat="g", k=[15])
+    assert ans["ok"], ans.get("refusal")
+    assert set(seen) == {"X", "Y", "pop", "g"}
+    for name, a in seen.items():
+        bits = np.asarray(a, dtype=float).view(np.uint64)
+        assert R_NA not in bits.tolist(), f"R's NA reached the engine in {name}"
+    assert np.isnan(seen[column][2])
+
+
+def test_a_population_blanked_in_r_gives_the_numbers_and_no_stray_words():
+    """R-77's advice, followed: populations (NA, 10), k = 5. The first
+    place holds nobody and takes its five from the second. And nothing
+    is printed about an "All-NaN slice", which is what an R user saw.
+    """
+    import warnings
+    frame = pd.DataFrame({"X": [5000.0, 5100.0], "Y": [4000.0, 4000.0],
+                          "pop": _with_r_na([0.0, 10.0], 0),
+                          "g": [1.0, 1.0]})
+    with warnings.catch_warnings(record=True) as heard:
+        warnings.simplefilter("always")
+        ans = RB.counts(frame, x="X", y="Y", pop="pop", treat="g", k=[5])
+    assert ans["ok"], ans.get("refusal")
+    assert ans["columns"]["N_5"].tolist() == [5.0, 5.0]
+    assert not [w for w in heard if "All-NaN" in str(w.message)]

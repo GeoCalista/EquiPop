@@ -116,6 +116,35 @@ def _names(value) -> list:
     return out
 
 
+def _column(frame, name):
+    """One column of the frame as numbers, with R's NA made an
+    ORDINARY missing value.
+
+    A CROSSING TRAP, found 31 December 2026 by following R-77's own
+    advice in a real R (BACKLOG 566): `d$pop[d$pop == 999] <- NA`.
+
+    R's NA for a number is a NaN that carries a mark (the payload
+    1954) and has its "quiet" bit off: a SIGNALLING NaN. It crosses
+    into Python bit for bit. pandas and numpy.isnan read it as
+    missing, and every count came out right. But NumPy's nanmin and
+    nanmax do not skip it - the first operation that meets it gives
+    NaN and forgets what it had. Run here, numpy 2.6:
+        (NA, 10):       nanmin = nan, with "All-NaN slice encountered"
+                        printed into the R console;
+        (1, NA, 10):    nanmin = 10, where the answer is 1;
+        (3, NA, 7, 9):  nanmin = 7, where the answer is 3 - and no
+                        word, because the result is a number.
+    The run record takes the smallest and largest of every column,
+    and the checks on the coordinates take theirs. Made ordinary HERE,
+    once, as the column leaves the frame, so that nothing behind this
+    door ever meets R's kind. Stata, QGIS, Pro and Python hand over
+    the ordinary kind already.
+    """
+    import numpy as np
+    a = frame[name].to_numpy(float)
+    return np.where(np.isnan(a), np.nan, a)
+
+
 def _numbers(value) -> list:
     """One value or several, as a list. A text is ONE value, not its
     letters - and then not a number, which its reader says."""
@@ -303,8 +332,8 @@ def _counts(frame, said, *, x, y, treat, k, r, pop, unit, project,
     from .stata_bridge import (degrees_warning, dispatch,
                                project_for_stata, zone_span_warning)
 
-    xs = frame[x].to_numpy(float)
-    ys = frame[y].to_numpy(float)
+    xs = _column(frame, x)
+    ys = _column(frame, y)
 
     # Projection happens HERE, on the way in, exactly as in the Stata
     # command: the engine receives metres and knows nothing of degrees.
@@ -326,8 +355,8 @@ def _counts(frame, said, *, x, y, treat, k, r, pop, unit, project,
         if warning:
             said.append(warning)
 
-    weight = frame[pop].to_numpy(float) if pop else None
-    bag = {t: frame[t].to_numpy(float) for t in treats} or None
+    weight = _column(frame, pop) if pop else None
+    bag = {t: _column(frame, t) for t in treats} or None
 
     # The arguments as ONE dict, so that the run note is built from
     # the object the engine was called with (BACKLOG 293).

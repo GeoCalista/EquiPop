@@ -84,6 +84,45 @@ test_that("a column named like one of the engine's own is refused", {
   expect_equal(out$T_g_15, c(10, 5))
 })
 
+test_that("a negative count is refused with or without a population", {
+  need_engine()
+  # BACKLOG 566: with no population this ran, and gave T = -8 and
+  # R = -4 at both places
+  two <- data.frame(X = c(5000, 5100), Y = c(4000, 4000), g = c(-9, 1))
+  said <- refusal_of(equipop(two, x = "X", y = "Y", treat = "g", k = 2))
+  expect_match(said, "a number of people cannot be negative")
+  two$pop <- c(1, 1)
+  expect_match(refusal_of(equipop(two, x = "X", y = "Y", pop = "pop",
+                                  treat = "g", k = 2)),
+               "a number of people cannot be negative")
+  # declared, the -9 is "not known" and the run goes through
+  out <- suppressMessages(equipop(two, x = "X", y = "Y", treat = "g",
+                                  k = 2, missing = -9))
+  expect_equal(out$T_g_2, c(1, 1))
+})
+
+test_that("a missing code is not taken out of the population, and R is told", {
+  need_engine()
+  # R-77: populations (999, 10) with 999 declared. Still 999 people.
+  two <- data.frame(X = c(5000, 5100), Y = c(4000, 4000),
+                    pop = c(999, 10), g = c(1, 1))
+  expect_message(
+    out <- equipop(two, x = "X", y = "Y", pop = "pop", treat = "g",
+                   k = 100, missing = 999),
+    "declared as a missing code")
+  expect_equal(out$N_100, c(100, 100))
+  # blanked first, as the note says: the first place holds nobody and
+  # still gets its own results - the ten people of the other place
+  two$pop[two$pop == 999] <- NA
+  # R's NA is a NaN of a kind of its own, and Python printed "All-NaN
+  # slice encountered" into the console when it met one (BACKLOG 566)
+  printed <- reticulate::py_capture_output(
+    out <- suppressMessages(equipop(two, x = "X", y = "Y", pop = "pop",
+                                    treat = "g", k = 100, missing = 999)))
+  expect_equal(out$N_100, c(10, 10))
+  expect_no_match(printed, "RuntimeWarning|All-NaN")
+})
+
 test_that("what the engine allows with a note is a message, not a stop", {
   need_engine()
   # a group larger than the population at its place: allowed since the

@@ -103,8 +103,11 @@ review's own order of urgency:
   wrong numbers with no warning, in every door: 565 (a group column
     named like the engine's own - BUILT the same day: the names are
     refused), 566 (inputs that are refused in one engine and counted
-    in another), 567 (the raster weight asked for as a group:
-    91,254.74 people become 267,632);
+    in another - BUILT the same day, with John's answer R-77: a
+    missing code is not taken out of the population), 567 (the raster
+    weight asked for as a group: 91,254.74 people become 267,632);
+    and 587, found here while building 566 and not in the review: the
+    accessibility engine takes a negative demand as a number;
   what leaves the computer, and what is written over: 568 (the
     assistant's server), 569, 570, 571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
@@ -3894,6 +3897,29 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 587 | OPEN | P1 by the review's own measure (a wrong number and no
+  word), found 31 December 2026 while building 566; run here | THE
+  ACCESSIBILITY ENGINE (fca) TAKES A NEGATIVE DEMAND AS A NUMBER.
+  equipop/fca.py, and dispatch's fca branch in stata_bridge.py, check
+  nothing about the demand. Run here through dispatch, three places
+  100 m apart, one facility of 30 at the middle one, reach r = 500,
+  2SFCA:
+    demand (10, 10, 10):       A = 1.0 at each place - 30 for 30;
+    demand (10, -9, 10):       A = 2.7273 at each - 30 shared by
+                               "11 people";
+    demand (10, missing, 10):  A = 1.5 at the two, missing at the
+                               middle one.
+  R-01 says a negative population is refused by every machine, and
+  the demand is this machine's population. Reached from Stata by
+  -equipop_run, engine(fca)- and from Python by fca() itself, so the
+  check belongs in fca.py, where both pass - and fca_segments and
+  fca_propensity with it.
+  NOT LOOKED AT: a negative SUPPLY, which is the same kind (-9 beds);
+  and what a declared missing code should do to the demand (R-77 says
+  a code is not taken out of the population). The review of
+  1.71.0.dev8 did not raise this one. Left out of 566 because it is
+  another engine with questions of its own: one thing at a time.
+
 - 586 | OPEN | P2 to P3, review of 1.71.0.dev8 (its T3); the help
   lookup run here | SMALL THINGS THAT ARE NEW IN THIS REVIEW. (Its
   other T3 items are already recorded and are not repeated here: tool
@@ -4294,7 +4320,8 @@ because machine 3 stores tiles that way and says so in its manifest.
   entry's to reserve, with gx. (A folder measure called _E or _N IS
   refused since 565, by build_cells.)
 
-- 566 | OPEN, PARTLY A DECISION FOR JOHN | P1, review of 1.71.0.dev8
+- 566 | BUILT 31 DECEMBER 2026, NOT YET RELEASED; John's answer is
+  R-77 | P1, review of 1.71.0.dev8
   (its B2); run here | WHAT COUNTS AS A POSSIBLE INPUT DEPENDS ON THE
   ENGINE, AND ON WHETHER A POPULATION WAS GIVEN.
   equipop/stata_bridge.py. Run here, through the R door:
@@ -4317,6 +4344,94 @@ because machine 3 stores tiles that way and says so in its manifest.
   review advises an option of its own for the population, or an
   instruction to recode, since a treatment may use 1 as "not known"
   where a household of one person is real.
+  WHAT WAS BUILT, 31 DECEMBER 2026, John having agreed the order and
+  answered the question above.
+  ONE RULE FOR EVERY ENGINE THAT COUNTS PEOPLE. dispatch's effort
+  branch - friction and slope - now calls the two functions the
+  radial engine calls, validate_weight and validate_treatment, before
+  anything is grouped. It called neither, though R-01 says "refused
+  by every machine". And validate_treatment refuses a negative count
+  BEFORE it asks whether a population came: the check stood below the
+  "no population" return. Run here on two places 100 m apart, before
+  and after:
+    counts (-9, 1), no population, k = 2:    T = -8, R = -4 -> refused;
+    counts (-9, 1), population (10, 20), friction:
+                                 T = (-8.75, 0.75) -> refused;
+    flags (2, 0), the same, friction:        R = 1.333 -> refused;
+    population (10, -1), k = 5, friction:    N = (5, 5) -> refused;
+    counts (5, 1), no population, friction:  T = 6 in N = 2 -> refused.
+  By the SAME SENTENCE in counts, friction and slope: a test compares
+  them. -equipop_run- shows it as Stata's error 198 and makes no
+  variable; QGIS and Pro reach friction and slope through the same
+  function when barriers or terrain are given.
+  THE CODES COME OUT FIRST - they already did, at the top of dispatch
+  - so a declared -9 is "not known" and not a negative count. Counts
+  (-9, 1), missing -9, populations (10, 20), k = 15 run in both
+  engines to T = (0.25, 0.75) and R = (0.05, 0.05), worked by hand in
+  the test.
+  WHAT IS LEGITIMATE STILL RUNS, and is tested to: a ratio above one
+  (R-13: 77 active in 66 households is R = 77/66 in both engines, and
+  friction now says the note about it that counts says), a missing
+  population (nobody, and still an origin), a value with a sign.
+  JOHN'S ANSWER: R-77. Offered three - (A) keep the rule and say so,
+  (B) apply the codes to the population too, (C) an option of its own
+  for the population - he chose A: "A is the best solution". So
+  populations (999, 10) with 999 declared still give N = 100, and the
+  run now SAYS so, once: the number, how many rows hold it, and the
+  line to type to blank them (cells.note_codes_in_population). Said
+  by dispatch for counts, value statistics, friction and slope; by
+  knn_to_rows for Stata's -equipop-, which calls it directly; by
+  build_cells for Python. Only for a code above zero: a negative
+  population is refused before that, and 0 is nobody already.
+  TWO SENTENCES SENT PEOPLE THE WRONG WAY - found here, not by the
+  review. The refusal of a negative population said "declare it with
+  missing(-9) and those rows hold nobody"; the Python door's said "or
+  declare it as a missing code". No door has ever taken a code out of
+  the population, so a user who did as told met the same refusal
+  again. Both now say what works: set those rows to missing before
+  the run, with the line for Stata, for R and for GIS, and that
+  declaring a code does not do it.
+  THE ADVICE, FOLLOWED IN A REAL R, MET A TRAP OF THE R DOOR - found
+  by doing it. d$pop[d$pop == 999] <- NA gave the right numbers and
+  printed two lines of Python into the R console: "RuntimeWarning:
+  All-NaN slice encountered". R's NA for a number is a NaN with a
+  mark of its own (payload 1954) and its quiet bit off; it crosses
+  bit for bit, and NumPy's nanmin and nanmax do not skip it. Run
+  here, numpy 2.6: (NA, 10) gives nan and the warning; (1, NA, 10)
+  gives a smallest value of 10 and (3, NA, 7, 9) of 7, with no word.
+  The counts were right - pandas and isnan read it as missing - but
+  the run record takes the smallest and largest of every column, and
+  the checks on the coordinates take theirs. r_bridge._column now
+  makes it an ordinary NaN as each column leaves the frame, so
+  nothing behind the door meets R's kind. Tested on what the door
+  hands on, bit for bit, in each of the four columns it reads, and in
+  R itself; seen red in both. (Stata, QGIS, Pro and Python hand over
+  the ordinary kind.)
+  WRITTEN FOR THE USER: the help of missing() in doors/help.py, and
+  so Stata's help file, made again; the R help and guide; MANUAL.md's
+  table of missing data - where the row on a missing group value
+  still gave the rule from before R-10, and is corrected to R-10.
+  SEEN RED, eight ways (and the R door's trap a ninth, above): the
+  effort branch's two checks taken out (19
+  tests, and friction gave -8.75, 1.333 and N = 5 again); the
+  negative check asked only when a population came (T = -8, R = -4
+  again); the note taken out of dispatch, of knn_to_rows and of
+  build_cells, each alone; the codes handed on so that counts said it
+  twice; the codes applied to the population after all (N_100 fell
+  from 100 to 10); and the old advice put back.
+  NOT DONE. (1) The accessibility engine: its demand is a population
+  and is not checked - 587, found here. (2) The refusals are still
+  spelled Stata's way - missing(), pop() - whichever door shows them:
+  the open item of 563. (3) QGIS and Pro have no box for missing
+  codes yet, so the note cannot arise there.
+  Numbers that change: none. Runs that now stop: with friction or
+  slope (-equipop_run-, the Python entry point, and tool 1 in QGIS
+  and Pro when barriers or terrain are given) a negative population,
+  a negative count, a flag outside 0 to 1, and counts above 1 with no
+  population; in every engine a negative count when no population
+  was given. New in a run that goes through: the note when the
+  population holds a declared code, and in friction and slope the
+  note of R-13 when a group is larger than its population.
 
 - 565 | BUILT 31 DECEMBER 2026, NOT YET RELEASED; the names are
   REFUSED, the better design is left open (below) | P1, review of

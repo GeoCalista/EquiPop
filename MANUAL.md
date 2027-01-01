@@ -129,8 +129,10 @@ stats.VALUE_STATS["p90"] = lambda x: float(np.percentile(x, 90))
 |---|---|
 | Missing coordinates | rows dropped, warning with count printed |
 | Missing value in a continuous variable (machine 2) | individual still counts towards k; excluded from that variable's statistics; valid count reported as `Nv_<var>_<k>`. So k=500 reached with 200 incomes present gives the statistics of those 200, and `Nv_income_500` = 200 |
-| Missing value in a group count field (machine 1) | counted as ZERO, not as unknown. The place exists and is a valid observation - it simply is not a member of that group - so it belongs in the denominator (John's rule, v1.21: *"because the place exists I count them as valid"*) |
+| Missing value in a group count field (machine 1) | counted as zero in `T_`, and left out of the share's denominator: of 400 people with 60 of unknown group, `R_` divides by 340, never by 400. `N_` and `Dist_` are unchanged, and the row still counts towards k and gets its own results (ruling R-10) |
 | Missing value in the population field | counted as zero people: the point contributes nobody to anyone else's neighbourhood, but still receives its own results |
+| A declared missing code (`missing()`, `missing =`, `missing_codes`) | taken out of group and value columns only, never out of the population (ruling R-77). A population that holds a declared code counts as that many people, and the run says so. To blank it, set those rows to missing before the run |
+| A negative population, or a negative count of people | refused by every engine that counts people, with or without a population field (rulings R-01, R-12). A value with a sign, such as a change, goes in as a value variable |
 | k > global N or search limit hit | partial results reported |
 | Blank fields in semicolon CSVs | coerced to NaN and handled as above |
 

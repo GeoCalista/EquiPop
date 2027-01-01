@@ -239,6 +239,60 @@ def refuse_engine_names(names, role: str,
                 f"The names EquiPop keeps are {', '.join(kept)}{also}.")
 
 
+#: HOW TO BLANK A POPULATION, said the same way wherever it is said
+#: (BACKLOG 566, R-77). One line a person can copy in each program.
+BLANK_THE_POPULATION = (
+    "Stata: replace pop = . if pop == {code}; "
+    "R: d$pop[d$pop == {code}] <- NA; "
+    "GIS: the field calculator, NULL where the field is {code}")
+
+
+def note_codes_in_population(population, codes, say=print) -> int:
+    """Say so when the population holds a number that was declared as
+    a missing code. Returns how many rows do.
+
+    R-77, JOHN'S DECISION OF 31 DECEMBER 2026 (BACKLOG 566; the review
+    of 1.71.0.dev8, its B2). A declared missing code is taken out of
+    the GROUP and VALUE columns and never out of the population. The
+    reason is one data set away: a group may use 1 for "not known"
+    where a household of one person is real, and blanking every such
+    household would empty the map without a word.
+
+    So a population of 999 with missing(999) declared is still 999
+    people - and until now nothing said so. Run here: populations
+    (999, 10), missing 999, k = 100 gave N = 100 at both places, the
+    first 100 of them out of its own 999.
+
+    Only codes ABOVE ZERO are reported. A negative population is
+    refused before anything is counted (R-01), with its own sentence,
+    and a population of 0 already holds nobody.
+    """
+    if population is None or not codes:
+        return 0
+    w = np.asarray(population, dtype=float)
+    found = []
+    for code in sorted({float(c) for c in codes}):
+        if not code > 0:
+            continue
+        n = int(np.count_nonzero(w == code))
+        if n:
+            found.append((code, n))
+    if not found:
+        return 0
+    total = sum(n for _, n in found)
+    listed = ", ".join(f"{code:g} at {n} row(s)" for code, n in found)
+    first = found[0][0]
+    say(f"[equipop] NOTE: the population holds a number you declared "
+        f"as a missing code: {listed}. Missing codes are taken out of "
+        f"group and value columns only, never out of the population, "
+        f"so each of those rows counts as that many people. If the "
+        f"number means 'not known' in the population too, set those "
+        f"rows to missing before the run ("
+        + BLANK_THE_POPULATION.format(code=f"{first:g}")
+        + "). They then hold nobody and still get their own results.")
+    return total
+
+
 def build_cells(
     df: pd.DataFrame,
     e_col: str,
@@ -332,9 +386,11 @@ def build_cells(
                 f"at {int(neg.sum())} row(s), and k counts PEOPLE, so "
                 f"a neighbourhood cannot be grown against a negative "
                 f"population.\n"
-                f"  NO DATA: blank it, or declare it as a missing code "
-                f"- those rows then hold nobody and still get their "
-                f"own results.\n"
+                f"  NO DATA: set those rows to missing before the run "
+                f"- they then hold nobody and still get their own "
+                f"results. A missing code is NOT applied to the "
+                f"population (missing_codes is for group and value "
+                f"columns).\n"
                 f"  A CHANGE or net migration, legitimately negative: "
                 f"that is a MEASUREMENT, not a population. Pass it as "
                 f"a value_vars column and keep the headcount in "
@@ -403,6 +459,8 @@ def build_cells(
     # million, and it lands there quietly.
     if missing_codes:
         codes = [float(c) for c in missing_codes]
+        if weights is not None:                      # R-77, BACKLOG 566
+            note_codes_in_population(df[weights].to_numpy(float), codes)
         for v in list(value_vars) + list(binary_vars):
             if v not in df.columns:
                 continue

@@ -212,7 +212,7 @@ IN STATA you can also ask without running the analysis at all: -equipop unit xva
 {p_end}
 
 {phang}
-{opt missing(numlist)} Values that mean NO DATA rather than a number, listed and separated by spaces. Census and register extracts carry these: -666666666 for a suppressed median in US ACS data, -9 or 999 elsewhere. Left undeclared they are arithmetic - a neighbourhood mean lands near minus forty million, and it lands there quietly. A case whose value is declared missing STILL COUNTS AS PEOPLE towards k, and still receives its own results; only its value drops out. Shares are then divided by the people actually observed, never by everybody present: 400 people with 60 of unknown group gives a denominator of 340.
+{opt missing(numlist)} Values that mean NO DATA rather than a number, listed and separated by spaces. Census and register extracts carry these: -666666666 for a suppressed median in US ACS data, -9 or 999 elsewhere. Left undeclared they are arithmetic - a neighbourhood mean lands near minus forty million, and it lands there quietly. A case whose value is declared missing STILL COUNTS AS PEOPLE towards k, and still receives its own results; only its value drops out. Shares are then divided by the people actually observed, never by everybody present: 400 people with 60 of unknown group gives a denominator of 340. The codes are taken out of the group and value columns only, never out of the population: a group may use 1 for 'not known' where a household of one person is real. A population that holds a declared code still counts as that many people, and the run says so. If the code means 'not known' in the population too, set those rows to missing before the run; they then hold nobody and still get their own results.
 {p_end}
 
 {phang}
