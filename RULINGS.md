@@ -112,6 +112,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-76 | A typed group that is 0 in every row is written so, with a warning that says why | In force |
 | R-77 | A missing code is taken out of groups and values, never out of the population | In force |
 | R-78 | The accessibility engine refuses a negative demand and a negative supply | In force |
+| R-79 | In the accessibility engine, no number given is zero and the row stays | In force |
 
 ---
 
@@ -745,4 +746,11 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 **Why.** John asked, before deciding, when a negative supply would be needed: "think of if we are working with income and we include debt, or if we have a change variable indicating that the count of people has been reduced over time". Then: "please go ahead and refuse a negative supply in 587 as well". Access is linear in supply in 2SFCA and 3SFCA, so the difference of two runs is exactly what a run on the change would give; the balanced version and reach k on the supply side have no meaning with a negative supply; and in census and raster data the usual cause of a negative number is a no-data code. So the refusal costs the legitimate user one subtraction and catches the common fault.
 **Source.** BACKLOG 587. The idea of a declared signed mode is BACKLOG 589, not built.
 **Pinned by.** `tests/test_fca_inputs.py::test_a_negative_demand_is_refused`, `tests/test_fca_inputs.py::test_a_negative_supply_is_refused`, `tests/test_fca_inputs.py::test_access_is_linear_in_supply`
+**Status.** In force.
+
+### R-79 · In the accessibility engine, no number given is zero and the row stays
+**Rule.** A demand row with no number given holds nobody in the sharing and still gets its own access, in Stata and in Python. A supply row with no amount given is kept and counts as zero. A line says how many of each there were. A row with no coordinates gets nothing, as before: there is no place to have access from.
+**Why.** John, 1 January 2027, on the two questions BACKLOG 587 left him. For a facility with no amount: "if we give the facility the value of zero instead - it acts as value holder but doesn't add". For a row with no demand, asked whether it should still get its own access as a row with no population gets its own counts: "if possible, add results". Before this, one missing amount made the access missing for everybody within that facility's reach; one missing demand made it 0 for everybody near that row through Python, and through Stata the row was left out and got nothing.
+**Source.** BACKLOG 587.
+**Pinned by.** `tests/test_fca_inputs.py::test_a_row_with_no_demand_holds_nobody_and_keeps_its_results`, `tests/test_fca_inputs.py::test_a_facility_with_no_amount_is_kept_and_counts_as_zero`, `tests/test_fca_inputs.py::test_stata_s_way_in_gives_the_row_its_results_too`, `tests/test_fca_inputs.py::test_no_number_is_zero_in_every_mode`
 **Status.** In force.

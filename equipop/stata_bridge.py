@@ -1347,10 +1347,20 @@ def dispatch(engine: str, x, y, unit_size: float = 100.0,
         # a row of -9 beside a row of 10 in the same cell is a cell of
         # 1, and fca() - which asks the same question of what it is
         # handed - would see nothing wrong with it.
-        from .fca import refuse_negative_mass
+        from .fca import nothing_given_is_zero, refuse_negative_mass
         refuse_negative_mass(d_arr, "the demand field", "demand")
+        # R-79 (John, 1 January 2027): A ROW WITH NO DEMAND STAYS. It
+        # was left out here - `ok` asked for a demand as well as for
+        # coordinates - and got no result. It is nobody in the
+        # sharing, and it still gets the access of the place it is
+        # at. Only the rows that HAVE coordinates are counted in the
+        # line that says so.
+        d_arr = np.where(np.asarray(valid, bool), d_arr, 0.0)
+        d_arr = nothing_given_is_zero(
+            d_arr, "demand row(s)",
+            "they hold nobody, and still get their own results")
         df = pd.DataFrame({"x": x, "y": y, "_D": d_arr})
-        ok = valid & np.isfinite(df["_D"])
+        ok = valid
         dv = df[ok]
         E, N = _snap(dv["x"], dv["y"], unit_size)
         dem_cells = (dv.assign(x=E.astype(float), y=N.astype(float))

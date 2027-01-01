@@ -20,7 +20,14 @@ machine. THE SUPPLY was John's to decide, and before deciding he
 asked when a negative one would be needed (1 January 2027). The
 answer is in the last tests here: access is LINEAR in supply, so the
 legitimate use - a change in supply - is two runs and a subtraction,
-exactly. The refusal says so.
+exactly. The refusal says so. (R-78.)
+
+AND WHERE NO NUMBER IS GIVEN AT ALL (R-79, John the same day, on the
+two questions the first round left him). A facility with no amount:
+"if we give the facility the value of zero instead - it acts as value
+holder but doesn't add". A row with no demand, asked whether it
+should still get its own access: "if possible, add results". So no
+number given is zero, the row stays, and a line says how many.
 """
 from __future__ import annotations
 
@@ -87,6 +94,7 @@ def test_a_negative_demand_is_refused():
     assert "it cannot be negative" in said
     # both things it usually is, and the way on from each
     assert "NO DATA" in said and "Set those rows to missing" in said
+    assert "they then hold nobody and still get their own results" in said
     assert "A CHANGE" in said and "subtract the two results" in said
 
 
@@ -98,7 +106,9 @@ def test_a_negative_supply_is_refused():
     said = _refusal([10.0, 10.0, 10.0], [30.0, -9.0])
     assert "the supply field 'beds' goes down to -9 at 1 row(s)" in said
     assert "it cannot be negative" in said
-    assert "NO DATA" in said and "Take those rows out" in said
+    assert "NO DATA" in said
+    assert "a supply with no amount given is kept and counts as zero" \
+        in said
     assert "A CHANGE in supply" in said
     assert "the difference is exactly the access gained or lost" in said
 
@@ -228,51 +238,166 @@ def test_stata_shows_the_sentence_and_makes_no_variable(people, beds,
         "a variable was created by a run that stopped"
 
 
-# ================================================== a missing demand
-def test_a_missing_demand_holds_nobody():
-    """One missing value made the sum it entered missing; every
-    facility within its reach then "reached no demand", got R = 0, and
-    gave A = 0 to everybody it serves.
+# ========================================== where no number is given
+NO_DEMAND = "1 demand row(s) have no number given: they hold nobody, " \
+            "and still get their own results"
+NO_SUPPLY = "1 supply row(s) have no number given: they are kept and " \
+            "count as zero"
+
+
+def test_a_row_with_no_demand_holds_nobody_and_keeps_its_results():
+    """R-79. Through Python one missing demand made the sum it entered
+    missing; every facility within its reach then "reached no demand",
+    got R = 0, and gave A = 0 to everybody it serves: A = 0 at all
+    three places.
 
     By hand: the two places that have people are 20, so 30 beds are
-    1.5 each. The row with no demand holds nobody and gets no result
-    of its own.
+    1.5 each. The place with nobody reaches the same facility, and
+    what can be reached from it is the same: 1.5.
 
-    BROKEN WITH: the missing value left as it came - A = 0 at all
-    three places."""
+    BROKEN WITH: the missing value left as it came (A = 0 at all
+    three), or the row given no result (John: "if possible, add
+    results")."""
     d, s, said = _fca([10.0, np.nan, 10.0], [30.0])
-    a = d["A"].to_numpy()
-    assert a[0] == 1.5 and a[2] == 1.5 and np.isnan(a[1])
-    assert np.isnan(d["J"].to_numpy()[1])
+    assert d["A"].tolist() == [1.5, 1.5, 1.5]
+    assert d["J"].tolist() == [30.0, 30.0, 30.0]
     assert s["R"].tolist() == [1.5]
-    assert said.count("1 demand row(s) have no demand given") == 1
-    # the same as a run without that row
+    assert said.count(NO_DEMAND) == 1
+    # the others have what they have without that row
     two = pd.DataFrame({"x": [0.0, 200.0], "y": 0.0,
                         "people": [10.0, 10.0]})
     with contextlib.redirect_stdout(io.StringIO()):
         d2, _ = fca(two, _facilities([30.0]), "people", "beds", **FAR)
     assert d2["A"].tolist() == [1.5, 1.5]
     # nothing is said when nothing is missing
-    assert "no demand given" not in _fca([10.0, 10.0, 10.0], [30.0])[2]
+    assert "no number given" not in _fca([10.0, 10.0, 10.0], [30.0])[2]
 
 
-@pytest.mark.parametrize("label, kw", MODES[:3], ids=[m[0] for m in MODES[:3]])
-def test_a_missing_demand_in_the_other_methods(label, kw):
-    d, _, _ = _fca([10.0, np.nan, 10.0], [30.0], **kw)
-    a = d["A"].to_numpy()
-    assert np.isnan(a[1])
-    assert np.allclose(a[[0, 2]], 1.5), a
+def test_a_facility_with_no_amount_is_kept_and_counts_as_zero():
+    """R-79, John: "if we give the facility the value of zero instead
+    - it acts as value holder but doesn't add". It made the access
+    MISSING for everybody within its reach.
+
+    By hand: 30 beds and a facility of unknown size, for 30 people:
+    1.0 each, and the second facility's own ratio is 0.
+
+    BROKEN WITH: the missing amount left as it came - A is missing at
+    all three places."""
+    d, s, said = _fca([10.0, 10.0, 10.0], [30.0, np.nan])
+    assert d["A"].tolist() == [1.0, 1.0, 1.0]
+    assert s["R"].tolist() == [1.0, 0.0]
+    assert len(s) == 2, "the facility is kept as a row"
+    assert said.count(NO_SUPPLY) == 1
+    assert "no number given" not in _fca([10.0, 10.0, 10.0],
+                                         [30.0, 0.0])[2]
 
 
-def test_python_and_stata_agree_about_a_missing_demand(tmp_path):
-    """The shared way in has always left such rows out before it calls
-    fca(). Python now gives what it gives."""
-    out = _dispatch([0.0, 100.0, 200.0], [10.0, np.nan, 10.0],
-                    _supply_file(tmp_path, [30.0]))
+@pytest.mark.parametrize("label, kw", MODES, ids=[m[0] for m in MODES])
+def test_no_number_is_zero_in_every_mode(label, kw):
+    """One rule: a run with no number given IS the run with a zero
+    there - every column, every row, in every mode - and it is said
+    once, the two-sided k run included (it calls the engine twice)."""
+    def same(with_nan, with_zero, said, line):
+        for a, b in zip(with_nan, with_zero):
+            cols = [c for c in b.columns if c not in ("people", "beds")]
+            for c in cols:
+                assert np.array_equal(a[c].to_numpy(float),
+                                      b[c].to_numpy(float),
+                                      equal_nan=True), (label, c)
+        assert said.count(line) == 1, (label, said)
+
+    dn, sn, said = _fca([10.0, np.nan, 10.0], [30.0, 6.0], **kw)
+    dz, sz, _ = _fca([10.0, 0.0, 10.0], [30.0, 6.0], **kw)
+    same((dn, sn), (dz, sz), said, NO_DEMAND)
+    dn, sn, said = _fca([10.0, 5.0, 10.0], [30.0, np.nan], **kw)
+    dz, sz, _ = _fca([10.0, 5.0, 10.0], [30.0, 0.0], **kw)
+    same((dn, sn), (dz, sz), said, NO_SUPPLY)
+
+
+def test_stata_s_way_in_gives_the_row_its_results_too(tmp_path):
+    """The shared way in left a row with no demand OUT before it
+    called fca(), so in Stata that row got nothing. It stays now, and
+    nobody else's number moves: the two places with people have what
+    they have when the row is not there at all.
+
+    BROKEN WITH: `ok = valid & np.isfinite(demand)`, as it was - the
+    middle row's A is missing."""
+    path = _supply_file(tmp_path, [30.0])
+    out = _dispatch([0.0, 100.0, 200.0], [10.0, np.nan, 10.0], path)
+    assert np.asarray(out["A"], float).tolist() == [1.5, 1.5, 1.5]
+    assert np.asarray(out["J"], float).tolist() == [30.0, 30.0, 30.0]
+    without = _dispatch([0.0, 200.0], [10.0, 10.0], path)
+    assert np.asarray(without["A"], float).tolist() == [1.5, 1.5]
+    # and Python gives what Stata gives
+    d, _, _ = _fca([10.0, np.nan, 10.0], [30.0])
+    assert d["A"].tolist() == np.asarray(out["A"], float).tolist()
+
+
+def test_a_row_with_no_place_still_gets_nothing(tmp_path, capsys):
+    """No coordinates is another matter: there is no "there" to have
+    access from. Such a row gets nothing, as before, and is not
+    counted in the line about demand."""
+    path = _supply_file(tmp_path, [30.0])
+    out = dispatch("fca", np.array([0.0, np.nan, 200.0]), np.zeros(3),
+                   unit_size=100.0,
+                   demand_arr=np.array([10.0, np.nan, 10.0]),
+                   supply_file=path, supply_x="sx", supply_y="sy",
+                   supply_col="beds", reach="r", r_fca=500.0)
     a = np.asarray(out["A"], float)
     assert a[0] == 1.5 and a[2] == 1.5 and np.isnan(a[1])
-    d, _, _ = _fca([10.0, np.nan, 10.0], [30.0])
-    assert np.array_equal(d["A"].to_numpy(), a, equal_nan=True)
+    assert "no number given" not in capsys.readouterr().out
+
+
+def test_a_supply_file_with_an_empty_amount_runs_in_stata(tmp_path):
+    """The supply comes from a file in Stata, and an empty cell in it
+    made every A within reach missing."""
+    path = tmp_path / "supply.csv"
+    path.write_text("sx,sy,beds\n100,0,30\n300,0,\n")
+    df = pd.DataFrame({"X_local": [0.0, 100.0, 200.0], "Y_local": 0.0,
+                       "people": [10.0, 10.0, 10.0]})
+    ns, st = SS.start(df)
+    SS.run_block(SS.blocks(os.path.join(SS.STATA,
+                                        "equipop_run.ado"))[0], ns)
+    with contextlib.redirect_stdout(io.StringIO()) as heard:
+        ns["_equipop_run"](engine="fca", xv="X_local", yv="Y_local",
+                           demv="people", supf=str(path), supx="sx",
+                           supy="sy", supcol="beds", reach="r",
+                           rfca=500.0)
+    assert st.df["A"].tolist() == [1.0, 1.0, 1.0]
+    assert ("\n".join(st.out) + heard.getvalue()).count(NO_SUPPLY) == 1
+
+
+def test_the_propensity_run_takes_no_number_as_zero():
+    M = pd.DataFrame([[0.8, 0.2], [0.1, 0.9]], index=["low", "oth"],
+                     columns=["clow", "coth"])
+    demand = pd.DataFrame({"x": [0.0, 50.0], "y": [0.0, 0.0],
+                           "low": [10.0, 4.0], "oth": [20.0, 6.0]})
+    supply = pd.DataFrame({"x": [100.0, 0.0], "y": [0.0, 100.0],
+                           "lowjob": [6.0, 3.0], "othjob": [2.0, 12.0]})
+    cols = ({"low": "low", "oth": "oth"},
+            {"clow": "lowjob", "coth": "othjob"})
+
+    def run(d, s):
+        heard = io.StringIO()
+        with contextlib.redirect_stdout(heard):
+            do, so = fca_propensity(d, s, M, *cols, reach="r", r=150.0)
+        return do, so, heard.getvalue()
+
+    for d_nan, d_zero, s_nan, s_zero, words in (
+            (demand.assign(oth=[20.0, np.nan]),
+             demand.assign(oth=[20.0, 0.0]), supply, supply,
+             "demand row(s) of 'oth'"),
+            (demand, demand, supply.assign(lowjob=[6.0, np.nan]),
+             supply.assign(lowjob=[6.0, 0.0]),
+             "supply row(s) of 'lowjob'")):
+        dn, sn, said = run(d_nan, s_nan)
+        dz, sz, _ = run(d_zero, s_zero)
+        for c in ("A_low", "A_oth", "J_low", "J_oth"):
+            assert np.array_equal(dn[c].to_numpy(), dz[c].to_numpy()), c
+            assert np.isfinite(dn[c].to_numpy()).all(), c
+        for c in ("R_clow", "R_coth"):
+            assert np.array_equal(sn[c].to_numpy(), sz[c].to_numpy()), c
+        assert said.count(f"1 {words} have no number given") == 1
 
 
 @pytest.mark.parametrize("people", [[0.0, 0.0, 0.0],
@@ -293,7 +418,7 @@ def test_a_place_with_nobody_still_has_its_access():
     can be reached from it is what can be reached: 30 for 20."""
     d, _, said = _fca([10.0, 0.0, 10.0], [30.0])
     assert d["A"].tolist() == [1.5, 1.5, 1.5]
-    assert "no demand given" not in said
+    assert "no number given" not in said
 
 
 def test_a_facility_of_nothing_is_allowed():

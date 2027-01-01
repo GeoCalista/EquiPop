@@ -93,7 +93,8 @@ def refuse_negative_mass(values, what: str, side: str) -> None:
             "things.\n"
             "  NO DATA. Census and raster extracts use codes like "
             "-666666666, -9999 or -9. Set those rows to missing "
-            "before the run; they then hold nobody.\n"
+            "before the run; they then hold nobody and still get "
+            "their own results.\n"
             "  A CHANGE in the number of people. Accessibility is not "
             "a sum over the demand, so it cannot be run on a change. "
             "Run each year with its own demand and subtract the two "
@@ -102,14 +103,45 @@ def refuse_negative_mass(values, what: str, side: str) -> None:
         f"{what} goes down to {worst:g} at {n} row(s). Supply is what "
         "is there to be shared - places, jobs, beds - so it cannot be "
         "negative. It usually means one of two things.\n"
-        "  NO DATA. A code like -9999 or -9. Take those rows out of "
-        "the supply, or give them their real amount. (Setting them to "
-        "missing is not enough: a supply with no amount makes the "
-        "result missing for everybody within its reach.)\n"
+        "  NO DATA. A code like -9999 or -9. Set those rows to "
+        "missing before the run; a supply with no amount given is "
+        "kept and counts as zero.\n"
         "  A CHANGE in supply - places closed and opened. Run each "
         "year with its own supply and subtract the two results. With "
         "the same demand in both runs, the difference is exactly the "
         "access gained or lost.")
+
+
+def nothing_given_is_zero(values, what: str, then: str) -> np.ndarray:
+    """A demand or a supply with no number given, as ZERO - and said.
+
+    R-79, John, 1 January 2027, on the two questions 587 left him.
+
+    A SUPPLY with no amount: "if we give the facility the value of
+    zero instead - it acts as value holder but doesn't add". It was
+    left as it came, and one missing amount made the access MISSING
+    for everybody within that facility's reach (run here: supply
+    (30, missing) gave A = missing at all three places; it gives
+    1.0, as supply (30, 0) does).
+
+    A DEMAND with no number: asked whether such a row should still
+    get its own access, as a row with no population gets its own
+    counts since 1.22.2 - "if possible, add results". It is nobody
+    in the sharing, and a place with nobody still has what can be
+    reached from it. Through Python one missing demand made A = 0 for
+    everybody near it; through Stata the row was left out and got
+    nothing.
+
+    One rule for both, then: no number given is zero, the row stays,
+    and a line says how many.
+    """
+    a = np.array(values, dtype=float)
+    blank = ~np.isfinite(a)
+    if blank.any():
+        print(f"[fca] {int(blank.sum())} {what} have no number given: "
+              f"{then}")
+        a[blank] = 0.0
+    return a
 
 
 # ------------------------------------------------------------ weights
@@ -265,21 +297,20 @@ def fca(demand: pd.DataFrame, supply: pd.DataFrame,
                          "demand")
     refuse_negative_mass(sup["_S"], f"the supply field '{supply_col}'",
                          "supply")
-    # A MISSING DEMAND HOLDS NOBODY. It was left as it came, and one
-    # missing value made the sum it entered missing: every facility
-    # within its reach then "reached no demand", got R = 0, and gave
-    # A = 0 to everybody it serves. Run here: demand (10, missing, 10)
-    # around one facility of 30 gave A = 0 at all three places, where
-    # the two with people have 30 for 20: A = 1.5. Counted as nobody,
-    # and the row gets no result of its own - which is what the shared
-    # entry point (dispatch) has always done for Stata by leaving such
-    # rows out before it calls this.
-    no_demand = ~np.isfinite(dem["_D"].to_numpy())
-    if no_demand.any():
-        print(f"[fca] {int(no_demand.sum())} demand row(s) have no "
-              "demand given: they hold nobody, and get no result of "
-              "their own")
-        dem.loc[no_demand, "_D"] = 0.0
+    # NO NUMBER GIVEN IS ZERO, AND THE ROW STAYS (R-79; the reasons
+    # are on the function). Before this a missing demand made the sum
+    # it entered missing: every facility within its reach then
+    # "reached no demand", got R = 0, and gave A = 0 to everybody it
+    # serves - demand (10, missing, 10) around one facility of 30
+    # gave A = 0 at all three places. It is 1.5 at all three: 30 for
+    # the 20 people there are, and the place with nobody has the same
+    # reach as its neighbours.
+    dem["_D"] = nothing_given_is_zero(
+        dem["_D"], "demand row(s)",
+        "they hold nobody, and still get their own results")
+    sup["_S"] = nothing_given_is_zero(
+        sup["_S"], "supply row(s)",
+        "they are kept and count as zero")
     if not (dem["_D"].to_numpy() > 0).any():
         # it used to end in "index -1 is out of bounds for axis 0"
         raise ValueError(
@@ -292,8 +323,12 @@ def fca(demand: pd.DataFrame, supply: pd.DataFrame,
         # BOTH-SIDES run (user convention): fixed k of SUPPLY mass and
         # fixed k of DEMAND mass as parallel outputs A_ksupply/A_kdemand.
         outs = {}
+        # the two runs get the columns as they now are - checked, and
+        # with zero where no number was given - so that is said once
+        demand_in = demand.assign(**{demand_col: dem["_D"].to_numpy()})
+        supply_in = supply.assign(**{supply_col: sup["_S"].to_numpy()})
         for tag, side in (("ksupply", "supply"), ("kdemand", "demand")):
-            outs[tag] = fca(demand, supply, demand_col, supply_col,
+            outs[tag] = fca(demand_in, supply_in, demand_col, supply_col,
                             decay=decay, reach="k", r=r, k=k,
                             k_side=side, method=method, balance=balance,
                             tol=tol, x_col=x_col, y_col=y_col, eps=eps,
@@ -367,7 +402,6 @@ def fca(demand: pd.DataFrame, supply: pd.DataFrame,
         C = C_raw / max(cmean, 1e-300)
         print(f"[fca] gauge fixed: demand-weighted mean A = "
               f"{target:.4f} (global S/D), supply-weighted mean C = 1")
-        A = np.where(no_demand, np.nan, A)
         demand_out = demand.copy(); demand_out["A"] = A
         supply_out = supply.copy(); supply_out["C"] = C
         return demand_out, supply_out
@@ -391,8 +425,6 @@ def fca(demand: pd.DataFrame, supply: pd.DataFrame,
     if orphans:
         print(f"[fca] {orphans} demand cells reach no supply -> A = 0")
 
-    A = np.where(no_demand, np.nan, A)
-    J = np.where(no_demand, np.nan, J)
     demand_out = demand.copy(); demand_out["A"] = A
     demand_out["J"] = J   # step-1 potential; J/A = effective decayed
                           # competitor mass faced (units: workers)
@@ -495,13 +527,18 @@ def fca_propensity(demand: pd.DataFrame, supply: pd.DataFrame,
                 else [] if cell_propensity else list(demand_cols.values())):
         refuse_negative_mass(dem[col], f"the demand field '{col}'",
                              "demand")
-    S = np.column_stack([sup[supply_cols[c]].to_numpy(float)
-                         for c in cats])                    # (ns, C)
+    S = np.column_stack([
+        nothing_given_is_zero(sup[supply_cols[c]],
+                              f"supply row(s) of '{supply_cols[c]}'",
+                              "they are kept and count as zero")
+        for c in cats])                                     # (ns, C)
 
     if cell_propensity:
         if demand_total is None:
             raise ValueError("cell mode needs demand_total")
-        D = dem[demand_total].to_numpy(float)               # (nd,)
+        D = nothing_given_is_zero(
+            dem[demand_total], f"demand row(s) of '{demand_total}'",
+            "they hold nobody, and still get their own results")  # (nd,)
         P = np.column_stack([dem[demand_cols[c]].to_numpy(float)
                              for c in cats])                # (nd, C)
         rs = P.sum(1, keepdims=True)
@@ -531,8 +568,11 @@ def fca_propensity(demand: pd.DataFrame, supply: pd.DataFrame,
         print(f"[fca] M rows sum to {rs.ravel().round(4)} -> "
               "normalizing to 1 LOUDLY (search allocation convention)")
         Mm = Mm / rs
-    D = np.column_stack([dem[demand_cols[g]].to_numpy(float)
-                         for g in groups])                  # (nd, G)
+    D = np.column_stack([
+        nothing_given_is_zero(
+            dem[demand_cols[g]], f"demand row(s) of '{demand_cols[g]}'",
+            "they hold nobody, and still get their own results")
+        for g in groups])                                   # (nd, G)
     press = W.T @ (D @ Mm)                                  # (ns, C)
     R = np.divide(S, press, out=np.zeros_like(S), where=press > 0)
     WR = W @ R

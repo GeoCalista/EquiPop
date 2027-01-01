@@ -943,7 +943,8 @@ def build_run():
         "A negative demand or supply is refused; to see what a "
         "change in supply does, run each year with its own supply "
         "and subtract the two results. An observation with no "
-        "demand holds nobody and gets no result."
+        "demand given holds nobody and still gets its own results; "
+        "a facility with no amount given is kept and counts as zero."
         "{p_end}")
     add("")
     add("{phang}{cmd:lisa} {hline 2} {opt values(varname)} "

@@ -133,6 +133,7 @@ stats.VALUE_STATS["p90"] = lambda x: float(np.percentile(x, 90))
 | Missing value in the population field | counted as zero people: the point contributes nobody to anyone else's neighbourhood, but still receives its own results |
 | A declared missing code (`missing()`, `missing =`, `missing_codes`) | taken out of group and value columns only, never out of the population (ruling R-77). A population that holds a declared code counts as that many people, and the run says so. To blank it, set those rows to missing before the run |
 | A negative population, or a negative count of people | refused by every engine that counts people, with or without a population field (rulings R-01, R-12). A value with a sign, such as a change, goes in as a value variable |
+| Accessibility (fca): no number given for the demand or the supply | the demand row holds nobody and still gets its own access; the facility is kept and counts as zero; a line says how many (ruling R-79). A negative demand or supply is refused (ruling R-78): for a change in supply, run each year and subtract |
 | k > global N or search limit hit | partial results reported |
 | Blank fields in semicolon CSVs | coerced to NaN and handled as above |
 

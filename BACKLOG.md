@@ -4038,50 +4038,68 @@ because machine 3 stores tiles that way and says so in its manifest.
     John: "please go ahead and refuse a negative supply in 587 as
     well". Recorded as ruling R-78. (A DECLARED signed mode is 589 -
     an idea.)
-  A MISSING DEMAND HOLDS NOBODY - found here. Through Python, one
-  missing demand made the sum it entered missing; every facility in
-  its reach then "reached no demand", got R = 0, and gave A = 0 to
-  everybody it serves. Demand (10, missing, 10) around one facility
-  of 30 gave A = 0 at ALL THREE places. It now gives 1.5 at the two
-  that have people, which is what Stata has always had - dispatch
-  leaves such rows out before it calls fca() - and the row itself
-  gets no result, as there. A line says how many.
+  WHERE NO NUMBER IS GIVEN AT ALL - found here, and settled by John
+  the same day (R-79). Two things were wrong, and he was asked about
+  the two that were his:
+    A MISSING DEMAND. Through Python, one missing demand made the sum
+    it entered missing; every facility in its reach then "reached no
+    demand", got R = 0, and gave A = 0 to everybody it serves: demand
+    (10, missing, 10) around one facility of 30 gave A = 0 at ALL
+    THREE places. Through Stata the row was left out before the
+    engine was called, so the others were right and the row itself
+    got nothing. Asked whether such a row should still get its own
+    access, as a row with no population gets its own counts since
+    1.22.2: "if possible, add results". It is nobody in the sharing,
+    it stays, and it has the access of the place it is at: 1.5 at all
+    three, in both doors.
+    A MISSING SUPPLY - a facility with no amount given - made A
+    MISSING for everybody within its reach (supply (30, missing): all
+    three places). Asked whether to stop the run or leave the
+    facility out: "if we give the facility the value of zero instead
+    - it acts as value holder but doesn't add". Kept, counted as
+    zero: A = 1.0, as for supply (30, 0), and its own ratio is 0.
+  One function for both, fca.nothing_given_is_zero, and a line that
+  says how many: "[fca] 1 demand row(s) have no number given: they
+  hold nobody, and still get their own results". A test holds the
+  rule in every mode: a run with no number given IS the run with a
+  zero there, column for column - and says so once, the two-sided k
+  run included. A row with no COORDINATES still gets nothing: there
+  is no place to have access from.
   NO DEMAND AT ALL IS A SENTENCE. Zero or missing in every row ended
   in "index -1 is out of bounds for axis 0 with size 0".
   WHAT STILL RUNS, tested: a place of zero people (it still has its
   access), a facility of nothing, fractions.
   WRITTEN FOR THE USER: the paragraph on fca in Stata's help
   (tools/make_sthlp.py; the help file made again).
-  SEEN RED, eight ways: each of the two checks taken out of fca()
+  SEEN RED, eleven ways: each of the two checks taken out of fca()
   (A = 2.7273 and A = 0.7 again); the check on the rows taken out of
   dispatch (2.7273 again, from a cell of 1); each of the two in
-  fca_propensity; the missing demand left as it came (A = 0); the
-  row with no demand given a result; no demand at all not asked
-  about (the IndexError again).
-  NOT DONE, AND TWO OF THEM ARE QUESTIONS FOR JOHN.
-  (1) A MISSING SUPPLY - a facility with no amount given - makes A
-  missing for everybody within its reach (run here: supply (30,
-  missing) gives A = missing at all three places). Visible, so not
-  the kind repaired here; but is an unknown amount to stop the run,
-  or is the facility to be left out with a note? The refusal of a
-  negative supply already says "take those rows out", because
-  setting them to missing does this.
-  (2) SHOULD A ROW WITH NO DEMAND STILL GET ITS OWN ACCESS? In the
-  counts engine a row with no population holds nobody and STILL gets
-  its own results (John's rule since 1.22.2). Here it gets none, in
-  both doors, and a row with a demand of ZERO does get one. Left as
-  Stata has it.
-  (3) Stata's help calls J "the supply side's ratio". In the code J
+  fca_propensity; no demand at all not asked about (the IndexError
+  again); and for R-79 - the missing demand left as it came (A = 0
+  at all three), the missing supply left as it came (A missing at
+  all three), Stata's way in leaving the row out again, the
+  two-sided run saying it twice, the propensity run leaving them as
+  they came.
+  NOT DONE.
+  (1) Stata's help calls J "the supply side's ratio". In the code J
   is what can be reached with nobody competing for it (W times the
   supply); the ratio is R. Not touched.
-  (4) What a declared missing code should do to the demand: R-77
+  (2) What a declared missing code should do to the demand: R-77
   says a code is not taken out of the population, and -equipop_run-
   has no missing() option, so nothing arises today.
-  Numbers that change: through Python only, a run with a missing
-  demand - A was 0 for everybody near it. No other. Runs that now
-  stop: a negative demand or a negative supply, in every mode, from
-  Stata and from Python (the two doors this engine has); no demand
-  in any row (it crashed).
+  (3) In the balanced version a place with a demand of zero is given
+  A = 0, where 2SFCA and 3SFCA give it the access of the place. That
+  was so before and is so for a row with no demand given. Not looked
+  into.
+  Numbers that change. In Stata: a row with no demand given now gets
+  A and J, where it got none; and where the supply file has a
+  facility with no amount, A and J were missing for everybody within
+  its reach and are now numbers. Through Python, also: a run with a
+  missing demand - A was 0 for everybody near that row. Nobody
+  else's number moves (tested: the rows with people have what they
+  have without that row). Runs that now stop: a negative demand or a
+  negative supply, in every mode, from Stata and from Python (the
+  two doors this engine has); no demand in any row (it crashed).
 
 - 586 | OPEN | P2 to P3, review of 1.71.0.dev8 (its T3); the help
   lookup run here | SMALL THINGS THAT ARE NEW IN THIS REVIEW. (Its
