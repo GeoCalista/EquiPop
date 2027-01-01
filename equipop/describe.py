@@ -92,9 +92,17 @@ _SPLIT = {
     "Theilw": "Theil of {f} WITHIN the groups of {grp}, {where}",
     "Theilsh": ("Share of the Theil of {f} that lies between the groups "
                 "of {grp}, {where}; 0 to 1"),
+    # BACKLOG 588: the variance, for a value of any sign
+    "Varb": ("Variance of {f} BETWEEN the groups of {grp}, {where}; "
+             "with Varw_ it adds up to the variance over the people "
+             "(divided by N, where Var_ divides by N - 1)"),
+    "Varw": "Variance of {f} WITHIN the groups of {grp}, {where}",
+    "Varsh": ("Share of the variance of {f} that lies between the "
+              "groups of {grp} (eta squared), {where}; 0 to 1"),
 }
 #: Which split columns are emptied by the minimum-group rule.
-_RULED = {"MLDb", "MLDw", "MLDsh", "Theilb", "Theilw", "Theilsh"}
+_RULED = {"MLDb", "MLDw", "MLDsh", "Theilb", "Theilw", "Theilsh",
+          "Varb", "Varw", "Varsh"}
 
 _FIXED = {
     "N_local": "Number in this point's own cell",

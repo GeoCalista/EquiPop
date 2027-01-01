@@ -116,6 +116,8 @@ individual-level in-data (rows with duplicate coordinates). Binary Gini
 reduces to 1 - p; entropy is in nats. `mld` (mean log deviation) and
 `theil` are inequality indices for incomes: MLD refuses a zero, Theil
 accepts one, and both split between and within groups - section 10.
+For a value that can be zero or negative neither is defined; `var`
+(the variance) is, and it splits the same way - section 10b.
 Add statistics with one line in `stats.VALUE_STATS`.
 
 ## 10. Inequality between and within groups
@@ -126,13 +128,14 @@ them? Machine 2 answers with the two indices that split exactly into
 those two parts: the mean log deviation (MLD) and the Theil index. The
 Gini does not split this way - it leaves an overlap term - so it has no
 split. The split never changes the neighbourhood: k still counts
-everybody.
+everybody. (A value that can be zero or negative has a third index,
+the variance: section 10b.)
 
 **Asking for it.** Tick MLD, Theil or both among the measures, and name
-the grouping field: in QGIS *2c ▸ ...split MLD / Theil BETWEEN and
-WITHIN the groups of this field*, in Pro *Split MLD / Theil BETWEEN
-and WITHIN the groups of this field*. In Python, through the entry
-both doors use:
+the grouping field: in QGIS *2c ▸ ...split MLD / Theil / variance
+BETWEEN and WITHIN the groups of this field*, in Pro *Split MLD /
+Theil / variance BETWEEN and WITHIN the groups of this field*. In
+Python, through the entry both doors use:
 
 ```python
 import numpy as np
@@ -246,6 +249,63 @@ neighbourhood people come from, and at what scale - is section 17.
 
 **Cost.** Small: measured on 50,000 points at k=400, one field split
 into twenty groups took 28 s against 20 s unsplit.
+
+## 10b. The same split for a value that can be negative: the variance
+**The question.** A net income with debt in it, or a change over time,
+can be zero or negative. MLD and Theil take the logarithm of every
+value, so they refuse such a field. A "safe" logarithm does not rescue
+them: the currency unit becomes the answer. The variance needs no
+logarithm, and it splits exactly into a part between the groups and a
+part within them.
+
+**Asking for it.** Tick *variance* among the measures and name the
+grouping field, as in section 10. In Python:
+
+```python
+import numpy as np
+from equipop.stata_bridge import dispatch
+
+res = dispatch("stats", np.full(4, 50.0), np.full(4, 50.0), unit_size=100,
+               k_values=[4],
+               values={"net": np.array([-1.0, 3.0, 4.0, 4.0])},
+               stats={"net": ["var"]},
+               decompose_by={"grp": np.array(["A", "A", "B", "B"])},
+               min_group=0)
+```
+
+### One neighbourhood, worked by hand
+The four people of section 10, but the first one of group A is in
+debt: A has -1 and 3, B has 4 and 4. The mean is 2.5; A's is 1 and
+B's is 4.
+
+| Column | Value | What it is |
+|---|---|---|
+| `Var_net_4` | 5.6667 | the variance as a statistic, divided by N - 1: 17 / 3 |
+| `Varb_net_4` | 2.2500 | BETWEEN: the variance if everyone had their group's mean = ½ (1 - 2.5)² + ½ (4 - 2.5)² |
+| `Varw_net_4` | 2.0000 | WITHIN: each group's own variance, weighted by its share of the people = ½ × 4 + ½ × 0 |
+| `Varsh_net_4` | 0.5294 | the between-group SHARE, b / (b + w) |
+
+Four things to read off it:
+
+- **b + w is the variance over the people**: 2.2500 + 2.0000 = 4.2500,
+  which is 17 / 4. The split is exact only when the variance is divided
+  by N. The statistic `Var_` divides by N - 1, so b + w is (N - 1) / N
+  of it: three quarters here, and 99.75% at k = 400.
+- **The share is a familiar one**: the share of the variance that lies
+  between the groups is eta squared, the R² of a one-way analysis of
+  variance.
+- **The share does not depend on the unit, or on where zero is.** The
+  same four people counted in öre, or with 100 added to each, give
+  0.5294. No index built on a logarithm can offer that to a value that
+  crosses zero.
+- **It listens to the largest values.** One very rich or very indebted
+  person moves the variance most; MLD listens to the bottom. For
+  ordinary positive incomes MLD stays the first choice. Say which you
+  used.
+
+The columns are empty, never zero, under the same rules as in section
+10: one group only, a group below the minimum size, or nobody with a
+value. The share alone is empty where everybody has the same value.
 
 ## 11. Segregation measures
 `seg_profile(knn_out, k_values, ...)` returns one row per scale plus an

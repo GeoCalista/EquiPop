@@ -56,6 +56,41 @@ given (CellData.sum_matrix), with a crossing ring contributing the
 same share of them as of its people. The neighbourhood is the SAME
 neighbourhood: k still counts everybody.
 
+AND THE VARIANCE (v1.71, BACKLOG 588; John, 1 January 2027). A third
+index, for a value that can be zero or NEGATIVE - a net income with
+debt in it, a change - where MLD and Theil have no logarithm to take.
+John asked whether a "safe log" should be offered there; measured, it
+makes the currency unit the answer (588 has the numbers), and he
+asked what the best solution would be. The variance splits exactly,
+by the law of total variance:
+
+    Var = sum_g s_g (mu_g - mu)^2                (between)
+        + sum_g s_g Var_g                        (within)
+
+with the variance taken over the PEOPLE (divided by N, not N - 1 -
+the split is only exact that way, so Varb_ + Varw_ is (N - 1)/N of
+the statistic Var_). It needs one more sum per group:
+
+    V = sum w y^2                  Var_g = V/W - mu_g^2
+
+THE SHARE, Varsh_, is the between-group share of the variance: eta
+squared, the R-squared of a one-way analysis of variance. It does not
+move when the currency changes OR when a constant is added to
+everybody - which is what no logarithm, safe or not, can offer a
+signed value. And it is the share of half the squared coefficient of
+variation too: that index is Var / (2 mu^2), between and within
+alike, so the factor cancels - without its failure where a mean is
+near zero.
+
+What it is NOT: bottom-sensitive. The variance listens most to the
+largest values, MLD to the smallest. For ordinary positive incomes
+MLD stays the first choice.
+
+Computed on z = (y - m) / s, with m and s the mean and the spread of
+the field over the rows that will be summed: any two constants are
+exact (the split is multiplied back by s^2), and these keep every sum
+near 1, so V/W - mu_g^2 is not the difference of two huge numbers.
+
 THE RELIABILITY RULE (John's ruling: a minimum group size, default 30,
 user-settable). Between-group inequality is biased UPWARD when a group
 is small - a group of three people has a noisy mean, and noise between
@@ -96,7 +131,11 @@ DEFAULT_MIN_GROUP = 30.0
 #: this many distinct values is an identifier or a continuous field.
 MAX_LEVELS = 20
 #: The decomposable indices, in the order their columns are written.
-INDICES = ("mld", "theil")
+#: "var" (BACKLOG 588) is APPENDED, so the columns of a run that asks
+#: for the first two keep their places.
+INDICES = ("mld", "theil", "var")
+#: How each is said in a sentence.
+SAID = {"mld": "MLD", "theil": "Theil", "var": "the variance"}
 #: The columns written once per value field and suffix, whatever the
 #: index: how many groups are present, the smallest of them, and how
 #: many people the split covers (407a - appended, so the older two
@@ -270,7 +309,7 @@ class Plan:
     its sums are turned into columns after it."""
 
     def __init__(self, group_name, labels, value_fields, indices,
-                 min_group, centre=None):
+                 min_group, centre=None, spread=None):
         self.group_name = group_name
         self.labels = labels
         self.value_fields = list(value_fields)
@@ -287,6 +326,11 @@ class Plan:
         #: from the rescaled values, and both indices ignore scale
         self.centre = {f: float((centre or {}).get(f, 0.0))
                        for f in self.value_fields}
+        #: (m, s) per field for the variance: the sums are built from
+        #: z = (y - m) / s, and the split is multiplied back by s^2
+        self.spread = {f: tuple(float(v) for v in
+                                (spread or {}).get(f, (0.0, 1.0)))
+                       for f in self.value_fields}
         # The per-person quantities, one column each, named with
         # brackets - which cannot occur in a GIS field name, so they
         # cannot collide with anything the user has. Groups are told
@@ -297,9 +341,10 @@ class Plan:
 
     def _quantities(self, f) -> dict:
         """{letter: column} for field f: W and S always, L for MLD,
-        Q for Theil."""
+        Q for Theil, Z and V for the variance."""
         want = ["W", "S"] + (["L"] if "mld" in self.indices[f] else []) \
-            + (["Q"] if "theil" in self.indices[f] else [])
+            + (["Q"] if "theil" in self.indices[f] else []) \
+            + (["Z", "V"] if "var" in self.indices[f] else [])
         return {q: f"{f}[{self.group_name}]{q}" for q in want}
 
     @property
@@ -343,11 +388,21 @@ class Plan:
                 new[_gcol("NgN", f, suf)] = W.sum(axis=1)       # 407a
                 ok = (ng >= 2) & (ngmin >= self.min_group)
                 for idx in self.indices[f]:
-                    A = get("L" if idx == "mld" else "Q")
-                    b, w = split_from_sums(idx, W, S, A)
+                    if idx == "var":
+                        # on z, which has no unit - so "no inequality"
+                        # is asked of it there, before the split goes
+                        # back to the field's own units
+                        b, w = split_from_sums("var", W, get("Z"),
+                                               get("V"))
+                    else:
+                        A = get("L" if idx == "mld" else "Q")
+                        b, w = split_from_sums(idx, W, S, A)
                     good = ok & np.isfinite(b) & np.isfinite(w)
                     tot = b + w
                     flat = good & (tot < NO_INEQUALITY)
+                    if idx == "var":
+                        back = self.spread[f][1] ** 2
+                        b, w, tot = b * back, w * back, tot * back
                     with np.errstate(invalid="ignore", divide="ignore"):
                         share = np.where(good & ~flat, b / tot, np.nan)
                     new[_pcol(idx, "b", f, suf)] = np.where(
@@ -440,15 +495,30 @@ def split_from_sums(idx, W, S, A):
     """(between, within) per row, from each group's sums.
 
     W, S, A have one row per neighbourhood and one column per group:
-    people, income, and L (for "mld") or Q (for "theil"). A group with
-    nobody in a neighbourhood contributes nothing to either part. Each
-    group's own index, and the between part, are never below zero
-    (Jensen); what rounding puts below it is set to zero.
+    people, income, and L (for "mld") or Q (for "theil"). For "var"
+    they are people, the sum of z, and the sum of z squared. A group
+    with nobody in a neighbourhood contributes nothing to either part.
+    Each group's own index, and the between part, are never below zero
+    (Jensen; a variance is a mean of squares); what rounding puts
+    below it is set to zero.
     """
     W, S, A = (np.asarray(a, dtype=float) for a in (W, S, A))
     present = W > 0
     w_tot = W.sum(axis=1)
     s_tot = S.sum(axis=1)
+    if idx == "var":
+        # S is each group's sum of z and A its sum of z squared. No
+        # logarithm anywhere, so a value of any sign belongs here.
+        with np.errstate(invalid="ignore", divide="ignore"):
+            safe_w = np.where(present, W, 1.0)
+            m_g = S / safe_w
+            m = (s_tot / w_tot)[:, None]
+            own = np.maximum(A / safe_w - m_g ** 2, 0.0)
+            s_g = W / w_tot[:, None]
+            b = np.where(present, s_g * (m_g - m) ** 2, 0.0).sum(axis=1)
+            w = np.where(present, s_g * own, 0.0).sum(axis=1)
+        there = w_tot > 0
+        return np.where(there, b, np.nan), np.where(there, w, np.nan)
     with np.errstate(invalid="ignore", divide="ignore"):
         mu = s_tot / w_tot
         ln_mu = np.log(mu)[:, None]
@@ -509,16 +579,19 @@ def make_plan(df: pd.DataFrame, value_fields, stats_wanted: dict,
            for f in fields}
     if not any(idx.values()):
         raise ValueError(
-            "[decompose] a decomposition needs MLD or Theil among the "
-            "measures - they are the inequality indices that split "
-            "exactly into a between-group and a within-group part. "
-            "Tick one of them, or leave the grouping field empty.")
+            "[decompose] a decomposition needs MLD, Theil or the "
+            "variance among the measures - they are the ones that "
+            "split exactly into a between-group and a within-group "
+            "part. Tick one of them, or leave the grouping field "
+            "empty. (For a value that can be zero or negative, the "
+            "variance is the one that is defined.)")
     missing = [f for f in fields if not idx[f]]
     if missing:
         raise ValueError(
-            f"[decompose] {missing} would be decomposed without MLD "
-            "or Theil asked for them. Ask for one of the two on every "
-            "value field, or decompose them in separate runs.")
+            f"[decompose] {missing} would be decomposed without MLD, "
+            "Theil or the variance asked for them. Ask for one of the "
+            "three on every value field, or decompose them in "
+            "separate runs.")
     labels, codes = _codes(garr, gname)
     mem = np.asarray(members, dtype=bool)
     no_group = codes < 0
@@ -530,7 +603,20 @@ def make_plan(df: pd.DataFrame, value_fields, stats_wanted: dict,
         base = df[f].to_numpy(float)
         use = mem & ~no_group & np.isfinite(base) & (base > 0)
         centre[f] = float(np.log(base[use]).mean()) if use.any() else 0.0
-    plan = Plan(gname, labels, fields, idx, mg, centre)
+    # for the variance: the mean and the spread of the same rows, so
+    # that what is summed is near 0 and about 1 wide. Any two
+    # constants are exact; a field with no spread at all is left as
+    # it is, and its variance comes out as the nothing it is.
+    spread = {}
+    for f in fields:
+        if "var" not in idx[f]:
+            continue
+        base = df[f].to_numpy(float)
+        use = mem & ~no_group & np.isfinite(base)
+        m = float(base[use].mean()) if use.any() else 0.0
+        sd = float(base[use].std()) if use.any() else 0.0
+        spread[f] = (m, sd if math.isfinite(sd) and sd > 0 else 1.0)
+    plan = Plan(gname, labels, fields, idx, mg, centre, spread)
     df[plan.code_column] = codes
     for f in fields:
         base = df[f].to_numpy(float)
@@ -555,11 +641,19 @@ def make_plan(df: pd.DataFrame, value_fields, stats_wanted: dict,
             df[q["L"]] = lny
         if "Q" in q:
             df[q["Q"]] = y * lny
+        if "Z" in q:
+            m, sd = plan.spread[f]
+            z = np.where(have, (base - m) / sd, 0.0)
+            df[q["Z"]] = z
+            df[q["V"]] = z * z
     rule = (f"each holds at least {mg:g} people" if mg > 0
             else "no minimum group size")
     used = [s for s in INDICES if any(s in idx[f] for f in fields)]
+    said = [SAID[s] for s in used]
+    said = said[0] if len(said) == 1 else \
+        ", ".join(said[:-1]) + " and " + said[-1]
     print(f"[decompose] '{gname}' splits {', '.join(fields)} into "
           f"{len(labels)} groups ({', '.join(labels)}); "
-          f"{' and '.join(PREFIX[s] for s in used)} reported where at "
+          f"{said} reported where at "
           f"least two groups are present and {rule}.")
     return plan

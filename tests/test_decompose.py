@@ -445,8 +445,9 @@ def test_the_prediction_is_the_result():
 
 
 @pytest.mark.parametrize("kw, words", [
+    # BACKLOG 588: the variance is a third index that splits
     (dict(stats={"inc": ["mean"]}, decompose_by={"g": [0, 0, 1, 1]}),
-     "needs MLD or Theil"),
+     "needs MLD, Theil or the variance"),
     (dict(stats={"inc": ["mld"]}, decompose_by={"g": [0, 0, 0, 0]}),
      "only one group"),
     (dict(stats={"inc": ["mld"]}, decompose_by={"g": [0, 0, 1, 1],
