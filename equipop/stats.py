@@ -35,6 +35,18 @@ import numpy as np
 
 
 # ---------------------------------------------------------------- helpers
+#: WHAT DOES WORK for a value that can be zero or negative - said by
+#: each of the three refusals below (BACKLOG 588; John, 1 January
+#: 2027, asked what to offer there in place of a "safe log"). Each
+#: used to end at "use a non-negative variable", which for a net
+#: income or a change is no way on at all.
+SIGNED_VALUES = (
+    " For a value that can be zero or negative - a net income, a "
+    "change - the mean, the median, the standard deviation and the "
+    "variance are all defined, and the variance can be split between "
+    "and within groups as MLD and Theil are.")
+
+
 def check_gini_input(values, where: str = "this variable") -> None:
     """Refuse a Gini over data containing negative values.
 
@@ -71,7 +83,8 @@ def check_gini_input(values, where: str = "this variable") -> None:
             "some. Remove the Gini, or use a non-negative variable. "
             "(Shifting the values to make them non-negative changes "
             "the answer: the Gini is not translation-invariant, and a "
-            "single shift compresses low-mean neighbourhoods hardest.)")
+            "single shift compresses low-mean neighbourhoods hardest.)"
+            + SIGNED_VALUES)
 
 
 def check_mld_input(values, where: str = "this variable") -> None:
@@ -110,7 +123,7 @@ def check_mld_input(values, where: str = "this variable") -> None:
             "makes it infinite. Use Theil instead - it accepts zeros. "
             "(Replacing the zeros with a small number does not rescue "
             "MLD: the number chosen becomes the answer, and the result "
-            "then depends on the currency unit.)")
+            "then depends on the currency unit.)" + SIGNED_VALUES)
 
 
 def check_theil_input(values, where: str = "this variable") -> None:
@@ -134,7 +147,8 @@ def check_theil_input(values, where: str = "this variable") -> None:
             f"Theil is not defined for negative values, and {where} "
             f"has {bad}. Remove Theil, or use a non-negative variable. "
             "(Shifting the values to make them non-negative changes "
-            "the answer: Theil is not translation-invariant.)")
+            "the answer: Theil is not translation-invariant.)"
+            + SIGNED_VALUES)
 
 
 def _mld(x) -> float:

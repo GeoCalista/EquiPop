@@ -113,6 +113,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-77 | A missing code is taken out of groups and values, never out of the population | In force |
 | R-78 | The accessibility engine refuses a negative demand and a negative supply | In force |
 | R-79 | In the accessibility engine, no number given is zero and the row stays | In force |
+| R-80 | A value that can be zero or negative is split by its variance; no safe log is offered | In force |
 
 ---
 
@@ -262,7 +263,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 ### R-20 · MLD refuses a zero; the group split has a minimum size
 **Rule.** MLD refuses a zero value and names Theil, which is defined at zero. The between/within split is reported only for groups of at least the minimum size (30 by default, settable). Below it, or with one group, the split columns are empty, not zero. The split is ex ante only for now.
 **Why.** Replacing zeros makes the replacement the answer: MLD then depends on the currency unit. Between-group inequality is biased upward in small groups.
-**Source.** BACKLOG 405 (v1.55.0); 588 (1 January 2027: a "safe log" asked about and not adopted - measured, it fails the same way).
+**Source.** BACKLOG 405 (v1.55.0); 588 (1 January 2027: a "safe log" asked about and not adopted - measured, it fails the same way); R-80 is what is offered for a value that can be zero or negative.
 **Pinned by.** `tests/test_decompose.py::test_mld_refuses_a_zero_and_names_theil`
 **Status.** In force.
 
@@ -753,4 +754,13 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 **Why.** John, 1 January 2027, on the two questions BACKLOG 587 left him. For a facility with no amount: "if we give the facility the value of zero instead - it acts as value holder but doesn't add". For a row with no demand, asked whether it should still get its own access as a row with no population gets its own counts: "if possible, add results". Before this, one missing amount made the access missing for everybody within that facility's reach; one missing demand made it 0 for everybody near that row through Python, and through Stata the row was left out and got nothing.
 **Source.** BACKLOG 587.
 **Pinned by.** `tests/test_fca_inputs.py::test_a_row_with_no_demand_holds_nobody_and_keeps_its_results`, `tests/test_fca_inputs.py::test_a_facility_with_no_amount_is_kept_and_counts_as_zero`, `tests/test_fca_inputs.py::test_stata_s_way_in_gives_the_row_its_results_too`, `tests/test_fca_inputs.py::test_no_number_is_zero_in_every_mode`
+**Status.** In force.
+
+## C, continued. Statistics
+
+### R-80 · A value that can be zero or negative is split by its variance; no safe log is offered
+**Rule.** The between and within split has a third index, the variance, for a value that can be zero or negative: `Varb_`, `Varw_` and the share `Varsh_`. The variance is taken over the people (divided by N), so between plus within is exact; it is (N - 1)/N of the statistic `Var_`, which divides by N - 1. The share is the between-group share of the variance (eta squared) and is empty where the neighbourhood has no variance. The minimum group size of R-20 applies as it does to MLD and Theil. No "safe log" is offered, as an option or otherwise. The refusals of the Gini, MLD and Theil name what is defined for such a value.
+**Why.** John, 1 January 2027, on an income with debt in it: "for log values - should we offer safe logs (I think they are just absolute values of the log), or do you suggest we just warn that negative values doesn't work in those cases? No need to ask me - go with your best solution - and if yes - let us make safe logs optional." Measured, a safe log makes the currency unit the answer - 5.3410 in SEK, 1.8961 in thousand SEK and 0.0036 in million SEK for the same four people - and gives a neighbourhood where everybody is in debt an inequality below zero. He then asked "what would be the best solution for 588?" and to the advice said "please proceed". The variance is defined for any sign and splits exactly (the law of total variance). Its share does not move when the unit changes or when a constant is added to everybody, which no logarithm can offer a signed value; and it is the share of half the squared coefficient of variation as well, without that index's failure where a mean is near zero. It listens most to the largest values, where MLD listens to the smallest, so for ordinary positive incomes MLD stays the first choice.
+**Source.** BACKLOG 588. R-20 is MLD's refusal of a zero, and this is the way on from it.
+**Pinned by.** `tests/test_variance_split.py::test_four_people_one_of_them_in_debt`, `tests/test_variance_split.py::test_between_plus_within_is_the_variance_over_the_people`, `tests/test_variance_split.py::test_the_share_is_eta_squared`, `tests/test_variance_split.py::test_the_share_does_not_move_with_the_unit_or_the_zero`, `tests/test_variance_split.py::test_and_the_safe_log_s_does`, `tests/test_variance_split.py::test_the_minimum_group_size_empties_it_and_the_default_is_thirty`, `tests/test_variance_split.py::test_no_variance_at_all_is_zero_with_an_empty_share`, `tests/test_variance_split.py::test_a_refusal_names_what_does_work`
 **Status.** In force.

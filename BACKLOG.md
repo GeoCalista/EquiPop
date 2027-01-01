@@ -111,7 +111,9 @@ review's own order of urgency:
     accessibility engine takes a negative demand as a number - BUILT
     1 January 2027, a negative supply refused with it (John); 588 and
     589 are what the discussion of it left: a safe log asked about
-    and not adopted, and the idea of a declared signed mode;
+    and not adopted - the variance, split between and within groups,
+    BUILT in its place the same evening (R-80) - and the idea of a
+    declared signed mode;
   what leaves the computer, and what is written over: 568 (the
     assistant's server), 569, 570, 571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
@@ -3919,8 +3921,9 @@ because machine 3 stores tiles that way and says so in its manifest.
   this is something we should consider, but I want us to discuss the
   potential use."
 
-- 588 | OPEN, DECIDED (no safe log); what could be offered instead is
-  a proposal for John | John's question of 1 January 2027 | "FOR LOG
+- 588 | BUILT 1 JANUARY 2027, NOT YET RELEASED (no safe log; the
+  variance is the split's third index - R-80) | John's question of
+  1 January 2027 | "FOR LOG
   VALUES - SHOULD WE OFFER SAFE LOGS (I THINK THEY ARE JUST ABSOLUTE
   VALUES OF THE LOG), OR DO YOU SUGGEST WE JUST WARN THAT NEGATIVE
   VALUES DOESN'T WORK IN THOSE CASES? NO NEED TO ASK ME - GO WITH
@@ -3957,8 +3960,8 @@ because machine 3 stores tiles that way and says so in its manifest.
   WHAT ALREADY WORKS FOR A VALUE THAT CAN BE NEGATIVE: the mean, the
   median, the standard deviation, the variance, the minimum and the
   maximum.
-  WHAT COULD BE OFFERED, as the optional thing John asked for - A
-  PROPOSAL, NOT BUILT:
+  WHAT COULD BE OFFERED, as the optional thing John asked for - THE
+  PROPOSAL, as written that afternoon (what was built is below):
     (a) SMALL: the three refusals name what does work. Theil's says
         "remove Theil, or use a non-negative variable" and stops; for
         a net income that is no way on. One more sentence each.
@@ -3973,6 +3976,116 @@ because machine 3 stores tiles that way and says so in its manifest.
         A new index in the split is a method decision: which of the
         two, people-weighted how, under which names, and whether
         R-20's minimum group size applies.
+  WHAT WAS BUILT, 1 JANUARY 2027. John, the same evening: "please
+  advise, what would be the best solution for 588?" The advice was
+  (b) with the variance itself, and (a) with it; he answered "please
+  proceed". It is ruling R-80.
+  THE VARIANCE IS THE SPLIT'S THIRD INDEX (decompose.py). Ticked as
+  a statistic on a value field that has a grouping field - QGIS tool
+  2, box 2c; Pro's value statistics; stats= with decompose_by= in
+  Python - it writes three columns beside Ng_, NgMin_ and NgN_:
+    Varb_   the variance BETWEEN the groups: what would be left if
+            everybody had their group's mean;
+    Varw_   the variance WITHIN them: each group's own variance,
+            weighted by its share of the people;
+    Varsh_  Varb_ / (Varb_ + Varw_): the share of the variance that
+            lies between the groups.
+  The four decisions the proposal left open, as advised and built:
+    WHICH OF THE TWO - the variance, not half the squared
+      coefficient of variation. The SHARE is the same number for
+      both (that index is Var / (2 mean^2), between and within
+      alike, so the factor cancels - tested), and the variance has
+      no mean to divide by, so a net income whose mean is near zero
+      does it no harm.
+    OVER THE PEOPLE - divided by N, not N - 1: the split is exact
+      only that way. So Varb_ + Varw_ is (N - 1)/N of the statistic
+      Var_, which divides by N - 1 and is left as it was: three
+      quarters of it with four people, 99.75% at k = 400. The column
+      descriptions and the manual say so.
+    THE NAMES - Varb_, Varw_, Varsh_, made as MLDb_ and Theilb_
+      are, and written AFTER them, so no column that was there
+      moves.
+    THE MINIMUM GROUP SIZE of R-20 applies unchanged (30 unless
+      set), and where one group is present the columns are empty,
+      not zero.
+  AND ONE THE PROPOSAL DID NOT NAME: where a neighbourhood has no
+  variance at all - everybody has the same value - between and
+  within are 0 and the SHARE IS EMPTY, as MLD's is. 0/0 is not a
+  share.
+  THE SHARE IS ETA SQUARED, the R-squared of a one-way analysis of
+  variance (tested against a regression on the groups). It does not
+  move when the currency changes, and it does not move when a
+  constant is added to everybody: the same eight people in öre, in
+  millions, in billions, with 100 added or a million added give the
+  same share to nine digits. The second of those is what no
+  logarithm can offer.
+  BY HAND, the example the manual now carries (MANUAL_TOPICS 10b):
+  four people, A has -1 and 3, B has 4 and 4. The mean is 2.5 and
+  the group means 1 and 4, so between = 1/2 x 1.5^2 + 1/2 x 1.5^2 =
+  2.25; A's own variance is 4 and B's 0, so within = 2.00; the share
+  is 2.25 / 4.25 = 0.5294; and Var_ is 17/3 = 5.6667 = 4.25 x 4/3.
+  And this entry's own four people, (167, 176) and (189, -50), run
+  through dispatch: 2,601.00 between, 7,150.25 within, the share
+  0.2667, Var_ 13,001.67.
+  HOW IT IS COMPUTED. One more sum per group: of the value squared.
+  Not of the value as it comes - the sums are taken of z = (value -
+  m) / s, with m and s the mean and the spread of the field over the
+  rows that are summed, and the split is multiplied back by s^2. Any
+  two constants are exact; these two keep every sum near 1, so a
+  group's variance is not the difference of two huge numbers.
+  Tested with incomes of 100,000,000 give or take 300: the split
+  agrees with numpy to eight digits, and with the constants taken
+  out that test fails. "No variance" is asked of z as well, so it
+  does not depend on the unit either.
+  THE THREE REFUSALS NAME WHAT WORKS ((a) above). The Gini's, MLD's
+  and Theil's now end: "For a value that can be zero or negative - a
+  net income, a change - the mean, the median, the standard
+  deviation and the variance are all defined, and the variance can
+  be split between and within groups as MLD and Theil are." The two
+  refusals of the split itself say "MLD, Theil or the variance"
+  where they said "MLD or Theil".
+  WHAT CHANGES FOR A RUN THAT WORKED BEFORE. No number: MLD's and
+  Theil's columns are the same to the last bit with the variance
+  ticked and without (tested on 1,200 rows of fractional people, at
+  k = 100 and 500). Two things a user can meet:
+    a run with the variance AND MLD or Theil ticked, and a grouping
+      field, gains three columns per field and k. They come last.
+    a field with the variance ticked and a grouping field, and
+      neither MLD nor Theil, was refused ("a decomposition needs MLD
+      or Theil"). It now runs.
+  THE DOORS: Python, QGIS and Pro - the three that have the split.
+  Stata (205), the R door and the assistant's server do not have
+  it, and nothing was added to them.
+  WRITTEN DOWN: R-80, and R-20's source; MANUAL_TOPICS 9 and 10,
+  and a new chapter 10b whose numbers a test runs; the help of the
+  measures, of the grouping box and of the tool, in QGIS and Pro;
+  what each new column holds, where the doors read it (describe.py).
+  TESTS: tests/test_variance_split.py, 37, and two more in
+  tests/test_manual_split.py for chapter 10b. The whole suite on the
+  final state: 4,055 passed, 12 skipped.
+  SEEN RED, ten ways: the between term not squared; the within part
+  not weighted by the group's share; the split not put back into the
+  field's own units; the sum of z in the place of the sum of z
+  squared; "no variance" asked in the field's own units; the sums
+  built from the values as they come; a group with nobody counted as
+  present; the sentence left off one refusal; the variance taken out
+  of the list of indices; one number of chapter 10b changed in the
+  manual. THE FIFTH DID NOT GO RED AT FIRST: the tests had a field
+  in millions, whose variance is still above the threshold. A field
+  in billions was added, and fields that are equal within each
+  neighbourhood in three units; then it did.
+  NOT DONE, and said:
+    INEQUALITY OF OPPORTUNITY (opportunity.py) still takes MLD and
+      Theil only. It is another machine with a ruling of its own.
+    Var_ STILL DIVIDES BY N - 1, as the standard deviation does.
+      That the split divides by N is said wherever the columns are
+      described, not changed in either place.
+    HALF THE SQUARED COEFFICIENT OF VARIATION is not a column. Its
+      share is Varsh_; its level fails where a mean is near zero.
+    WHAT THE SAFE LOG WAS ASKED FOR is served for the split and for
+      the statistics that never needed a logarithm. There is still
+      no bottom-sensitive index for a value that can be negative:
+      there is none to offer - that property is the logarithm's.
 
 - 587 | BUILT 1 JANUARY 2027, NOT YET RELEASED | P1 by the review's
   own measure (a wrong number and no

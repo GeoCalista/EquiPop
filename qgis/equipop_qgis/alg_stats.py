@@ -120,9 +120,9 @@ class ValueStatistics(EquipopAlgorithm):
         # v1.55.0, BACKLOG 405. Any field type: a group is as often
         # text (country of birth) as a code.
         self.add(QgsProcessingParameterField(
-            "decompose", "2c \u25b8 ...split MLD / Theil BETWEEN and "
-            "WITHIN the groups of this field (born abroad, parental "
-            "education) - optional",
+            "decompose", "2c \u25b8 ...split MLD / Theil / variance "
+            "BETWEEN and WITHIN the groups of this field (born abroad, "
+            "parental education) - optional",
             parentLayerParameterName="layer", optional=True))
         self.add(QgsProcessingParameterNumber(
             "mingroup", "2d \u25b8 ...smallest group, in people, for "

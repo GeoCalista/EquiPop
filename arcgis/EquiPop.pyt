@@ -8146,9 +8146,12 @@ class ValueStatistics:
             "weights by them, fractions included. Output "
             "columns like Mean_<f>_k, Med_<f>_k, P90_<f>_k, plus "
             "Nv_<f>_k = how many neighbours had a usable value (the "
-            "honesty column). MLD and Theil can be split BETWEEN and "
+            "honesty column). MLD, Theil and the variance can be "
+            "split BETWEEN and "
             "WITHIN the groups of a field: MLDb_ / MLDw_ / MLDsh_ "
-            "(the between-group share), with Ng_, NgMin_ and NgN_ "
+            "(the between-group share; Varb_ / Varw_ / Varsh_ for the "
+            "variance, the one to use when a value can be zero or "
+            "negative), with Ng_, NgMin_ and NgN_ "
             "saying how many groups were present, the smallest, and "
             "how many people the split covers. Input: "
             "point layer (geometry) or plain table (X/Y guessed, "
@@ -8184,9 +8187,10 @@ class ValueStatistics:
                _p("pcts", "Percentiles (plain numbers, e.g. 10 25 75 "
                   "90)", "GPString", required=False),
                # v1.55.0, BACKLOG 405
-               _p("decompose", "Split MLD / Theil BETWEEN and WITHIN "
-                  "the groups of this field (born abroad, parental "
-                  "education) - optional", "Field", required=False),
+               _p("decompose", "Split MLD / Theil / variance BETWEEN "
+                  "and WITHIN the groups of this field (born abroad, "
+                  "parental education) - optional", "Field",
+                  required=False),
                _p("mingroup", "Smallest group, in people, for the "
                   "split to be reported", "GPDouble", required=False),
                _p("k", "k values", "GPString"),
