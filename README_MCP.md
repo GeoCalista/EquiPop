@@ -33,7 +33,25 @@ microdata that is the leak to close. So:
   many are missing, how many distinct values, the mean, the median and
   the 10th and 90th percentiles. Not the minimum or the maximum, which
   are one person's values; and **none of those below ten values**,
-  because a summary of so few is the rows;
+  because a summary of so few is the rows. Only the count of missing
+  values is said at any size. The ten are counted where the numbers
+  come from: a result column made from a field with four numbers in
+  it gets no statistics, however many rows the table has;
+- **messages and stops are the server's own** (BACKLOG 568): a code,
+  the field it is about, and what to do - never a value from your
+  data, and nothing of its own about a field with fewer than ten
+  numbers. What EquiPop itself printed for the run - its notes and
+  warnings, which name extremes and counts on purpose - is written to
+  a text file next to the result, `name_counts_messages.txt`. A run
+  that stops leaves `name_counts_stopped.txt` with the full reason.
+  The assistant is told where that file is, not what is in it: open
+  it yourself, and tell the assistant what you choose to;
+- **a known gap, BACKLOG 590, open**: a result file is a new table
+  with many rows. What one answer withholds - a column made from
+  four incomes - a later look at the RESULT file summarises, and a
+  column of minima or maxima (`Min_`, `Max_`) is summarised like any
+  other. Until that is closed, keep restricted data away from the
+  server;
 - the full result is written to a **new file next to the input**, and
   the assistant receives the file's path;
 - **no row leaves** unless you start the server yourself with

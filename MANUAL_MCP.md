@@ -135,7 +135,22 @@ rule (R-63) is:
   mean, the median and the 10th and 90th percentiles. Not the minimum
   or the maximum, because those are one person's values. And **none
   of those for fewer than ten values**: the mean of three people is
-  nearly the three people, and the "extent" of one point is the point;
+  nearly the three people, and the "extent" of one point is the point.
+  Only how many values are missing is said at any size. The ten are
+  counted where the numbers come from: if a field holds four incomes
+  in a table of sixty rows, the columns made from it get no
+  statistics, because sixty neighbourhood means of four people are
+  still those four people;
+- **what the assistant is told about a run is written by the server,
+  not by EquiPop's engine**: a short code, the field it is about, and
+  what to do - never a value from your data. EquiPop's own messages
+  are written for you, at your computer, and they name single values
+  on purpose ("goes down to -839", "the largest ratio is 59.70"). So
+  they are saved to a text file next to the result,
+  `name_counts_messages.txt`, and a run that stops leaves
+  `name_counts_stopped.txt` with the full reason. The assistant is
+  told where the file is and not what is in it. Open it, and tell the
+  assistant what you choose to;
 - the full result is written to a **new file next to your input**;
   the assistant is told the path and the summaries, not the rows;
 - **no row ever leaves** unless you yourself start the server with the
@@ -152,6 +167,13 @@ rule (R-63) is:
 - a **zip or other archive is never opened**: unpacking it would write
   files next to it, and looking must change nothing. Unzip it yourself
   and name the layer inside.
+
+One gap is known and open (BACKLOG 590). A result file is a new
+table with many rows: what one answer withholds - a column made from
+four incomes - a later look at the result file summarises, and a
+column of minima or maxima (`Min_`, `Max_`) is summarised like any
+other. **Until that is closed, keep restricted data away from the
+server.**
 
 Two things this does not cover. First, **what you type** goes to the
 assistant too: do not paste rows into the chat. Second, **a mean is
@@ -187,8 +209,11 @@ Questions that work well:
 - *Summarise the result's R_foreign_500 by the municipalities in
   kommuner.gpkg.* — tool 1b on tool 1's output: neighbourhoods drawn
   by people beside areas drawn by borders;
-- *Why are 300 points reported as snapped?* — it reads the run's
-  messages, which the server returns with every result;
+- *Is there anything I should know about this run?* — the assistant
+  tells you what the server noted itself (rows without a value, a
+  share above 1) and which text file next to the result holds
+  EquiPop's own messages. Read that file; if you want help with a
+  line in it, tell the assistant what it says;
 - *Put the result's R_foreign_500 on H3 hexagons at resolution 8.* —
   tool 1b makes the hexagons where the points are and writes them,
   with their H3 index, to a GeoPackage next to the points.
@@ -227,7 +252,19 @@ Questions that work well:
   full path, and restart.
 - **"fewer than 10 values: no statistics"** in a summary: not an error.
   So few values would be the rows themselves (section 5); the file on
-  disk is complete.
+  disk is complete. The same for **"fewer than 10 values of income
+  are behind this column"**: the column has many rows, and only a few
+  numbers went into them.
+- **A stop that begins with a word in brackets**, such as
+  `[negative_people]`, `[statistic_not_defined]` or `[run_stopped]`:
+  the assistant was given the server's own short reason and the path
+  of a text file next to your input, `name_counts_stopped.txt`. That
+  file holds EquiPop's full sentence, with the numbers. Read it there.
+  `[run_stopped]` alone means the server could say nothing itself -
+  always the case for a field with fewer than ten numbers in it.
+- **Text files appear next to my results**: they are EquiPop's own
+  messages for each run (section 5). They are never sent anywhere and
+  nothing is written over; delete them when you have read them.
 - **"Archives are not opened by the server"**: unzip the file and name
   the layer or table inside.
 - **"The areas are in EPSG:4326 and the points in EPSG:3006"**: save

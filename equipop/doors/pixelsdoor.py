@@ -569,6 +569,46 @@ def describe(value="", base="", treatment="", hectares="",
     return out
 
 
+def check_boxes(value="", base="", treatment="", hectares="", radius="",
+                cell="", *, layer_is_metric: bool = True,
+                same_crs: bool = True):
+    """What was TYPED, checked before any raster is opened, in the
+    order a run has always checked it: the door's reading of the two
+    layers' systems, the formula, the two ranges, the hectares, the
+    radii and the analysis cell. Returns (formula, base, treatment,
+    hectares, radii, cell) as run() uses them.
+
+    BACKLOG 568. These lines were the top of run(). They are a
+    function of their own because every sentence here is made from the
+    typed text and the layers' coordinate systems alone - no pixel and
+    no point has been read - so the MCP server may pass such a
+    sentence on whole, where whatever run() says after this point
+    stays on the computer. run() calls this itself, so the two cannot
+    come to check differently."""
+    if not layer_is_metric:
+        raise BadNumber(
+            "The people layer is not in metres (it is in degrees, or "
+            "in feet). Distances and hectares need metres: save the "
+            "layer in a projected coordinate system in metres (UTM, "
+            "SWEREF99 TM, ETRS89 LAEA...), put the raster in the same "
+            "one, and run again.")
+    if not same_crs:
+        raise BadNumber(
+            "The raster and the people layer are in different "
+            "coordinate systems. Project the raster to the layer's "
+            "system first (QGIS: Raster > Projections > Warp; Pro: "
+            "Project Raster), then run again.")
+    formula = parse_value(value)
+    base_spec = parse_range(base, "base")
+    treat_spec = parse_range(treatment, "treatment")
+    ks = parse_hectares(hectares)
+    rs = parse_radius(radius)
+    if not ks and not rs:
+        raise BadNumber("Give hectares to gather (such as 1 5 20), a "
+                        "radius, or both.")
+    return formula, base_spec, treat_spec, ks, rs, parse_cell(cell)
+
+
 def run(people: pd.DataFrame, raster=None, *, rasters=None, value="",
         base="", treatment="", hectares="", radius="", cell="",
         layer_is_metric: bool = True, same_crs: bool = True,
@@ -599,28 +639,9 @@ def run(people: pd.DataFrame, raster=None, *, rasters=None, value="",
 
     from ..bandmath import evaluate
     from ..pixels import mass_from_values, move_pixels, reach, to_cells
-    if not layer_is_metric:
-        raise BadNumber(
-            "The people layer is not in metres (it is in degrees, or "
-            "in feet). Distances and hectares need metres: save the "
-            "layer in a projected coordinate system in metres (UTM, "
-            "SWEREF99 TM, ETRS89 LAEA...), put the raster in the same "
-            "one, and run again.")
-    if not same_crs:
-        raise BadNumber(
-            "The raster and the people layer are in different "
-            "coordinate systems. Project the raster to the layer's "
-            "system first (QGIS: Raster > Projections > Warp; Pro: "
-            "Project Raster), then run again.")
-    formula = parse_value(value)
-    base_spec = parse_range(base, "base")
-    treat_spec = parse_range(treatment, "treatment")
-    ks = parse_hectares(hectares)
-    rs = parse_radius(radius)
-    if not ks and not rs:
-        raise BadNumber("Give hectares to gather (such as 1 5 20), a "
-                        "radius, or both.")
-    cell_m = parse_cell(cell)
+    formula, base_spec, treat_spec, ks, rs, cell_m = check_boxes(
+        value, base, treatment, hectares, radius, cell,
+        layer_is_metric=layer_is_metric, same_crs=same_crs)
     pairs = _named(rasters, raster)
     bands, meta = _bands(pairs, formula, say)
     geographic = bool(meta["geographic"])

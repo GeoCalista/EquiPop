@@ -115,7 +115,9 @@ review's own order of urgency:
     BUILT in its place the same evening (R-80) - and the idea of a
     declared signed mode;
   what leaves the computer, and what is written over: 568 (the
-    assistant's server), 569, 570, 571;
+    assistant's server - its words BUILT 1 January 2027, the QGIS
+    half open; and 590, found while building it: what a second call
+    can be made to say), 569, 570, 571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
   significance, access and assignment: 576, 577, 578;
   rasters and tiled runs: 579, 580, 581;
@@ -3903,6 +3905,59 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 590 | OPEN, FOR JOHN TO DECIDE | P1 by the review's own measure (a
+  value leaves the computer); found 1 January 2027 while building
+  568, not in the review; run here | WHAT ONE ANSWER WITHHOLDS, THE
+  NEXT CALL GIVES - AND A COLUMN OF MAXIMA IS SUMMARISED LIKE ANY
+  OTHER. R-63's floor counts the values in a column. A result file is
+  a new table with many rows, and the assistant can ask about it.
+  Two routes, both run here after 568:
+  (1) THE RESULT FILE. Sixty rows; one of them has an income,
+      4,321.98765. Tool 2, mean, k = 100000. The run's answer gives
+      Mean_inc_100000 no statistics (568). Then:
+        equipop_look at the result file:  Mean_inc_100000, mean
+                                          4321.98765;
+        tool 2 again ON the result file,
+          mean of that column, k = 5:     Mean_Mean_inc_100000_5,
+                                          mean 4321.98765.
+      Nobody has to mean harm: "now look at the result" is the
+      natural next question.
+  (2) EXTREMES. Four hundred incomes. Tool 2, "min max p1 p99",
+      k = 100000 - every neighbourhood is everybody:
+        Min_inc_100000   mean = median = p10 = p90 = 3,746.02
+        Max_inc_100000   all four 106,215.37
+        P1_inc_100000    all four 4,688.01
+        P99_inc_100000   all four 89,770.21
+      and those are the file's own minimum, maximum, 1st and 99th
+      percentile. R-63: "not the minimum or the maximum, which are
+      one person's values". A look at the result file gives the same.
+  WHAT WOULD CLOSE BOTH - A PROPOSAL, NOT BUILT. The server MARKS the
+  columns that get no statistics, in a small file next to each
+  result it writes; a look and every later run read the marks; and a
+  column made from a marked column is marked. Marked when it is made:
+    (a) a column with fewer than ten numbers behind it (568's rule,
+        which then holds across calls);
+    (b) Min_, Max_ and Range_ columns: every value in them is one
+        person's value, or the difference of two;
+    (c) percentile columns - JOHN'S TO SAY WHICH: all of them, or
+        those outside p10 to p90, the two R-63 already lets out.
+  The marks are for the assistant's questions only: the result file
+  itself is complete, and a person who deletes the small file has
+  chosen to (the server has no tool that deletes).
+  TWO WAYS LOOKED AT AND NOT PROPOSED. A rule on the NAME (no
+  statistics for a column called Max_...): it catches the person's
+  own column Max_temp, and it cannot see (a) at all - a mean of one
+  income is called Mean_. A floor on DISTINCT values (no statistics
+  below ten distinct values): it takes away the mean of a 0/1 column,
+  the commonest honest question there is, and four people's incomes
+  make up to fifteen distinct neighbourhood means.
+  ALSO FOR THE DECISION: a people field that is 0 for all but a few
+  rows is closed by 568 (fewer than ten rows hold anybody); small
+  COUNTS in a total (T_ of a flag that three people have) are not a
+  question R-63 has an answer to yet.
+  UNTIL THEN: restricted data stays away from the server. 568 closed
+  the messages and the stops; it did not make the summaries safe.
+
 - 589 | OPEN, AN IDEA - NOT TO BE BUILT WITHOUT DISCUSSION | from
   the discussion of 587, 1 January 2027 | A DECLARED SIGNED MODE. The
   engine refuses a negative count of people and a negative supply,
@@ -4559,7 +4614,9 @@ because machine 3 stores tiles that way and says so in its manifest.
   namespace of the files, 556 and queue item 2; the bundle folder,
   F10 - a move that fails leaves only the marker, tools/bundle_out.py.)
 
-- 568 | OPEN | P1, review of 1.71.0.dev8 (its C1); not run here | THE
+- 568 | THE SERVER'S HALF BUILT 1 JANUARY 2027, NOT YET RELEASED;
+  the QGIS half at the end of this entry is OPEN | P1, review of
+  1.71.0.dev8 (its C1); run here | THE
   SERVER KEEPS SMALL NUMBERS OUT OF ITS SUMMARIES AND NOT OUT OF ITS
   MESSAGES. R-63 keeps row values and statistics of fewer than ten
   out of what the assistant's server returns. With rows = False, one
@@ -4581,6 +4638,122 @@ because machine 3 stores tiles that way and says so in its manifest.
   the run record and its text companion (qgis/equipop_qgis/base.py,
   alg_counts.py, alg_stats.py). Use the public form for inputs and
   outputs alike. No real secret was looked at.
+  WHAT WAS BUILT, 1 JANUARY 2027, John having said "please move with
+  568". It is an amendment of R-63.
+  RUN HERE FIRST, AND IT HELD. One row, population 10, group 597,
+  k = 9: every summary withheld, and in the messages "by up to 587 -
+  the largest ratio is 59.70" and "by up to 528.3". A group of -839:
+  "goes down to -839 ... missing(-839)" as the text of the error. A
+  population of -7 the same. Almost every line the engine prints has
+  a number of the data in it - "global N = 10" is the one row's
+  population - because it is written for somebody at the computer.
+  THE RULE NOW. A message or a stop that leaves is the SERVER'S OWN
+  (a new module, equipop/mcp/words.py): a code, the field, what to
+  do. It is made from four things only - what the assistant typed;
+  the names of columns and files and the number of rows; the
+  coordinate system; and a yes or a no the server found out by
+  looking itself ("this field holds at least one value below zero"),
+  never the value and never how many.
+  WHAT THE ENGINE SAID STAYS ON THE COMPUTER, in a new text file next
+  to the result: people_counts_messages.txt beside people_counts.csv.
+  A run that stops leaves people_counts_stopped.txt next to the
+  input, with what was printed up to there and the engine's whole
+  sentence. The assistant gets the file's path ("messages_file", or
+  in the text of the stop) and a sentence saying why the words were
+  kept back. Nothing is written over: a second file gets a number,
+  as results do. Only inside the folders the server may open. A look
+  writes nothing, so what a reader printed for a look is dropped.
+  THE SAME ONE ROW NOW: one message, code engine_messages, naming the
+  file; and in the file, the engine's lines with 59.70 and 587.
+  THE STOPS. The engine stays the judge of whether a run stops - the
+  server refuses nothing the other doors would run. AFTER a stop the
+  server looks at the inputs itself and says what it finds:
+    [negative_people]        the people field has a value below zero
+    [negative_count]         a count field has one
+    [statistic_not_defined]  the Gini or Theil asked of a field with a
+                             value below zero, MLD of zero or less
+    [no_usable_coordinates]  no row has both coordinates
+    [run_stopped]            nothing of its own to say: the file
+  each with the field's name and what to do, and the path of the
+  file. What the assistant TYPED wrongly comes back whole, as before,
+  now with a code: [check_the_call], [not_a_column], [no_such_file],
+  [outside_allowed_folders], [degrees], [not_metres], [cannot_read]
+  and others of the same kind. For tool 3b the door's checks of the typed text
+  moved into a function of their own (pixelsdoor.check_boxes), which
+  the run calls itself and the server calls before it - so a mistyped
+  number still comes back as the sentence about that number.
+  Anything nobody foresaw leaves as its kind alone ("a KeyError").
+  A YES NEEDS TEN NUMBERS TOO. "This field holds a value below zero"
+  about a table of one row is that row. So the server says nothing of
+  its own about the values of a field with fewer than ten numbers in
+  it, and does not say "the engine wrote a NOTE" below ten rows. What
+  it says about BLANKS has no floor: the count of missing values has
+  always been said at any size.
+  WHAT THE SERVER NOTES ABOUT A RUN THAT WORKED, each a yes with its
+  field: rows without coordinates, without a number in the people
+  field, without a value; R_ above 1 somewhere ("the two may be the
+  wrong way round"); and that the engine wrote a NOTE or WARNING,
+  which is in the file. Its older lines of its own are kept, with
+  codes: the UTM zone it placed the points in, the names kept beside
+  each other, the decay curve, H3 read as it is.
+  THE SHAPE OF AN ANSWER CHANGES: "messages" was a list of the
+  engine's lines and is a list of {code, field, message}; and there
+  is a new "messages_file".
+  FOUND BY TESTING WHOLE ANSWERS, none of it in the review, all of it
+  R-63's floor of ten missing somewhere:
+    A FOLDER LOOK GAVE A SMALL LAYER'S EXTENT. Three points in a
+      GeoPackage: looked at by name, "fewer than 10 features: no
+      extent"; its folder looked at, "bounds": the three points'
+      corners, to the metre. Withheld now.
+    THE DISTINCT COUNT HAD NO FLOOR. Two rows, "distinct: 1": the
+      two people have the same income. From ten values on now.
+    SIXTY MEANS OF ONE INCOME. Sixty rows, one of them with an
+      income, k large: every row's Mean_ is that income, the column
+      has sixty values, and its mean, median, p10 and p90 were all
+      that person's income. The ten are now counted where the
+      numbers COME FROM: a result column made from a field with
+      fewer than ten numbers - or from a population of fewer than
+      ten rows - gets no statistics in the run's answer.
+    A READER'S SENTENCE LEFT. "could not be read: Error tokenizing
+      data ... row 2" - and a reader quotes what it could not parse.
+      Its kind leaves now; its words go to the file.
+  THE TEST, as the review asked - whole answers, runs that work and
+  runs that stop, at 1, 9 and 10 rows and with four numbers in sixty
+  rows (tests/test_mcp_words.py, 73 tests). The one that carries the
+  weight is a property, not a list: TWO FILES WITH THE SAME PLACES,
+  THE SAME COLUMNS, THE SAME BLANKS AND DIFFERENT VALUES MUST GET THE
+  SAME ANSWER - to the letter below ten, and apart from the five
+  statistics R-63 allows from ten on. A value, or anything worked out
+  from one, that found a way out would differ between the two. It
+  runs over tool 1 (k; radius with decay), tool 2, tool 1b on areas
+  and on hexagons, and a look; and over four kinds of stop, where the
+  value that stops the run differs and the stop must not. The whole
+  suite on the final state: 4,128 passed, 12 skipped.
+  SEEN RED, fourteen ways: the engine's lines returned again; an
+  error's text passed on; a yes said about fewer than ten numbers;
+  the server's own look taken out; a result column counted by its own
+  values; the distinct count said below ten; a small layer's bounds
+  passed on; a reader's sentence put into the refusal; a look
+  returning what the reader printed; the words written outside the
+  allowed folders; a note of the server's own said below ten numbers;
+  the words written over the last file; "a note was written" said
+  below ten rows; tool 3b's typed text checked only inside the run.
+  NOT DONE, and said:
+    THE QGIS HALF of this entry (a password in source() written into
+      the run record). Another door; the next thing, on its own.
+    WHAT THE NEXT CALL CAN BE MADE TO SAY - BACKLOG 590, found here.
+      A result file is a new table: what this answer withholds, a
+      look at the result gives. And a column of minima or maxima is
+      summarised like any other. SO THE WARNING ABOVE STANDS:
+      restricted data stays away from the server until 590 is
+      decided and built.
+    Whether a run STOPS is itself a yes about the values. There is
+      no way to run and not say so.
+    --rows changes none of this: rows leave through equipop_peek
+      only, and the engine's lines do not leave with it either.
+    What the server writes to its own error stream (a library's
+      warnings) goes to the assistant program's log on the same
+      computer. Not looked at further.
 
 - 567 | BUILT 1 JANUARY 2027, NOT YET RELEASED | P1, review of
   1.71.0.dev8 (its D1); run here | ASKING

@@ -622,6 +622,10 @@ INTERNAL = {
     "pointmerge",
     # v1.68.0, BACKLOG 522: the MCP server and the `equipop` command
     "mcp", "mcp.server", "mcp.files", "cli", "cite",
+    # BACKLOG 568: what the MCP server says in its own words - the
+    # only messages and stops that leave the computer. Machinery of
+    # that door, not a capability.
+    "mcp.words",
     # BACKLOG 563: the Python half of the R door. A door's bridge, as
     # stata_bridge is - machinery, not a capability. Which capabilities
     # R reaches is not in the matrix yet: the R door is one slice old
