@@ -25,6 +25,16 @@ folder when none is given, and nothing when folders are given and
 none is usable - --allow with no folder after it among them), never
 an archive, and nothing is overwritten or deleted.
 
+AND THE WORDS ARE THE SERVER'S OWN (BACKLOG 568, the review of
+1.71.0.dev8, C1). The engine prints for somebody at the computer, and
+names single values on purpose: "goes down to -839", "the largest
+ratio is 59.70". Those lines, and the text of an error, used to be
+returned whole - past the floor of ten that the summaries keep. Now
+every message and every stop that leaves is made in words.py: a code,
+the field, what to do, and never a value. What the engine said is
+written to a text file next to the result, on this computer, and the
+assistant is told where it is. class _Run below holds the two apart.
+
     equipop mcp [--rows] [--allow FOLDER [FOLDER ...]]
 
 The engine half is the same as every door's (stata_bridge.dispatch,
@@ -39,6 +49,7 @@ from typing import Any
 from .. import __version__
 from ..doors.numbers import BadNumber, intlist, numlist
 from . import files as F
+from . import words as W
 
 NAME = "equipop"
 SERVER_NAME = "io.github.GeoCalista/equipop"
@@ -50,7 +61,11 @@ statistics of a value, segregation, accessibility. Start with \
 equipop_tools to see what exists, equipop_help for a tool's boxes, and \
 equipop_look at a file before running on it. Results are written to a \
 new file next to the input; you receive its path and a summary of each \
-new column, never the rows. Cite with equipop_cite."""
+new column, never the rows. Messages and stops are the server's own: a \
+code, the field and what to do, never a value from the data. What \
+EquiPop itself printed stays on the person's computer in a text file \
+(messages_file, or the path a stop names): ask the person to read it \
+to you when you need it. Cite with equipop_cite."""
 
 #: Tool 2's measures, the words of the dialog -> the engine's names
 MEASURES = {"mean": "mean", "median": "median", "gini": "gini",
@@ -87,9 +102,11 @@ def _words(text) -> list[str]:
 def _columns_exist(df, names, what, path):
     for f in names:
         if f not in df.columns:
-            raise BadNumber(f'"{f}" ({what}) is not a column of '
+            raise W.Refusal("not_a_column",
+                            f'"{f}" ({what}) is not a column of '
                             f"{Path(path).name}. Its columns: "
-                            + ", ".join(map(str, df.columns)))
+                            + ", ".join(map(str, df.columns)),
+                            field=str(f))
 
 
 def _numeric(df, names):
@@ -126,12 +143,13 @@ def _run_record(engine, df, path):
                   source=str(path))
 
 
-def _join(df, res, order, said, texts):
+def _join(df, res, order, run, texts):
     """The results beside the input's own columns, keeping both when
     a name is taken (BACKLOG 529): a second run on a result file, or a
     table that already has an N_2, gets N_2b, and the message says
     so - the GIS doors' rule (fields.keep_both, BACKLOG 463) applied
-    here too. Returns (out, names written, texts keyed by them)."""
+    here too. Returns (out, names written, texts keyed by them). The
+    message is made of column names only, so it is the server's own."""
     from ..doors.fields import keep_both, keep_both_message
     names, renamed = keep_both({c: str(c) for c in order},
                                [str(c) for c in df.columns])
@@ -141,20 +159,21 @@ def _join(df, res, order, said, texts):
         out[names[c]] = v.to_numpy() if hasattr(v, "to_numpy") else v
     line = keep_both_message(renamed)
     if line:
-        said.append(line)
+        run.say("kept_both", line)
     written = [names[c] for c in order]
     return out, written, {names[c]: texts.get(c, "") for c in order}
 
 
-def _finish(df, res, order, beside, epsg, tag, kw, said):
+def _finish(run, df, res, order, beside, epsg, tag, kw):
     """Write the results beside the input and summarise them."""
     from ..describe import describe_all
-    out, written_names, texts = _join(df, res, order, said,
+    out, written_names, texts = _join(df, res, order, run,
                                       describe_all(order, kw))
     written = F.write_result(out, beside, tag, epsg=epsg)
     return {"written": str(written), "rows": int(len(out)),
-            "new_columns": F.result_summary(out, written_names, texts),
-            "messages": said}
+            "new_columns": F.result_summary(out, written_names, texts,
+                                            **run.floor(df)),
+            **run.close(written, df, res)}
 
 
 #: the optional package each tool needs beyond the engine (BACKLOG
@@ -178,16 +197,155 @@ def _missing(tool: str) -> list[str]:
     return [n for n in NEEDS.get(tool, ()) if not _importable(n)]
 
 
-def _capture():
-    """Everything the engine prints, as the messages a GIS shows."""
-    import contextlib
-    import io as _io
-    buf = _io.StringIO()
-    return buf, contextlib.redirect_stdout(buf)
-
-
 def _lines(buf) -> list:
     return [l for l in buf.getvalue().splitlines() if l.strip()]
+
+
+class _Run:
+    """One run of a tool, and the two kinds of words in it (BACKLOG
+    568).
+
+    local : what the engine, a reader or a library printed, or said
+            when it stopped. It can name single values, so it STAYS on
+            this computer: close() and a stop write it to a text file
+            next to the result.
+    own   : what the server says itself (words.py): a code, the field,
+            what to do. This is all that leaves.
+
+        with _Run("counts", "1. Counts and Shares", points) as run:
+            df, meta = F.read_points(points, ..., said=run.local)
+            run.looks_at(df, people=pop, counts=treats)
+            with run.engine():
+                res = dispatch(...)         # printed lines -> local
+            return _finish(run, ...)
+
+    Anything raised inside engine() is the engine's; anything else
+    raised inside the run that is not the server's own sentence (a
+    BadNumber) is a library's. Both are written to a file and leave as
+    a stop in the server's words."""
+
+    def __init__(self, tag: str, label: str, beside):
+        self.tag, self.label, self.beside = tag, label, beside
+        self.local: list = []
+        self.own: list = []
+        self.inputs: dict = {}
+
+    # -- what leaves
+    def say(self, code: str, text: str, field: str = ""):
+        self.own.append(W.message(code, text, field))
+
+    def said_by_the_reader(self, meta: dict):
+        """The projection a reader made, in the server's words: the
+        sentence names a coordinate system and a file, nothing else."""
+        if meta.get("projected"):
+            self.say("projected",
+                     f"The points were placed in {meta['projected']} for "
+                     "this run, because every distance is in metres. The "
+                     "input file is not changed; the result file is in "
+                     "that system.")
+
+    # -- what stays
+    def looks_at(self, df, people="", counts=(), values=(), stats=()):
+        """What the server may look at itself, for a yes or a no."""
+        self.inputs = dict(df=df, people=people, counts=list(counts),
+                           values=list(values), stats=list(stats))
+
+    def engine(self):
+        import contextlib
+        import io as _io
+        run = self
+
+        @contextlib.contextmanager
+        def section():
+            buf = _io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    yield
+            except Exception as exc:
+                raise W.Stopped(exc) from None
+            finally:
+                run.local.extend(_lines(buf))
+        return section()
+
+    def _header(self, what: str, result=None) -> list:
+        from datetime import datetime
+        head = [f"EquiPop {__version__} - {self.label} - {what}",
+                datetime.now().isoformat(timespec="seconds"),
+                "This file stays on this computer. The lines below were "
+                "NOT sent to the assistant: they can name single values "
+                "from the data (ruling R-63).",
+                f"Input:  {self.beside}"]
+        if result:
+            head.append(f"Result: {result}")
+        return head + ["-" * 60]
+
+    def floor(self, df) -> dict:
+        """R-63's floor for what is BEHIND a result column."""
+        i = self.inputs
+        if not i:
+            return {}
+        people = i.get("people") or ""
+        few = W.few_values(df, i.get("values") or (), people) | \
+            W.few_values(df, i.get("counts") or ())
+        return {"few": sorted(few),
+                "nobody": bool(people) and W.few_people(df, people)}
+
+    def close(self, written, df=None, res=None) -> dict:
+        """A run that worked: the engine's lines to a file next to the
+        result, and the server's own messages out."""
+        path = F.keep_words(written, "messages", self.local,
+                            self._header("what the engine said", written))
+        i = self.inputs
+        if df is not None:
+            self.own.extend(W.notices(
+                df, res, people=i.get("people") or "",
+                counts=i.get("counts") or (), values=i.get("values") or ()))
+        # from ten rows on: below that, whether a note was written is
+        # a yes about a few rows' values (a group larger than its
+        # population), and the message after this one says where the
+        # engine's words are in any case
+        if path and df is not None and len(df) >= W.MIN_VALUES and \
+                W.has_notes(self.local):
+            self.say("engine_notes",
+                     "EquiPop wrote at least one NOTE or WARNING about "
+                     f"this run. It is in {path} on this computer. Ask "
+                     "the person to read it before the result is used.")
+        self.say("engine_messages",
+                 (f"What EquiPop printed for this run is in {path} on "
+                  "this computer" if path else
+                  "What EquiPop printed for this run could not be "
+                  "written to a file, so it is lost")
+                 + f". {W.WHY_KEPT}. Ask the person to read it to you "
+                 "if a result looks wrong.")
+        return {"messages": self.own,
+                "messages_file": str(path) if path else None}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, exc, tb):
+        if exc is None or not isinstance(exc, Exception):
+            return False
+        own = isinstance(exc, BadNumber)
+        if own:
+            local = getattr(exc, "local", "")
+        elif isinstance(exc, W.Stopped):
+            local = exc.text
+        else:
+            local = f"{type(exc).__name__}: {exc}"
+        if own and not local:
+            return False                # the server's own words, whole
+        path = F.keep_words(
+            self.beside, f"{self.tag}_stopped",
+            self.local + ["", "THE RUN STOPPED:", str(local)],
+            self._header("a run that stopped"))
+        where = W.where_kept(path)
+        if own:
+            raise W.Refusal(exc.code, f"{exc.text} {where}",
+                            field=exc.field) from None
+        found = W.diagnose(**self.inputs) if self.inputs else []
+        raise W.stop_for(found, getattr(exc, "kind", type(exc).__name__),
+                         where) from None
 
 
 # ------------------------------------------------------------ server
@@ -202,7 +360,11 @@ def build_server(rows: bool = False, allow=None):
                        website_url="https://github.com/GeoCalista/EquiPop")
 
     def guarded(fn):
-        """A refusal is a sentence, never a traceback."""
+        """A refusal is a sentence, never a traceback - and the
+        SERVER'S sentence, never the engine's or a library's (BACKLOG
+        568): those can quote the file. Inside a run, _Run has already
+        kept such words on this computer and made the stop; whatever
+        else arrives here leaves as its kind alone."""
         import functools
 
         @functools.wraps(fn)
@@ -210,9 +372,9 @@ def build_server(rows: bool = False, allow=None):
             try:
                 return fn(*a, **k)
             except BadNumber as bad:
-                raise ToolError(str(bad)) from None
-            except (ValueError, KeyError, ImportError) as exc:
-                raise ToolError(f"{type(exc).__name__}: {exc}") from None
+                raise ToolError(W.as_text(bad)) from None
+            except Exception as exc:
+                raise ToolError(W.as_text(W.unforeseen(exc))) from None
         return inner
 
     # ------------------------------------------------- describe
@@ -351,53 +513,59 @@ def build_server(rows: bool = False, allow=None):
         power, with `half_life` in metres. `project`: true places
         points in degrees, feet or any other unit into UTM metres for
         the run. The result goes to a new file next to the input."""
-        said: list = []
-        df, meta = F.read_points(points, layer or None, x_field or None,
-                                 y_field or None, project=project,
-                                 said=said)
-        kw, k_text, r_text = _k_r(k, radius)
-        kw.update(unit_size=_cell(cell_size), treat_are_counts=True,
-                  overshoot_mode=OVERSHOOT, self_rule=ORIGIN_RULE,
-                  self_potential=SELF_POTENTIAL, seed=None)
-        pop = (people or "").strip()
-        treats = _words(count_fields)
-        _columns_exist(df, ([pop] if pop else []) + treats, "a field",
-                       points)
-        _numeric(df, ([pop] if pop else []) + treats)
-        if pop:
-            kw["weight"] = df[pop].to_numpy(float)
-        if treats:
-            kw["treat"] = {t: df[t].to_numpy(float) for t in treats}
-        model = (decay or "").strip().lower()
-        if model:
-            from ..doors.decaynames import (curve_in_plain_numbers,
-                                            model_names)
-            if model not in model_names():
-                raise BadNumber(f'"{decay}" is not a decay model. They '
-                                "are: " + ", ".join(model_names())
-                                + ", or empty for none.")
-            if not half_life or half_life <= 0:
-                raise BadNumber("A decay needs a half-life in metres "
-                                "above 0, such as 500.")
-            kw.update(decay_model=model, half_life_m=float(half_life),
-                      decay_calibration="half-life", decay_eps=1e-6)
-            said.append(curve_in_plain_numbers(model, half_life))
-        from ..doors.fields import predict_result_fields
-        from ..stata_bridge import dispatch
-        names = predict_result_fields("counts", k_text, r_text, "", treats,
-                                      [], [], decaying=bool(model),
-                                      efforting=False)
-        buf, cap = _capture()
-        with cap:
-            res = dispatch("counts", df["x"].to_numpy(float),
-                           df["y"].to_numpy(float),
-                           provenance=_run_record("counts", df, points),
-                           **kw)
-        said.extend(_lines(buf))
-        order = [n for n in names if n in res] + \
-                [n for n in res if n not in names and n not in ("x", "y")]
-        return _finish(df, res, order, points, meta.get("crs"),
-                       "counts", kw, said)
+        with _Run("counts", "1. Counts and Shares", points) as run:
+            df, meta = F.read_points(points, layer or None,
+                                     x_field or None, y_field or None,
+                                     project=project, said=run.local)
+            run.said_by_the_reader(meta)
+            kw, k_text, r_text = _k_r(k, radius)
+            kw.update(unit_size=_cell(cell_size), treat_are_counts=True,
+                      overshoot_mode=OVERSHOOT, self_rule=ORIGIN_RULE,
+                      self_potential=SELF_POTENTIAL, seed=None)
+            pop = (people or "").strip()
+            treats = _words(count_fields)
+            _columns_exist(df, ([pop] if pop else []) + treats, "a field",
+                           points)
+            _numeric(df, ([pop] if pop else []) + treats)
+            run.looks_at(df, people=pop, counts=treats)
+            if pop:
+                kw["weight"] = df[pop].to_numpy(float)
+            if treats:
+                kw["treat"] = {t: df[t].to_numpy(float) for t in treats}
+            model = (decay or "").strip().lower()
+            if model:
+                from ..doors.decaynames import (curve_in_plain_numbers,
+                                                model_names)
+                if model not in model_names():
+                    raise W.Refusal(
+                        "not_a_decay_model",
+                        f'"{decay}" is not a decay model. They are: '
+                        + ", ".join(model_names()) + ", or empty for none.")
+                if not half_life or half_life <= 0:
+                    raise W.Refusal("half_life",
+                                    "A decay needs a half-life in metres "
+                                    "above 0, such as 500.")
+                kw.update(decay_model=model, half_life_m=float(half_life),
+                          decay_calibration="half-life", decay_eps=1e-6)
+                # made from the model and the half-life the assistant gave
+                run.say("decay_curve",
+                        curve_in_plain_numbers(model, half_life))
+            from ..doors.fields import predict_result_fields
+            from ..stata_bridge import dispatch
+            names = predict_result_fields("counts", k_text, r_text, "",
+                                          treats, [], [],
+                                          decaying=bool(model),
+                                          efforting=False)
+            with run.engine():
+                res = dispatch("counts", df["x"].to_numpy(float),
+                               df["y"].to_numpy(float),
+                               provenance=_run_record("counts", df, points),
+                               **kw)
+            order = [n for n in names if n in res] + \
+                    [n for n in res if n not in names
+                     and n not in ("x", "y")]
+            return _finish(run, df, res, order, points, meta.get("crs"),
+                           "counts", kw)
 
     @server.tool(name="equipop_value_statistics")
     @guarded
@@ -414,53 +582,59 @@ def build_server(rows: bool = False, allow=None):
         `radius` as in tool 1. `people`: a field weighting each point
         by its people. The result goes to a new file next to the
         input."""
-        said: list = []
-        df, meta = F.read_points(points, layer or None, x_field or None,
-                                 y_field or None, project=project,
-                                 said=said)
-        vals = _words(value_fields)
-        if not vals:
-            raise BadNumber("Give at least one value field to summarise.")
-        wanted = []
-        for w in _words(statistics):
-            lw = w.lower()
-            if lw in MEASURES:
-                wanted.append(MEASURES[lw])
-            elif lw.startswith("p") and lw[1:].isdigit() and \
-                    0 < int(lw[1:]) < 100:
-                wanted.append(lw)
-            else:
-                raise BadNumber(f'"{w}" is not a statistic. They are: '
-                                + ", ".join(MEASURES) + ", and p10 ... "
-                                "p90 for percentiles.")
-        wanted = list(dict.fromkeys(wanted)) or ["mean", "median", "gini"]
-        kw, k_text, r_text = _k_r(k, radius)
-        pop = (people or "").strip()
-        _columns_exist(df, vals + ([pop] if pop else []), "a field", points)
-        _numeric(df, vals + ([pop] if pop else []))
-        kw.update(unit_size=_cell(cell_size), overshoot_mode=OVERSHOOT,
-                  self_rule=ORIGIN_RULE, self_potential=SELF_POTENTIAL,
-                  seed=None,
-                  values={v: df[v].to_numpy(float) for v in vals},
-                  stats={v: wanted for v in vals})
-        if pop:
-            kw["weight"] = df[pop].to_numpy(float)
-        from ..doors.fields import predict_result_fields
-        from ..stata_bridge import dispatch
-        names = predict_result_fields("stats", k_text, r_text, "", [],
-                                      vals, wanted, decaying=False,
-                                      efforting=False)
-        buf, cap = _capture()
-        with cap:
-            res = dispatch("stats", df["x"].to_numpy(float),
-                           df["y"].to_numpy(float),
-                           provenance=_run_record("stats", df, points),
-                           **kw)
-        said.extend(_lines(buf))
-        order = [n for n in names if n in res] + \
-                [n for n in res if n not in names and n not in ("x", "y")]
-        return _finish(df, res, order, points, meta.get("crs"),
-                       "stats", kw, said)
+        with _Run("stats", "2. Value Statistics", points) as run:
+            df, meta = F.read_points(points, layer or None,
+                                     x_field or None, y_field or None,
+                                     project=project, said=run.local)
+            run.said_by_the_reader(meta)
+            vals = _words(value_fields)
+            if not vals:
+                raise W.Refusal("no_value_field", "Give at least one "
+                                "value field to summarise.")
+            wanted = []
+            for w in _words(statistics):
+                lw = w.lower()
+                if lw in MEASURES:
+                    wanted.append(MEASURES[lw])
+                elif lw.startswith("p") and lw[1:].isdigit() and \
+                        0 < int(lw[1:]) < 100:
+                    wanted.append(lw)
+                else:
+                    raise W.Refusal(
+                        "not_a_statistic",
+                        f'"{w}" is not a statistic. They are: '
+                        + ", ".join(MEASURES) + ", and p10 ... p90 for "
+                        "percentiles.")
+            wanted = list(dict.fromkeys(wanted)) or ["mean", "median",
+                                                     "gini"]
+            kw, k_text, r_text = _k_r(k, radius)
+            pop = (people or "").strip()
+            _columns_exist(df, vals + ([pop] if pop else []), "a field",
+                           points)
+            _numeric(df, vals + ([pop] if pop else []))
+            run.looks_at(df, people=pop, values=vals, stats=wanted)
+            kw.update(unit_size=_cell(cell_size), overshoot_mode=OVERSHOOT,
+                      self_rule=ORIGIN_RULE, self_potential=SELF_POTENTIAL,
+                      seed=None,
+                      values={v: df[v].to_numpy(float) for v in vals},
+                      stats={v: wanted for v in vals})
+            if pop:
+                kw["weight"] = df[pop].to_numpy(float)
+            from ..doors.fields import predict_result_fields
+            from ..stata_bridge import dispatch
+            names = predict_result_fields("stats", k_text, r_text, "", [],
+                                          vals, wanted, decaying=False,
+                                          efforting=False)
+            with run.engine():
+                res = dispatch("stats", df["x"].to_numpy(float),
+                               df["y"].to_numpy(float),
+                               provenance=_run_record("stats", df, points),
+                               **kw)
+            order = [n for n in names if n in res] + \
+                    [n for n in res if n not in names
+                     and n not in ("x", "y")]
+            return _finish(run, df, res, order, points, meta.get("crs"),
+                           "stats", kw)
 
     @server.tool(name="equipop_summaries_by_area")
     @guarded
@@ -501,93 +675,104 @@ def build_server(rows: bool = False, allow=None):
         the same zone - and the run says which zone it used."""
         from ..doors import areasdoor as D
         from ..zones import Areas
-        said: list = []
         grid = D.hex_of(hexagons)
         if grid is not None:
             if (areas or "").strip():
-                raise BadNumber("Give an areas file OR hexagons, not "
-                                "both.")
+                raise W.Refusal("areas_or_hexagons", "Give an areas file "
+                                "OR hexagons, not both.")
             if area_name_field or level_field or (snap_within or
                                                   "").strip():
-                raise BadNumber("area_name_field, level_field and "
-                                "snap_within belong to an areas file; "
-                                "hexagons are named by their own ids and "
-                                "leave no point outside one.")
+                raise W.Refusal(
+                    "belongs_to_an_areas_file",
+                    "area_name_field, level_field and snap_within belong "
+                    "to an areas file; hexagons are named by their own "
+                    "ids and leave no point outside one.")
             return _hexagon_summaries(
                 points, grid, people, count_fields, value_fields,
                 statistics, hide_below, x_field, y_field, points_layer,
-                with_points, said, project=bool(project))
+                with_points, project=bool(project))
         if not (areas or "").strip():
-            raise BadNumber("Give the areas file, or hexagons: h3:8 for "
+            raise W.Refusal("no_areas",
+                            "Give the areas file, or hexagons: h3:8 for "
                             "H3 at resolution 8, or a width in metres "
                             "such as 107.5 for EquiPop's own.")
-        df, meta = F.read_points(points, points_layer or None,
-                                 x_field or None, y_field or None,
-                                 project=bool(project), said=said)
-        # BACKLOG 537: points placed in UTM metres take the areas with
-        # them, into the same zone - the file itself is not changed
-        to_crs = meta.get("crs") if meta.get("projected") else None
-        rings, names, levels, a_crs = _read_areas(
-            areas, areas_layer or None, area_name_field or None,
-            level_field or None, to_crs=to_crs)
-        if to_crs:
-            said.append(f"[mcp] The areas were placed in the same UTM "
-                        f"zone as the points ({to_crs}) for this run; "
-                        "the areas file is not changed.")
-        # BACKLOG 539: the two systems compared WHOLE - by EPSG number
-        # alone, a points layer in a system with no number passed
-        # beside areas in EPSG:3006 unchecked
-        p_crs = F._system(meta.get("crs"))
-        if p_crs is not None and a_crs is not None and not \
-                p_crs.equals(a_crs, ignore_axis_order=True):
-            raise BadNumber(
-                f"The points are in {_system_name(p_crs)} and the "
-                f"areas in {_system_name(a_crs)}. Save the areas in the "
-                "points' system (or the points in the areas') and run "
-                "again; the QGIS and Pro tools do this for you.")
-        kw = D.parse_boxes(_words(statistics) or None, hide_below,
-                           points_in_no_area, snap_within)
-        pop = (people or "").strip()
-        counts, values = _words(count_fields), _words(value_fields)
-        _columns_exist(df, ([pop] if pop else []) + counts + values,
-                       "a field", points)
-        _numeric(df, ([pop] if pop else []) + counts + values)
-        buf, cap = _capture()
-        with cap:
-            table, pts, rep = D.run(
-                df, df["x"].to_numpy(float), df["y"].to_numpy(float),
-                Areas(rings), names=names, levels=levels,
-                people=pop or None, counts=counts, values=values,
-                want_points=bool(with_points), say=said.append, **kw)
-        said.extend(_lines(buf))
-        texts = D.describe(counts, values, kw["stats"], levels)
-        import pandas as pd
-        area_table = pd.DataFrame({"Area": names or
-                                   [str(j + 1) for j in range(len(table))]})
-        if levels is not None:
-            area_table["Level"] = levels
-        for c in table.columns:
-            area_table[c] = table[c].to_numpy()
-        out_a = F.new_path(areas, "areas", ".csv")
-        area_table.to_csv(out_a, index=False)
-        result = {"written_areas": str(out_a), "areas": int(len(table)),
-                  "area_columns": F.result_summary(
-                      area_table, list(table.columns), texts),
-                  "messages": said,
-                  "note": ("The areas' results are a table (csv) with "
-                           "the area's name; join it to the polygons on "
-                           "that name in a GIS, or run tool 1b in QGIS "
-                           "or Pro to get the polygons with results.")}
-        if pts is not None:
-            order = list(pts.columns)
-            out, names, ptexts = _join(df, pts, order, said, texts)
-            written = F.write_result(out, points, "areas",
-                                     epsg=meta.get("crs"))
-            result["written_points"] = str(written)
-            result["point_columns"] = F.result_summary(
-                out, [n for c, n in zip(order, names)
-                      if not str(c).startswith("Area")], ptexts)
-        return result
+        with _Run("areas", "1b. Summaries by area", points) as run:
+            df, meta = F.read_points(points, points_layer or None,
+                                     x_field or None, y_field or None,
+                                     project=bool(project), said=run.local)
+            run.said_by_the_reader(meta)
+            # BACKLOG 537: points placed in UTM metres take the areas
+            # with them, into the same zone - the file is not changed
+            to_crs = meta.get("crs") if meta.get("projected") else None
+            rings, names, levels, a_crs = _read_areas(
+                areas, areas_layer or None, area_name_field or None,
+                level_field or None, to_crs=to_crs)
+            if to_crs:
+                run.say("areas_projected",
+                        "The areas were placed in the same UTM zone as "
+                        f"the points ({to_crs}) for this run; the areas "
+                        "file is not changed.")
+            # BACKLOG 539: the two systems compared WHOLE - by EPSG
+            # number alone, a points layer in a system with no number
+            # passed beside areas in EPSG:3006 unchecked
+            p_crs = F._system(meta.get("crs"))
+            if p_crs is not None and a_crs is not None and not \
+                    p_crs.equals(a_crs, ignore_axis_order=True):
+                raise W.Refusal(
+                    "two_coordinate_systems",
+                    f"The points are in {_system_name(p_crs)} and the "
+                    f"areas in {_system_name(a_crs)}. Save the areas in "
+                    "the points' system (or the points in the areas') "
+                    "and run again; the QGIS and Pro tools do this for "
+                    "you.")
+            kw = D.parse_boxes(_words(statistics) or None, hide_below,
+                               points_in_no_area, snap_within)
+            pop = (people or "").strip()
+            counts, values = _words(count_fields), _words(value_fields)
+            _columns_exist(df, ([pop] if pop else []) + counts + values,
+                           "a field", points)
+            _numeric(df, ([pop] if pop else []) + counts + values)
+            run.looks_at(df, people=pop, counts=counts, values=values,
+                         stats=kw["stats"])
+            with run.engine():
+                table, pts, rep = D.run(
+                    df, df["x"].to_numpy(float), df["y"].to_numpy(float),
+                    Areas(rings), names=names, levels=levels,
+                    people=pop or None, counts=counts, values=values,
+                    want_points=bool(with_points), say=run.local.append,
+                    **kw)
+            texts = D.describe(counts, values, kw["stats"], levels)
+            import pandas as pd
+            area_table = pd.DataFrame(
+                {"Area": names or [str(j + 1) for j in range(len(table))]})
+            if levels is not None:
+                area_table["Level"] = levels
+            for c in table.columns:
+                area_table[c] = table[c].to_numpy()
+            out_a = F.new_path(areas, "areas", ".csv")
+            area_table.to_csv(out_a, index=False)
+            floor = run.floor(df)
+            result = {"written_areas": str(out_a),
+                      "areas": int(len(table)),
+                      "area_columns": F.result_summary(
+                          area_table, list(table.columns), texts, **floor),
+                      "note": ("The areas' results are a table (csv) "
+                               "with the area's name; join it to the "
+                               "polygons on that name in a GIS, or run "
+                               "tool 1b in QGIS or Pro to get the "
+                               "polygons with results.")}
+            if pts is not None:
+                order = list(pts.columns)
+                out, names, ptexts = _join(df, pts, order, run, texts)
+                written = F.write_result(out, points, "areas",
+                                         epsg=meta.get("crs"))
+                result["written_points"] = str(written)
+                result["point_columns"] = F.result_summary(
+                    out, [n for c, n in zip(order, names)
+                          if not str(c).startswith("Area")], ptexts,
+                    **floor)
+            result.update(run.close(out_a, df))
+            return result
 
     @server.tool(name="equipop_green_reach")
     @guarded
@@ -610,55 +795,64 @@ def build_server(rows: bool = False, allow=None):
         try:
             import rasterio
         except ImportError:
-            raise BadNumber("Tool 3b needs rasterio on this computer: "
+            raise W.Refusal("needs_a_package",
+                            "Tool 3b needs rasterio on this computer: "
                             "pip install rasterio, then start the server "
                             "again.")
         from ..doors import pixelsdoor as P
-        said: list = []
-        df, meta = F.read_points(points, layer or None, x_field or None,
-                                 y_field or None, said=said)
-        rp = F.check_path(raster, "raster")
-        with rasterio.open(rp) as src:
-            r_crs = src.crs
-        people_crs = meta.get("crs")
-        if crs:
-            from pyproj import CRS
-            try:
-                people_crs = F.crs_text(CRS.from_user_input(crs).to_epsg()
-                                        or CRS.from_user_input(crs).to_wkt())
-            except Exception:
-                raise BadNumber(f'"{crs}" is not a coordinate system I '
-                                'can read; give one such as "EPSG:3006".')
-        same = True
-        if r_crs is not None and not r_crs.is_geographic:
-            if people_crs is None:
-                raise BadNumber(
-                    "The points come without a coordinate system. Give "
-                    'it with crs="EPSG:...", the same as the raster '
-                    f"({r_crs}), so the two can be checked against each "
-                    "other.")
-            # BACKLOG 539: compared whole, not by EPSG number alone
-            from pyproj import CRS
-            same = CRS.from_user_input(r_crs.to_wkt()).equals(
-                F._system(people_crs), ignore_axis_order=True)
-        metric = meta.get("unit") in ("metres", None)
-        buf, cap = _capture()
-        with cap:
-            res = P.run(df[["x", "y"]].copy(), raster=str(rp), value=value,
-                        base=base, treatment=treatment, hectares=hectares,
-                        radius=radius, cell=cell, layer_is_metric=metric,
-                        same_crs=same,
-                        people_crs=people_crs, say=said.append)
-        said.extend(_lines(buf))
-        order = [c for c in res.columns if c not in ("x", "y")]
-        texts = dict(P.describe(value=value, base=base,
-                                treatment=treatment, hectares=hectares,
-                                radius=radius))
-        out, names, texts = _join(df, res, order, said, texts)
-        written = F.write_result(out, points, "green", epsg=people_crs)
-        return {"written": str(written), "rows": int(len(out)),
-                "new_columns": F.result_summary(out, names, texts),
-                "messages": said}
+        with _Run("green", "3b. Pixels as mass", points) as run:
+            df, meta = F.read_points(points, layer or None,
+                                     x_field or None, y_field or None,
+                                     said=run.local)
+            rp = F.check_path(raster, "raster")
+            with rasterio.open(rp) as src:
+                r_crs = src.crs
+            people_crs = meta.get("crs")
+            if crs:
+                from pyproj import CRS
+                try:
+                    people_crs = F.crs_text(
+                        CRS.from_user_input(crs).to_epsg()
+                        or CRS.from_user_input(crs).to_wkt())
+                except Exception:
+                    raise W.Refusal(
+                        "not_a_coordinate_system",
+                        f'"{crs}" is not a coordinate system I can read; '
+                        'give one such as "EPSG:3006".') from None
+            same = True
+            if r_crs is not None and not r_crs.is_geographic:
+                if people_crs is None:
+                    raise W.Refusal(
+                        "no_coordinate_system",
+                        "The points come without a coordinate system. "
+                        'Give it with crs="EPSG:...", the same as the '
+                        f"raster ({r_crs}), so the two can be checked "
+                        "against each other.")
+                # BACKLOG 539: compared whole, not by EPSG number alone
+                from pyproj import CRS
+                same = CRS.from_user_input(r_crs.to_wkt()).equals(
+                    F._system(people_crs), ignore_axis_order=True)
+            metric = meta.get("unit") in ("metres", None)
+            # what the assistant typed, checked as the run checks it and
+            # before it: these sentences are made from the typed text
+            # and the two systems alone, so they leave whole
+            P.check_boxes(value, base, treatment, hectares, radius, cell,
+                          layer_is_metric=metric, same_crs=same)
+            with run.engine():
+                res = P.run(df[["x", "y"]].copy(), raster=str(rp),
+                            value=value, base=base, treatment=treatment,
+                            hectares=hectares, radius=radius, cell=cell,
+                            layer_is_metric=metric, same_crs=same,
+                            people_crs=people_crs, say=run.local.append)
+            order = [c for c in res.columns if c not in ("x", "y")]
+            texts = dict(P.describe(value=value, base=base,
+                                    treatment=treatment, hectares=hectares,
+                                    radius=radius))
+            out, names, texts = _join(df, res, order, run, texts)
+            written = F.write_result(out, points, "green", epsg=people_crs)
+            return {"written": str(written), "rows": int(len(out)),
+                    "new_columns": F.result_summary(out, names, texts),
+                    **run.close(written, df)}
 
     return server
 
@@ -722,7 +916,7 @@ def _tool_key(tool) -> str:
 
 def _hexagon_summaries(points, grid, people, count_fields, value_fields,
                        statistics, hide_below, x_field, y_field,
-                       points_layer, with_points, said, project=False):
+                       points_layer, with_points, project=False):
     """Tool 1b over hexagons (BACKLOG 533, R-64): the hexagons as a new
     GeoPackage next to the points file - a csv of their centres when
     geopandas is not there - and the points, if asked, beside it. What
@@ -736,66 +930,72 @@ def _hexagon_summaries(points, grid, people, count_fields, value_fields,
     there degrees are refused as in tools 1 and 2, or placed in UTM
     metres with project=True."""
     from ..doors import areasdoor as D
-    if grid.kind == "h3":
-        df, meta = F.read_points(points, points_layer or None,
-                                 x_field or None, y_field or None,
-                                 said=said, any_unit=True)
-        if project:
-            said.append("[mcp] H3 cells are made from longitude and "
-                        "latitude, so the points were read as they are; "
+    with _Run("hexagons", "1b. Summaries by area (hexagons)",
+              points) as run:
+        if grid.kind == "h3":
+            df, meta = F.read_points(points, points_layer or None,
+                                     x_field or None, y_field or None,
+                                     said=run.local, any_unit=True)
+            if project:
+                run.say("h3_as_they_are",
+                        "H3 cells are made from longitude and latitude, "
+                        "so the points were read as they are; "
                         "project=true changes nothing for H3.")
-    else:
-        df, meta = F.read_points(
-            points, points_layer or None, x_field or None,
-            y_field or None, project=bool(project), said=said,
-            hint='Or choose H3 hexagons, such as hexagons="h3:8", '
-                 "which take degrees as they are.")
-    kw = D.parse_boxes(_words(statistics) or None, hide_below)
-    pop = (people or "").strip()
-    counts, values = _words(count_fields), _words(value_fields)
-    _columns_exist(df, ([pop] if pop else []) + counts + values,
-                   "a field", points)
-    _numeric(df, ([pop] if pop else []) + counts + values)
-    crs = meta.get("crs")
-    if not crs and meta.get("unit") == "degrees":
-        # a TABLE whose columns or values say degrees, with no system
-        # of its own: longitude and latitude are WGS 84's. A layer
-        # always brings its own (BACKLOG 539)
-        crs = "EPSG:4326"
-    buf, cap = _capture()
-    with cap:
-        table, hx, pts, _ = D.run_hexagons(
-            df, df["x"].to_numpy(float), df["y"].to_numpy(float), grid,
-            crs=crs, people=pop or None,
-            counts=counts, values=values, stats=kw["stats"],
-            min_people=kw["min_people"], want_points=bool(with_points),
-            say=said.append)
-    said.extend(_lines(buf))
-    texts = D.describe(counts, values, kw["stats"])
-    import pandas as pd
-    out = pd.DataFrame({"Hexagon": hx.ids})
-    for c in table.columns:
-        out[c] = table[c].to_numpy()
-    written = F.write_hexagons(out, hx, points, "hexagons", epsg=crs)
-    result = {"written_hexagons": str(written), "hexagons": int(len(hx)),
-              "grid": grid.words(),
-              "hexagon_columns": F.result_summary(
-                  out, list(table.columns), texts),
-              "messages": said,
-              "note": ("Each hexagon's id is in the Hexagon column: the "
-                       "H3 index, which joins to any other H3 layer, or "
-                       "q|r for EquiPop's own hexagons. Open the file in "
-                       "a GIS to see them.")}
-    if pts is not None:
-        order = list(pts.columns)
-        joined, names, ptexts = _join(df, pts, order, said, texts)
-        wp = F.write_result(joined, points, "hexagon_points",
-                            epsg=crs)
-        result["written_points"] = str(wp)
-        result["point_columns"] = F.result_summary(
-            joined, [n for c, n in zip(order, names) if c != "Hexagon"],
-            ptexts)
-    return result
+        else:
+            df, meta = F.read_points(
+                points, points_layer or None, x_field or None,
+                y_field or None, project=bool(project), said=run.local,
+                hint='Or choose H3 hexagons, such as hexagons="h3:8", '
+                     "which take degrees as they are.")
+            run.said_by_the_reader(meta)
+        kw = D.parse_boxes(_words(statistics) or None, hide_below)
+        pop = (people or "").strip()
+        counts, values = _words(count_fields), _words(value_fields)
+        _columns_exist(df, ([pop] if pop else []) + counts + values,
+                       "a field", points)
+        _numeric(df, ([pop] if pop else []) + counts + values)
+        run.looks_at(df, people=pop, counts=counts, values=values,
+                     stats=kw["stats"])
+        crs = meta.get("crs")
+        if not crs and meta.get("unit") == "degrees":
+            # a TABLE whose columns or values say degrees, with no
+            # system of its own: longitude and latitude are WGS 84's.
+            # A layer always brings its own (BACKLOG 539)
+            crs = "EPSG:4326"
+        with run.engine():
+            table, hx, pts, _ = D.run_hexagons(
+                df, df["x"].to_numpy(float), df["y"].to_numpy(float),
+                grid, crs=crs, people=pop or None,
+                counts=counts, values=values, stats=kw["stats"],
+                min_people=kw["min_people"],
+                want_points=bool(with_points), say=run.local.append)
+        texts = D.describe(counts, values, kw["stats"])
+        import pandas as pd
+        out = pd.DataFrame({"Hexagon": hx.ids})
+        for c in table.columns:
+            out[c] = table[c].to_numpy()
+        written = F.write_hexagons(out, hx, points, "hexagons", epsg=crs)
+        floor = run.floor(df)
+        result = {"written_hexagons": str(written),
+                  "hexagons": int(len(hx)),
+                  "grid": grid.words(),
+                  "hexagon_columns": F.result_summary(
+                      out, list(table.columns), texts, **floor),
+                  "note": ("Each hexagon's id is in the Hexagon column: "
+                           "the H3 index, which joins to any other H3 "
+                           "layer, or q|r for EquiPop's own hexagons. "
+                           "Open the file in a GIS to see them.")}
+        if pts is not None:
+            order = list(pts.columns)
+            joined, names, ptexts = _join(df, pts, order, run, texts)
+            wp = F.write_result(joined, points, "hexagon_points",
+                                epsg=crs)
+            result["written_points"] = str(wp)
+            result["point_columns"] = F.result_summary(
+                joined, [n for c, n in zip(order, names)
+                         if c != "Hexagon"], ptexts, **floor)
+        result.update(run.close(written, df))
+        return result
 
 
 def _read_areas(path, layer, name_field, level_field, to_crs=None):
@@ -816,7 +1016,14 @@ def _read_areas(path, layer, name_field, level_field, to_crs=None):
     try:
         g = gpd.read_file(p, **kw)
     except Exception as exc:
-        raise BadNumber(f"{p.name} could not be read: {exc}")
+        # BACKLOG 568: a reader's own sentence can quote the file
+        raise W.Refusal(
+            "cannot_read",
+            f"{p.name} could not be read as a layer of areas (a "
+            f"{type(exc).__name__}). Ask the person to open it in a GIS "
+            "and check it, and to name the layer with areas_layer if "
+            "the file holds several.",
+            local=f"{type(exc).__name__}: {exc}") from None
     if to_crs:
         if g.crs is None:
             raise BadNumber(

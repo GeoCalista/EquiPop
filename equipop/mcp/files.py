@@ -14,6 +14,11 @@ Everything that touches the person's disk is here, under three rules:
     nothing is deleted.
   * NAMED FILES ONLY. The server opens the file or folder it is given
     and nothing beside it.
+  * THE SERVER'S OWN WORDS ONLY (BACKLOG 568). What a reader or the
+    engine printed, and what it said when it stopped, can name single
+    values. Those words are written to a text file next to the result
+    (keep_words) and never returned; what is returned is made in
+    words.py.
 """
 from __future__ import annotations
 
@@ -23,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..doors.numbers import BadNumber
+from .words import Refusal
 
 TABLE = (".csv", ".tsv", ".txt", ".xlsx", ".xls", ".parquet", ".sav",
          ".dta", ".dbf")
@@ -110,16 +115,18 @@ def _say_into(bag: list):
 def check_path(path, what="file") -> Path:
     """An absolute, existing path, or a sentence."""
     if path is None or not str(path).strip():
-        raise BadNumber(f"Give the {what} - its full path on this "
-                        "computer.")
+        raise Refusal("no_path", f"Give the {what} - its full path on "
+                      "this computer.")
     p = Path(os.path.expanduser(str(path).strip().strip('"')))
     if not p.exists():
-        raise BadNumber(f"There is no {what} at {p}. Check the path; "
-                        "the server opens only the file it is given.")
+        raise Refusal("no_such_file",
+                      f"There is no {what} at {p}. Check the path; "
+                      "the server opens only the file it is given.")
     p = p.resolve()
     roots = allowed()
     if not roots:
-        raise BadNumber(
+        raise Refusal(
+            "no_folder_allowed",
             "This server opens no folder: "
             + ("the folders it was started with - " + ", ".join(IGNORED)
                + " - are not a folder's full path"
@@ -132,7 +139,8 @@ def check_path(path, what="file") -> Path:
             "or start the server with equipop mcp --allow FOLDER, and "
             "start it again.")
     if not _inside(p, roots):
-        raise BadNumber(
+        raise Refusal(
+            "outside_allowed_folders",
             f"{p} is outside the folders this server may open: "
             + ", ".join(str(r) for r in roots)
             + ". The person at the keyboard chooses those folders when "
@@ -165,23 +173,34 @@ ARCHIVE_SENTENCE = ("Archives are not opened by the server: unpacking "
 
 # ------------------------------------------------------------- look
 def _column_summary(s: pd.Series) -> dict:
+    """A column as it may leave: its name and type and how many values
+    are missing, at any size; and from ten values on, how many distinct
+    values it has and - if it holds numbers - the mean, the median and
+    the 10th and 90th percentiles.
+
+    BACKLOG 568: the distinct count has the floor too. Of two rows,
+    "distinct: 1" says the two people have the same income; it is a
+    statistic of the values like the others."""
     out = {"name": str(s.name), "type": str(s.dtype),
            "missing": int(s.isna().sum())}
+    few = (f"fewer than {MIN_ROWS} values: no statistics, a summary of "
+           "so few would be the rows (R-63)")
     if pd.api.types.is_numeric_dtype(s) and not \
             pd.api.types.is_bool_dtype(s):
         v = pd.to_numeric(s, errors="coerce").to_numpy(float)
         ok = np.isfinite(v)
-        out["distinct"] = int(len(np.unique(v[ok])))
         if int(ok.sum()) >= MIN_ROWS:
+            out["distinct"] = int(len(np.unique(v[ok])))
             out["mean"] = float(np.mean(v[ok]))
             out["median"] = float(np.median(v[ok]))
             out["p10"] = float(np.percentile(v[ok], 10))
             out["p90"] = float(np.percentile(v[ok], 90))
         else:
-            out["note"] = (f"fewer than {MIN_ROWS} values: no statistics, "
-                           "a summary of so few would be the rows (R-63)")
-    else:
+            out["note"] = few
+    elif int(s.notna().sum()) >= MIN_ROWS:
         out["distinct"] = int(s.nunique(dropna=True))
+    else:
+        out["note"] = few
     return out
 
 
@@ -234,8 +253,22 @@ def look(path, layer: str | None = None) -> dict:
                             write=False)
             out["inventory"] = {k: v for k, v in inv.items()
                                 if k in ("files", "lattices", "warnings")}
+            # BACKLOG 568: the floor of ten holds here too. A layer of
+            # three points was refused its extent when looked at by
+            # name and given it - "bounds", the three points' corners -
+            # when its FOLDER was looked at.
+            for f in out["inventory"].get("files") or []:
+                n = f.get("features")
+                if f.get("kind") == "vector" and f.get("bounds") is not \
+                        None and n is not None and int(n) < MIN_ROWS:
+                    f["bounds"] = None
+                    f["bounds_note"] = (f"fewer than {MIN_ROWS} features: "
+                                        "no extent (R-63)")
         except Exception as exc:            # pragma: no cover
-            out["note"] = f"The folder's GIS files were not read: {exc}"
+            # the reason can quote a file, so only its kind is said
+            out["note"] = ("The folder's GIS files were not read (a "
+                           f"{type(exc).__name__}); look at them one by "
+                           "one.")
         return out
     if kind == "raster":
         try:
@@ -267,8 +300,9 @@ def look(path, layer: str | None = None) -> dict:
         if layers:
             out["layers"] = layers
             if layer and layer not in layers:
-                raise BadNumber(f'"{layer}" is not a layer of {p.name}; '
-                                "its layers are: " + ", ".join(layers))
+                raise Refusal("not_a_layer",
+                              f'"{layer}" is not a layer of {p.name}; '
+                              "its layers are: " + ", ".join(layers))
             use = layer or layers[0]
             info = pyogrio.read_info(str(p), layer=use)
             out["layer"] = use
@@ -293,8 +327,8 @@ def look(path, layer: str | None = None) -> dict:
         df, meta = read_points(p, layer=layer, need_xy=False, said=said)
         out.update(_frame_summary(df, p.name))
         out.update(meta)
-        if said:
-            out["messages"] = said
+        # BACKLOG 568: what the reader printed is not returned - and a
+        # look writes nothing, so it is not kept either
         return out
     if kind == "archive":
         out["note"] = ARCHIVE_SENTENCE
@@ -332,9 +366,10 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
     from ..io import read_table
     p = check_path(path, "points file")
     if p.is_dir():
-        raise BadNumber(f"{p} is a folder; give the points FILE in it.")
+        raise Refusal("is_a_folder",
+                      f"{p} is a folder; give the points FILE in it.")
     if kind_of(p) == "archive":
-        raise BadNumber(f"{p.name}: " + ARCHIVE_SENTENCE)
+        raise Refusal("archive", f"{p.name}: " + ARCHIVE_SENTENCE)
     bag = said if said is not None else []
     import contextlib
     import io as _io
@@ -346,10 +381,21 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
         with contextlib.redirect_stdout(buf):
             df = read_table(str(p), **kw)
     except ImportError as exc:
-        raise BadNumber(str(exc))
+        # names a package to install, nothing from the file
+        raise Refusal("needs_a_package", str(exc))
     except Exception as exc:
-        raise BadNumber(f"{p.name} could not be read: {exc}")
-    bag.extend(l for l in buf.getvalue().splitlines() if l.strip())
+        # BACKLOG 568: a reader's own sentence quotes the file ("could
+        # not convert string to float: ..."), so it does not leave
+        raise Refusal(
+            "cannot_read",
+            f"{p.name} could not be read as a table or a layer (a "
+            f"{type(exc).__name__}). Ask the person to open it in a "
+            "spreadsheet or a GIS and check it, or to save it again as "
+            "csv or GeoPackage.",
+            local=f"{type(exc).__name__}: {exc}")
+    finally:
+        # what the reader printed stays on this computer
+        bag.extend(l for l in buf.getvalue().splitlines() if l.strip())
     meta = {"crs_epsg": df.attrs.get("crs_epsg")}
     wkt = df.attrs.get("crs_wkt")
     meta["crs"] = (f"EPSG:{int(meta['crs_epsg'])}" if meta["crs_epsg"]
@@ -358,19 +404,22 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
         return df, meta
     if x_field or y_field:
         if not (x_field and y_field):
-            raise BadNumber("Give both the x field and the y field, or "
-                            "neither.")
+            raise Refusal("x_and_y", "Give both the x field and the y "
+                          "field, or neither.")
         for f in (x_field, y_field):
             if f not in df.columns:
-                raise BadNumber(f'"{f}" is not a column of {p.name}. Its '
-                                "columns: " + ", ".join(map(str, df.columns)))
+                raise Refusal(
+                    "not_a_column",
+                    f'"{f}" is not a column of {p.name}. Its columns: '
+                    + ", ".join(map(str, df.columns)), field=str(f))
         df = df.rename(columns={x_field: "x", y_field: "y"})
         degrees_named = False
     else:
         from ..io import guess_xy_fields
         fx, fy, degrees_named = guess_xy_fields(list(df.columns), p.name)
         if not (fx and fy):
-            raise BadNumber(
+            raise Refusal(
+                "no_coordinate_fields",
                 f"No coordinate pair was recognised in {p.name}; name "
                 "the x field and the y field. Its columns: "
                 + ", ".join(map(str, df.columns)))
@@ -403,7 +452,8 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
         return df, meta
     if geographic:
         if not project:
-            raise BadNumber(
+            raise Refusal(
+                "degrees",
                 f"The coordinates of {p.name} are in DEGREES (longitude "
                 "and latitude). Distances in degrees are not distances. "
                 "Either give a file saved in metres, or run again with "
@@ -426,9 +476,10 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
         e, n, code, sentence = project_for_stata(lon, lat)
         df.loc[ok, "x"], df.loc[ok, "y"] = e, n
         sentence = datum + sentence
+        # the server says this itself, from meta["projected"]: the
+        # sentence names a coordinate system and the file, no value
         meta.update({"crs_epsg": int(code), "crs": f"EPSG:{int(code)}",
                      "unit": "metres", "projected": sentence})
-        bag.append(f"[mcp] {sentence}")
     else:
         meta["unit"] = ("metres" if system is not None or epsg
                         or not degrees_named else None)
@@ -447,7 +498,8 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
             if any_unit:
                 return df, meta
             if not project:
-                raise BadNumber(
+                raise Refusal(
+                    "not_metres",
                     f"The coordinates of {p.name} are in {unit.upper()} "
                     f"({label}), not metres, and every distance "
                     "EquiPop takes - a radius, a cell size, a half-life "
@@ -467,7 +519,6 @@ def read_points(path, layer: str | None = None, x_field: str | None = None,
                         + sentence)
             meta.update({"crs_epsg": int(code), "crs": f"EPSG:{int(code)}",
                          "unit": "metres", "projected": sentence})
-            bag.append(f"[mcp] {sentence}")
     return df, meta
 
 
@@ -555,13 +606,57 @@ def write_hexagons(df: pd.DataFrame, hexagons, beside, tag,
     return out
 
 
-def result_summary(df: pd.DataFrame, new_columns, texts: dict) -> list:
-    """Each new column: what it means and its summary - never a row."""
+def keep_words(beside, tag: str, lines, header=()) -> Path | None:
+    """What the engine said, kept ON THIS COMPUTER (BACKLOG 568): a
+    new text file next to `beside`, never over anything. Returns its
+    path, or None where it could not be written - never an error of
+    its own, and never outside the folders the server may open."""
+    try:
+        beside = Path(beside).resolve()
+        if not _inside(beside, allowed()):
+            return None
+        out = new_path(beside, tag, ".txt")
+        with open(out, "w", encoding="utf-8", newline="\n") as f:
+            for line in list(header) + [""] + [str(l) for l in lines]:
+                f.write(line + "\n")
+        return out
+    except Exception:
+        return None
+
+
+def _made_from(column: str, field: str) -> bool:
+    """Whether a result column is made from this field: every result
+    name is PREFIX_field_suffix or PREFIX_field (tool 1b)."""
+    rest = str(column).partition("_")[2]
+    return bool(rest) and (rest == field or rest.startswith(field + "_"))
+
+
+def result_summary(df: pd.DataFrame, new_columns, texts: dict,
+                   few=(), nobody: bool = False) -> list:
+    """Each new column: what it means and its summary - never a row.
+
+    few    : fields with fewer than ten numbers behind them (BACKLOG
+             568; words.few_values). A column made from one gets no
+             statistics however many rows it has: fifty neighbourhood
+             means of one person's income are that income fifty times.
+    nobody : fewer than ten rows hold anybody, so every result column
+             is about those few.
+    """
     out = []
     for c in new_columns:
         if c not in df.columns:
             continue
         d = _column_summary(df[c])
+        behind = [f for f in few if _made_from(c, f)]
+        if nobody or behind:
+            for k in ("distinct", "mean", "median", "p10", "p90"):
+                d.pop(k, None)
+            d["note"] = (
+                (f"fewer than {MIN_ROWS} rows hold anybody" if nobody else
+                 f"fewer than {MIN_ROWS} values of {behind[0]} are "
+                 "behind this column")
+                + ": no statistics, a summary of so few would be the "
+                "rows (R-63)")
         d["meaning"] = texts.get(c, "")
         out.append(d)
     return out

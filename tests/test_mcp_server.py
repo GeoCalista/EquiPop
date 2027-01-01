@@ -49,6 +49,13 @@ def call(server, name, args=None):
     return asyncio.run(go())
 
 
+def said(got):
+    """The server's own messages, as sentences (BACKLOG 568: each is a
+    code, the field and what to do; the engine's lines stay on the
+    computer)."""
+    return [m["message"] for m in got["messages"]]
+
+
 def tool_names(server):
     async def go():
         async with Client(server) as c:
@@ -232,7 +239,7 @@ def test_degrees_are_refused_unless_projected(town, tmp_path):
     err, got = call(s, "equipop_counts_and_shares",
                     {"points": str(p), "k": "50", "project": True})
     assert not err, got
-    assert any("UTM" in m or "EPSG" in m for m in got["messages"])
+    assert any("UTM" in m or "EPSG" in m for m in said(got))
     out = pd.read_csv(got["written"])
     assert out.Dist_50.notna().all()
 
@@ -275,7 +282,7 @@ def test_feet_are_refused_unless_projected_and_then_count_like_metres(tmp_path):
     assert not err, got
     # two points: the summary carries no mean (R-63, 528), the file does
     assert gpd.read_file(got["written"])["N_r500"].tolist() == [2.0, 2.0]
-    assert any("feet" in m.lower() or "foot" in m.lower() for m in got["messages"])
+    assert any("feet" in m.lower() or "foot" in m.lower() for m in said(got))
     # the same rule on tool 2, which also takes a radius
     err, text = call(s, "equipop_value_statistics",
                      {"points": str(tmp_path / "feet.gpkg"), "radius": "500",
@@ -438,7 +445,7 @@ def test_a_result_column_already_there_is_kept_and_the_new_one_lettered(tmp_path
     lettered = [c for c in got["new_columns"] if c["name"] == "Dist_2b"][0]
     assert lettered["meaning"]                           # described under its new name
     assert any(m.startswith("Keeping both") and "Dist_2 -> Dist_2b" in m
-               for m in got["messages"])
+               for m in said(got))
 
 
 def test_the_citation_names_the_version_that_runs():
@@ -666,7 +673,7 @@ def test_h3_takes_points_in_degrees_as_they_are(town, town_in_degrees):
                      "project": True})
     assert not err, res
     assert res["hexagons"] == len(got["metres"])
-    assert any("as they are" in m for m in res["messages"])
+    assert any("as they are" in m for m in said(res))
 
 
 def test_own_hexagons_and_areas_take_degrees_with_project(town,
@@ -691,7 +698,7 @@ def test_own_hexagons_and_areas_take_degrees_with_project(town,
                     {"points": deg, "hexagons": "268.6",
                      "people": "Population", "project": True})
     assert not err, res
-    assert any("UTM" in m for m in res["messages"])
+    assert any("UTM" in m for m in said(res))
     h = gpd.read_file(res["written_hexagons"])
     assert 32601 <= h.crs.to_epsg() <= 32660
     assert h.N.sum() == pytest.approx(total)
@@ -706,7 +713,7 @@ def test_own_hexagons_and_areas_take_degrees_with_project(town,
                      "area_name_field": "ward", "level_field": "level",
                      "people": "Population", "project": True})
     assert not err, res
-    assert any("same UTM zone" in m for m in res["messages"])
+    assert any("same UTM zone" in m for m in said(res))
     a = pd.read_csv(res["written_areas"])
     err, ref = call(s, "equipop_summaries_by_area",
                     {"points": str(town["gpkg"]),
@@ -784,7 +791,7 @@ def test_points_in_an_older_datum_are_moved_by_their_own_system(
     a = pd.read_csv(res["written_areas"]).set_index("Area")
     assert a.loc["true", "N"] == pytest.approx(50.0)
     assert a.loc["where it landed", "N"] == pytest.approx(0.0)
-    assert any("RT90" in m for m in res["messages"])
+    assert any("RT90" in m for m in said(res))
 
 
 def test_a_custom_system_is_kept_and_used(tmp_path):
@@ -817,7 +824,7 @@ def test_a_custom_system_is_kept_and_used(tmp_path):
                     {"points": str(path), "hexagons": "107.5",
                      "people": "Population"})
     assert not err, res
-    assert not any("UTM" in m for m in res["messages"])
+    assert not any("UTM" in m for m in said(res))
     h = gpd.read_file(res["written_hexagons"])
     assert h.N.sum() == pytest.approx(25.0)
     assert CRS.from_user_input(h.crs).equals(crs, ignore_axis_order=True)
