@@ -73,7 +73,9 @@ def whole(answer, folder) -> str:
     taken out so two folders can be compared."""
     text = answer if isinstance(answer, str) else \
         json.dumps(answer, sort_keys=True)
-    return text.replace(str(folder), "DIR")
+    # a Windows path is written with doubled backslashes inside JSON
+    return text.replace(json.dumps(str(folder))[1:-1], "DIR") \
+               .replace(str(folder), "DIR")
 
 
 def without_allowed(answer):
