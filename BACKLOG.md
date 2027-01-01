@@ -105,7 +105,8 @@ review's own order of urgency:
     refused), 566 (inputs that are refused in one engine and counted
     in another - BUILT the same day, with John's answer R-77: a
     missing code is not taken out of the population), 567 (the raster
-    weight asked for as a group: 91,254.74 people become 267,632);
+    weight asked for as a group: 91,254.74 people become 267,632 -
+    BUILT 1 January 2027);
     and 587, found here while building 566 and not in the review: the
     accessibility engine takes a negative demand as a number;
   what leaves the computer, and what is written over: 568 (the
@@ -4288,7 +4289,8 @@ because machine 3 stores tiles that way and says so in its manifest.
   alg_counts.py, alg_stats.py). Use the public form for inputs and
   outputs alike. No real secret was looked at.
 
-- 567 | OPEN | P1, review of 1.71.0.dev8 (its D1); run here | ASKING
+- 567 | BUILT 1 JANUARY 2027, NOT YET RELEASED | P1, review of
+  1.71.0.dev8 (its D1); run here | ASKING
   FOR THE REFERENCE POPULATION AS A GROUP CHANGES THE POPULATION.
   equipop/rasterfolder.py, folder_to_cells: when a group IS the
   weight its column is set to 1 - and that same column is then read
@@ -4319,6 +4321,71 @@ because machine 3 stores tiles that way and says so in its manifest.
   there - the table is this function's, and its names are this
   entry's to reserve, with gx. (A folder measure called _E or _N IS
   refused since 565, by build_cells.)
+  WHAT WAS BUILT, 1 JANUARY 2027, John having said "yes to 567 and
+  then 587".
+  THE POPULATION IS READ ONCE AND NOTHING WRITES TO IT. The loop in
+  folder_to_cells wrote each group's share back into the folder's own
+  table, the table the population was then read from. Now the
+  population is taken out first - the one column named, or the sum
+  for weight='total' and 'sexes' - and the shares go into a table of
+  their own, which holds the function's three columns under the
+  engine's names (_x, _y, _w) and the groups under theirs. The
+  folder's table of measures is not written to at all. The review's
+  test, written first and seen red: the fixtures give 91,254.7361
+  people in 3,162 cells and a median Dist_100 of 945.04 m WITH
+  groups=["f_15_2020"] as without, cell for cell and to the last
+  digit. On the two points: the total stays 30; the second cohort is
+  (1, 2) and T_15 = 1.5 whichever name comes first (worked by hand in
+  the test); 356's answer is kept - the population named as a group
+  is a share of 1.0.
+  A NAME GIVEN TWICE IS COUNTED ONCE, AND SAID. Offered "counted once
+  with a note, unless you prefer a refusal", John took the first.
+  "[folder] group 'm_15_2020' was named 2 times; it is counted once".
+  Two things keep the number right, either alone: the share is made
+  from a column that is no longer written back to, and the list is
+  gone through once per name.
+  And groups= given as ONE WORD, without the brackets, is one group:
+  it was gone through letter by letter and refused as "this folder
+  does not have 'm'".
+  THE NAMES, in two places, by what each table is.
+    folder_to_cells: its coordinates and its population are no longer
+      in the table of measures, so a measure called _x, _y or _people
+      is simply a measure (_people was the column the sum was written
+      into: a measure of that name was written over, and named as a
+      group it was taken for the population). Named as a GROUP, one of
+      the engine's names would share the table the cells are built
+      from, and is refused by 565's guard in 565's words. Run here
+      before: a group called _x had the coordinates divided by the
+      population - 216,327 cells where there are 3,162.
+    The loader's own columns - gx, gy, lon, lat, iso3 - stay in its
+      table, because that table is what the doors write out. A raster
+      whose name (or whose labels= entry) would give one of them is
+      refused before it is read, and so is a composed measure of that
+      name, from a folder or from a point table
+      (rasterfolder.refuse_loader_names; one list, NOT_MEASUREMENTS).
+      Run here before: gx.tif beside the real raster put all 87,604
+      points at longitude 29.8587; lon.tif was read, listed in the
+      manifest and gone; compose={"lon": ...} on a point table put a
+      sum of people where the coordinates were.
+  Only those five, exactly: gx_, GX, longitude, pop load as before.
+  WRITTEN FOR THE USER: the help of the folder box in doors/help.py
+  (QGIS and Pro), one sentence.
+  SEEN RED, seven ways: the share of 1 written into the population
+  again (267,632 people, 586.14 m, a total of 2 and (0.1, 0.1) came
+  back to the digit); the groups used as they came, and then with the
+  share written back as well ((0.1, 0.1) again); a sum told from a
+  column by its name alone; each of the three name checks taken out
+  (with gx.tif: every longitude 29.8587).
+  NOT DONE. (1) A composed measure given the name of a column that is
+  ALREADY THERE - compose={"f_15_2020": [...]} - replaces it, and is
+  then left out of the totals as a derived column. Not looked at
+  here: it is neither a grid, a coordinate nor a provenance name.
+  Numbers that change: those of a raster-folder run that named its
+  weight as a group, or named a group twice, or named the weight
+  first of two groups - all wrong until now. No other. Runs that now
+  stop: a raster or a composed measure that would be called gx, gy,
+  lon, lat or iso3; a group called _x, _y or _w (build_cells already
+  refused _E and _N).
 
 - 566 | BUILT 31 DECEMBER 2026, NOT YET RELEASED; John's answer is
   R-77 | P1, review of 1.71.0.dev8
