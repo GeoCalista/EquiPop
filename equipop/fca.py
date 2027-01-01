@@ -39,6 +39,79 @@ import numpy as np
 import pandas as pd
 
 
+# ------------------------------------------------------------- inputs
+def refuse_negative_mass(values, what: str, side: str) -> None:
+    """Stop when the demand or the supply holds a negative number.
+
+    BACKLOG 587, found 31 December 2026 while building 566: this
+    engine checked nothing about either. Run here, three places 100 m
+    apart, reach r = 500, 2SFCA:
+
+      one facility of 30 at the middle place -
+        demand (10, 10, 10):   A = 1.0 at each: 30 for 30 people;
+        demand (10, -9, 10):   A = 2.7273 at each: 30 shared by "11";
+      two facilities, demand (10, 10, 10) -
+        supply (30, 30):       A = 2.0 at each;
+        supply (30, -9):       A = 0.7 at each, and the second
+                               facility's own ratio R = -0.3.
+
+    THE DEMAND is this engine's population, and R-01 says a negative
+    population is refused by every machine. It is what the supply is
+    DIVIDED by.
+
+    THE SUPPLY is different in kind, and John asked before it was
+    refused (1 January 2027: "shall we have a quick philosophical
+    discussion about when we would need it"). Supply is in the
+    numerator: plain 2SFCA and 3SFCA are LINEAR in it, so a run on a
+    CHANGE in supply - places closed and opened - would give the
+    change in access directly. That is a real use. It holds only
+    while the demand is the same, and it fails where supply is a
+    mass: the balanced version scales supply to the demand total, and
+    reach='k' on the supply side counts up to k units of it (run
+    here, supply (30, -9): balanced gave C = (1, 0); k of supply gave
+    A = (1, 1, 0.1)). And in census and raster data the usual cause
+    of a negative number is a no-data code. So it is refused, and
+    BECAUSE of the linearity the refusal costs the legitimate user
+    one subtraction - which the sentence says. (A declared signed
+    mode is BACKLOG 589: an idea, not built.)
+
+    A sign belongs on what is summed or averaged - value statistics
+    take one - and never on what is divided by or counted up to.
+    """
+    a = np.asarray(values, dtype=float)
+    fin = a[np.isfinite(a)]
+    if not (len(fin) and fin.min() < 0):
+        return
+    worst = float(fin.min())
+    n = int(np.count_nonzero(fin < 0))
+    if side == "demand":
+        raise ValueError(
+            f"{what} goes down to {worst:g} at {n} row(s). Demand is "
+            "the number of people the supply is shared among, so it "
+            "cannot be negative: the supply would look larger for "
+            "everybody within reach. It usually means one of two "
+            "things.\n"
+            "  NO DATA. Census and raster extracts use codes like "
+            "-666666666, -9999 or -9. Set those rows to missing "
+            "before the run; they then hold nobody.\n"
+            "  A CHANGE in the number of people. Accessibility is not "
+            "a sum over the demand, so it cannot be run on a change. "
+            "Run each year with its own demand and subtract the two "
+            "results.")
+    raise ValueError(
+        f"{what} goes down to {worst:g} at {n} row(s). Supply is what "
+        "is there to be shared - places, jobs, beds - so it cannot be "
+        "negative. It usually means one of two things.\n"
+        "  NO DATA. A code like -9999 or -9. Take those rows out of "
+        "the supply, or give them their real amount. (Setting them to "
+        "missing is not enough: a supply with no amount makes the "
+        "result missing for everybody within its reach.)\n"
+        "  A CHANGE in supply - places closed and opened. Run each "
+        "year with its own supply and subtract the two results. With "
+        "the same demand in both runs, the difference is exactly the "
+        "access gained or lost.")
+
+
 # ------------------------------------------------------------ weights
 def _dist_matrix(dx, dy, sx, sy, chunk=4000):
     """Euclidean demand x supply distances, chunked rows."""
@@ -187,6 +260,34 @@ def fca(demand: pd.DataFrame, supply: pd.DataFrame,
     dem["_D"] = dem[demand_col].astype(float)
     sup["_S"] = sup[supply_col].astype(float)
 
+    # BACKLOG 587. Before anything is weighted.
+    refuse_negative_mass(dem["_D"], f"the demand field '{demand_col}'",
+                         "demand")
+    refuse_negative_mass(sup["_S"], f"the supply field '{supply_col}'",
+                         "supply")
+    # A MISSING DEMAND HOLDS NOBODY. It was left as it came, and one
+    # missing value made the sum it entered missing: every facility
+    # within its reach then "reached no demand", got R = 0, and gave
+    # A = 0 to everybody it serves. Run here: demand (10, missing, 10)
+    # around one facility of 30 gave A = 0 at all three places, where
+    # the two with people have 30 for 20: A = 1.5. Counted as nobody,
+    # and the row gets no result of its own - which is what the shared
+    # entry point (dispatch) has always done for Stata by leaving such
+    # rows out before it calls this.
+    no_demand = ~np.isfinite(dem["_D"].to_numpy())
+    if no_demand.any():
+        print(f"[fca] {int(no_demand.sum())} demand row(s) have no "
+              "demand given: they hold nobody, and get no result of "
+              "their own")
+        dem.loc[no_demand, "_D"] = 0.0
+    if not (dem["_D"].to_numpy() > 0).any():
+        # it used to end in "index -1 is out of bounds for axis 0"
+        raise ValueError(
+            f"the demand field '{demand_col}' is zero or missing in "
+            "every row, so there is nobody to share the supply among "
+            "and no accessibility to compute. Check that it is the "
+            "field you meant.")
+
     if reach == "k" and k_side == "both":
         # BOTH-SIDES run (user convention): fixed k of SUPPLY mass and
         # fixed k of DEMAND mass as parallel outputs A_ksupply/A_kdemand.
@@ -266,6 +367,7 @@ def fca(demand: pd.DataFrame, supply: pd.DataFrame,
         C = C_raw / max(cmean, 1e-300)
         print(f"[fca] gauge fixed: demand-weighted mean A = "
               f"{target:.4f} (global S/D), supply-weighted mean C = 1")
+        A = np.where(no_demand, np.nan, A)
         demand_out = demand.copy(); demand_out["A"] = A
         supply_out = supply.copy(); supply_out["C"] = C
         return demand_out, supply_out
@@ -289,6 +391,8 @@ def fca(demand: pd.DataFrame, supply: pd.DataFrame,
     if orphans:
         print(f"[fca] {orphans} demand cells reach no supply -> A = 0")
 
+    A = np.where(no_demand, np.nan, A)
+    J = np.where(no_demand, np.nan, J)
     demand_out = demand.copy(); demand_out["A"] = A
     demand_out["J"] = J   # step-1 potential; J/A = effective decayed
                           # competitor mass faced (units: workers)
@@ -381,6 +485,16 @@ def fca_propensity(demand: pd.DataFrame, supply: pd.DataFrame,
                  sup.rename(columns={x_col: "x", y_col: "y"}),
                  decay, reach, r, k, eps, {})
     cats = list(supply_cols)
+    # BACKLOG 587: this function has arithmetic of its own, so it
+    # asks the same question of its own columns
+    for c in cats:
+        refuse_negative_mass(sup[supply_cols[c]],
+                             f"the supply field '{supply_cols[c]}'",
+                             "supply")
+    for col in ([demand_total] if cell_propensity and demand_total
+                else [] if cell_propensity else list(demand_cols.values())):
+        refuse_negative_mass(dem[col], f"the demand field '{col}'",
+                             "demand")
     S = np.column_stack([sup[supply_cols[c]].to_numpy(float)
                          for c in cats])                    # (ns, C)
 

@@ -108,7 +108,10 @@ review's own order of urgency:
     weight asked for as a group: 91,254.74 people become 267,632 -
     BUILT 1 January 2027);
     and 587, found here while building 566 and not in the review: the
-    accessibility engine takes a negative demand as a number;
+    accessibility engine takes a negative demand as a number - BUILT
+    1 January 2027, a negative supply refused with it (John); 588 and
+    589 are what the discussion of it left: a safe log asked about
+    and not adopted, and the idea of a declared signed mode;
   what leaves the computer, and what is written over: 568 (the
     assistant's server), 569, 570, 571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
@@ -3898,7 +3901,81 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
-- 587 | OPEN | P1 by the review's own measure (a wrong number and no
+- 589 | OPEN, AN IDEA - NOT TO BE BUILT WITHOUT DISCUSSION | from
+  the discussion of 587, 1 January 2027 | A DECLARED SIGNED MODE. The
+  engine refuses a negative count of people and a negative supply,
+  and 587 wrote down why that costs a legitimate user one
+  subtraction. The other way to serve that user is to let them SAY
+  it: "this column is a change", as treatmode(flags) says "this
+  column is a flag" - and then take the sign where the arithmetic is
+  linear (a group's T; the supply in 2SFCA and 3SFCA) and refuse it
+  where it is not (the population, the demand, the balanced version,
+  reach k on the supply side, any share R). What it would buy: one
+  run where there are two, and closures and openings on one map.
+  What it would cost: a share R and a bound "T cannot exceed N" mean
+  nothing for a change, so the outputs need other names and the
+  checks on the way out other rules; and every door needs the word.
+  Nobody has asked for it. John, in the discussion: "I am not saying
+  this is something we should consider, but I want us to discuss the
+  potential use."
+
+- 588 | OPEN, DECIDED (no safe log); what could be offered instead is
+  a proposal for John | John's question of 1 January 2027 | "FOR LOG
+  VALUES - SHOULD WE OFFER SAFE LOGS (I THINK THEY ARE JUST ABSOLUTE
+  VALUES OF THE LOG), OR DO YOU SUGGEST WE JUST WARN THAT NEGATIVE
+  VALUES DOESN'T WORK IN THOSE CASES? NO NEED TO ASK ME - GO WITH
+  YOUR BEST SOLUTION - AND IF YES - LET US MAKE SAFE LOGS OPTIONAL."
+  It came out of the discussion of 587: income with debt in it.
+  WHERE THE ENGINE TAKES A LOGARITHM OF THE USER'S VALUES: the mean
+  log deviation and Theil's T, as statistics and in the between and
+  within split (stats.py, wstats.py, decompose.py, opportunity.py).
+  WHAT IT DOES TODAY - it already "warns", by refusing, before
+  anything is computed: MLD refuses a value of zero or less and names
+  Theil (R-20, BACKLOG 405); Theil refuses a negative value; the Gini
+  refuses one too (154). Each sentence says why a shift or a
+  replacement does not rescue it.
+  DECIDED: NO SAFE LOG, and measured rather than argued, as 405 was.
+  The usual safe log is sign(y) x ln(1 + |y|). (The absolute value of
+  a log does not exist for a negative number either; and for positive
+  ones it gives a halving and a doubling the same value, 0.6931.) Put
+  into the MLD formula, run here:
+    three incomes 167, 176, 189 and one person at -50 -
+      5.3410 with the values in SEK, 1.8961 in thousand SEK, 0.0036
+      in million SEK. THE CURRENCY UNIT IS THE ANSWER - the fault
+      R-20 was made against, by the same route.
+    the three incomes alone, in million SEK: 0.0000 where the MLD is
+      0.0013 - ln(1 + y) is not ln(y) when y is small, so it moves
+      the answer for data with no negative value in it at all.
+    two people at -10 and -200: -0.8128. A neighbourhood where
+      everybody is in debt has NEGATIVE inequality - the function
+      bends the other way below zero, and the guarantee that the
+      index is never below zero goes with it.
+  Optional or not, it would put a column called MLD into a table that
+  is none of the things an MLD is. (One thing it does NOT break: the
+  between and within parts still add up to the total. They add up
+  for any function - that sum proves nothing about the measure.)
+  WHAT ALREADY WORKS FOR A VALUE THAT CAN BE NEGATIVE: the mean, the
+  median, the standard deviation, the variance, the minimum and the
+  maximum.
+  WHAT COULD BE OFFERED, as the optional thing John asked for - A
+  PROPOSAL, NOT BUILT:
+    (a) SMALL: the three refusals name what does work. Theil's says
+        "remove Theil, or use a non-negative variable" and stops; for
+        a net income that is no way on. One more sentence each.
+    (b) THE SPLIT, FOR SIGNED VALUES: the VARIANCE, between and
+        within. It is defined for any sign, and its split is exact -
+        on the two groups (167, 176) and (189, -50): 9,751.25 =
+        2,601.00 between + 7,150.25 within. It is in the variable's
+        own units squared, so it says how far apart people are in
+        kronor, not how unequal relative to the mean; half the
+        squared coefficient of variation is the relative one, and it
+        fails when a mean is near zero, which a net income's can be.
+        A new index in the split is a method decision: which of the
+        two, people-weighted how, under which names, and whether
+        R-20's minimum group size applies.
+
+- 587 | BUILT 1 JANUARY 2027, NOT YET RELEASED | P1 by the review's
+  own measure (a wrong number and no
   word), found 31 December 2026 while building 566; run here | THE
   ACCESSIBILITY ENGINE (fca) TAKES A NEGATIVE DEMAND AS A NUMBER.
   equipop/fca.py, and dispatch's fca branch in stata_bridge.py, check
@@ -3920,6 +3997,91 @@ because machine 3 stores tiles that way and says so in its manifest.
   a code is not taken out of the population). The review of
   1.71.0.dev8 did not raise this one. Left out of 566 because it is
   another engine with questions of its own: one thing at a time.
+  WHAT WAS BUILT, 1 JANUARY 2027, John having said "yes to 567 and
+  then 587".
+  A NEGATIVE DEMAND IS REFUSED (R-01). In fca() before anything is
+  weighted, in fca_propensity for its own demand columns, and - this
+  is the one that matters for Stata - in dispatch ON THE ROWS, before
+  they are summed into cells: a row of -9 beside a row of 10 in one
+  cell is a cell of 1, and fca() would see nothing wrong with it. The
+  sentence names the field, the lowest value and how many rows, and
+  the two things it usually is - a no-data code, or a change - with
+  the way on from each. -equipop_run- shows it as error 198 and makes
+  no variable.
+  A NEGATIVE SUPPLY IS REFUSED TOO, and that was John's to decide:
+  "Yes, please refuse negative supply but before you do - shall we
+  have a quick philosophical discussion about when we would need it -
+  think of if we are working with income and we include debt, or if
+  we have a change variable indicating that the count of people has
+  been reduced over time". What the discussion came to, and what the
+  tests now hold:
+    A sign belongs on what is SUMMED or AVERAGED, never on what is
+    DIVIDED BY or COUNTED UP TO. Income with debt is a measure: value
+    statistics take it, and always did. A falling count of people, as
+    a group, is a sum, and a sum is linear: with the same reference
+    population, T of the change is T of the later year minus T of the
+    earlier, exactly.
+    SUPPLY IS IN THE NUMERATOR, so plain 2SFCA and 3SFCA are linear
+    in it: a run on the CHANGE in supply would give the change in
+    access, closures and openings in one map. A real use. It holds
+    only while the demand is the same, and not where supply is a
+    mass - run here with supply (30, -9): the balanced version gave
+    C = (1, 0), and reach k on the supply side A = (1, 1, 0.1).
+    REFUSED ANYWAY, because in census and raster data the usual cause
+    of a negative number is a no-data code, and because of that same
+    linearity the refusal costs the legitimate user ONE SUBTRACTION.
+    The sentence says so: "Run each year with its own supply and
+    subtract the two results. With the same demand in both runs, the
+    difference is exactly the access gained or lost." A test holds it
+    to that, on forty places and fifteen facilities under a decay,
+    for 2SFCA and 3SFCA: A(S1 + S2) = A(S1) + A(S2) to twelve digits.
+    John: "please go ahead and refuse a negative supply in 587 as
+    well". Recorded as ruling R-78. (A DECLARED signed mode is 589 -
+    an idea.)
+  A MISSING DEMAND HOLDS NOBODY - found here. Through Python, one
+  missing demand made the sum it entered missing; every facility in
+  its reach then "reached no demand", got R = 0, and gave A = 0 to
+  everybody it serves. Demand (10, missing, 10) around one facility
+  of 30 gave A = 0 at ALL THREE places. It now gives 1.5 at the two
+  that have people, which is what Stata has always had - dispatch
+  leaves such rows out before it calls fca() - and the row itself
+  gets no result, as there. A line says how many.
+  NO DEMAND AT ALL IS A SENTENCE. Zero or missing in every row ended
+  in "index -1 is out of bounds for axis 0 with size 0".
+  WHAT STILL RUNS, tested: a place of zero people (it still has its
+  access), a facility of nothing, fractions.
+  WRITTEN FOR THE USER: the paragraph on fca in Stata's help
+  (tools/make_sthlp.py; the help file made again).
+  SEEN RED, eight ways: each of the two checks taken out of fca()
+  (A = 2.7273 and A = 0.7 again); the check on the rows taken out of
+  dispatch (2.7273 again, from a cell of 1); each of the two in
+  fca_propensity; the missing demand left as it came (A = 0); the
+  row with no demand given a result; no demand at all not asked
+  about (the IndexError again).
+  NOT DONE, AND TWO OF THEM ARE QUESTIONS FOR JOHN.
+  (1) A MISSING SUPPLY - a facility with no amount given - makes A
+  missing for everybody within its reach (run here: supply (30,
+  missing) gives A = missing at all three places). Visible, so not
+  the kind repaired here; but is an unknown amount to stop the run,
+  or is the facility to be left out with a note? The refusal of a
+  negative supply already says "take those rows out", because
+  setting them to missing does this.
+  (2) SHOULD A ROW WITH NO DEMAND STILL GET ITS OWN ACCESS? In the
+  counts engine a row with no population holds nobody and STILL gets
+  its own results (John's rule since 1.22.2). Here it gets none, in
+  both doors, and a row with a demand of ZERO does get one. Left as
+  Stata has it.
+  (3) Stata's help calls J "the supply side's ratio". In the code J
+  is what can be reached with nobody competing for it (W times the
+  supply); the ratio is R. Not touched.
+  (4) What a declared missing code should do to the demand: R-77
+  says a code is not taken out of the population, and -equipop_run-
+  has no missing() option, so nothing arises today.
+  Numbers that change: through Python only, a run with a missing
+  demand - A was 0 for everybody near it. No other. Runs that now
+  stop: a negative demand or a negative supply, in every mode, from
+  Stata and from Python (the two doors this engine has); no demand
+  in any row (it crashed).
 
 - 586 | OPEN | P2 to P3, review of 1.71.0.dev8 (its T3); the help
   lookup run here | SMALL THINGS THAT ARE NEW IN THIS REVIEW. (Its

@@ -111,6 +111,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 | R-75 | A typed group counts in the reference's count field, unless the user chooses one per row | In force |
 | R-76 | A typed group that is 0 in every row is written so, with a warning that says why | In force |
 | R-77 | A missing code is taken out of groups and values, never out of the population | In force |
+| R-78 | The accessibility engine refuses a negative demand and a negative supply | In force |
 
 ---
 
@@ -260,7 +261,7 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 ### R-20 · MLD refuses a zero; the group split has a minimum size
 **Rule.** MLD refuses a zero value and names Theil, which is defined at zero. The between/within split is reported only for groups of at least the minimum size (30 by default, settable). Below it, or with one group, the split columns are empty, not zero. The split is ex ante only for now.
 **Why.** Replacing zeros makes the replacement the answer: MLD then depends on the currency unit. Between-group inequality is biased upward in small groups.
-**Source.** BACKLOG 405 (v1.55.0).
+**Source.** BACKLOG 405 (v1.55.0); 588 (1 January 2027: a "safe log" asked about and not adopted - measured, it fails the same way).
 **Pinned by.** `tests/test_decompose.py::test_mld_refuses_a_zero_and_names_theil`
 **Status.** In force.
 
@@ -737,4 +738,11 @@ A ruling is decided by the method lead (today John Östh) and changes only throu
 **Why.** John, 31 December 2026, offered three answers (keep the rule and say so; apply the codes to the population as well; an option of its own for the population): "A is the best solution". The reason is one data set away: a group may use 1 for "not known" where a household of one person is real, and one list of codes for both columns would empty every such household without a word. Before this ruling nothing said that the population had kept a declared code, and the refusal of a negative population advised `missing()`, which did not reach the population in any door.
 **Source.** BACKLOG 566 (the review of 1.71.0.dev8, its B2). R-10 says what a code does to a group or a value.
 **Pinned by.** `tests/test_inputs_in_every_engine.py::test_a_declared_code_is_not_taken_out_of_the_population`, `tests/test_inputs_in_every_engine.py::test_the_run_says_so_when_the_population_holds_a_declared_code`, `tests/test_inputs_in_every_engine.py::test_the_case_the_decision_was_made_for`, `tests/test_inputs_in_every_engine.py::test_a_negative_population_is_no_longer_sent_to_missing`
+**Status.** In force.
+
+### R-78 · The accessibility engine refuses a negative demand and a negative supply
+**Rule.** In the accessibility engine a negative demand is refused - it is that machine's population (R-01) - and so is a negative supply. The refusal of a supply names the two things a negative value usually is, a no-data code or a change, and for a change it says: run each year with its own supply and subtract the two results. A sign belongs on what is summed or averaged, and value statistics take one; never on what is divided by or counted up to.
+**Why.** John asked, before deciding, when a negative supply would be needed: "think of if we are working with income and we include debt, or if we have a change variable indicating that the count of people has been reduced over time". Then: "please go ahead and refuse a negative supply in 587 as well". Access is linear in supply in 2SFCA and 3SFCA, so the difference of two runs is exactly what a run on the change would give; the balanced version and reach k on the supply side have no meaning with a negative supply; and in census and raster data the usual cause of a negative number is a no-data code. So the refusal costs the legitimate user one subtraction and catches the common fault.
+**Source.** BACKLOG 587. The idea of a declared signed mode is BACKLOG 589, not built.
+**Pinned by.** `tests/test_fca_inputs.py::test_a_negative_demand_is_refused`, `tests/test_fca_inputs.py::test_a_negative_supply_is_refused`, `tests/test_fca_inputs.py::test_access_is_linear_in_supply`
 **Status.** In force.

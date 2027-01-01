@@ -1343,6 +1343,12 @@ def dispatch(engine: str, x, y, unit_size: float = 100.0,
         sup = sup.rename(columns={supply_x: "x", supply_y: "y"})
         d_arr = np.asarray(demand_arr, float)
         d_arr = np.where(d_arr > 8.9e307, np.nan, d_arr)
+        # BACKLOG 587. ON THE ROWS, before they are summed into cells:
+        # a row of -9 beside a row of 10 in the same cell is a cell of
+        # 1, and fca() - which asks the same question of what it is
+        # handed - would see nothing wrong with it.
+        from .fca import refuse_negative_mass
+        refuse_negative_mass(d_arr, "the demand field", "demand")
         df = pd.DataFrame({"x": x, "y": y, "_D": d_arr})
         ok = valid & np.isfinite(df["_D"])
         dv = df[ok]
