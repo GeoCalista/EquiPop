@@ -286,7 +286,7 @@ def test_a_zip_replaced_mid_fetch_is_refused_not_mixed(net, web, tmp_path):
     man = json.load(open(os.path.join(out, MANIFEST), encoding="utf-8"))
     assert man["fetches"][-1]["status"] == "incomplete"
     assert len(man["files"]) == 1
-    assert [n for n in os.listdir(out) if n.endswith(".part")] == []
+    assert fakeweb.leftovers(out) == []
 
 
 def _zip_with_bad_member(method):
@@ -324,7 +324,7 @@ def test_a_damaged_member_is_refused_and_removed(net, web, tmp_path,
         fr.fetch_rows(rows, out, net=net, say=mute)
     assert not os.path.exists(os.path.join(out,
                                            "sweden_20261014_roads.shp"))
-    assert [n for n in os.listdir(out) if n.endswith(".part")] == []
+    assert fakeweb.leftovers(out) == []
 
 
 def test_an_extract_updated_since_browsing_is_fetched_under_its_own_date(

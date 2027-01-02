@@ -469,7 +469,10 @@ d_out, s_out = fca_segments(people_cells, job_cells, segs,
 Sharing sensitive point data? `examples/make_synthetic_jobs_people.py`
 moves both files with ONE rigid transform - every distance (also
 BETWEEN the files) is exactly preserved, so results reproduce, while
-locations are gone. It refuses to write if its self-check fails.
+locations are gone. It refuses to write if its self-check fails. The
+copies are written beside the originals as `People_synthetic.sav` and
+`LowEduJobs_synthetic.sav`; it never writes over a file, so move an
+earlier copy aside before making a new one.
 
 ## 19. NEW in 1.7 - very large runs: tile-and-flush
 

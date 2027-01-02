@@ -789,7 +789,10 @@ def test_f7_one_fetch_log_entry_per_run_not_per_file(tmp_path):
                 say=lambda *a: None)
     assert len(man["fetches"]) == 1
     assert man["fetches"][0]["status"] == "complete"
-    assert [f for f in os.listdir(folder) if ".part" in f] == []
+    # BACKLOG 569: nor a scratch folder, where the unfinished file
+    # waits now
+    assert [f for f in os.listdir(folder)
+            if ".part" in f or f.startswith("equipop-writing-")] == []
 
 
 # =====================================================================

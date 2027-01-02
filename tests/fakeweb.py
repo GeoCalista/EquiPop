@@ -287,3 +287,36 @@ def captured(bodies=False):
     add_worldpop(web, bodies=bodies)
     add_geofabrik(web)
     return web
+
+
+def unfinished(folder, name):
+    """Bytes of `name` as it stands UNFINISHED under `folder` - in the
+    scratch folder a run makes for it (equipop.atomic.staging, BACKLOG
+    569) - or -1 when there is none. For tests that press Cancel
+    part-way through a download."""
+    import os
+    from equipop.atomic import SCRATCH
+    try:
+        inside = os.listdir(folder)
+    except OSError:
+        return -1
+    for d in inside:
+        for n in (name + ".part", name):
+            p = os.path.join(folder, d, n)
+            if d.startswith(SCRATCH) and os.path.isfile(p):
+                return os.path.getsize(p)
+    return -1
+
+
+def leftovers(folder):
+    """What in `folder` is something UNFINISHED: a scratch folder of a
+    run's own (BACKLOG 569), or a file named as unfinished files were
+    named before it (.part, .partial.). For tests that say a run which
+    stopped left nothing behind."""
+    import os
+    from equipop.atomic import SCRATCH
+    if not os.path.isdir(folder):
+        return []
+    return sorted(n for n in os.listdir(folder)
+                  if n.startswith(SCRATCH) or n.endswith(".part")
+                  or ".partial." in n)

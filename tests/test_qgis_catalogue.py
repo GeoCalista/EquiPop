@@ -270,18 +270,21 @@ def test_5c_cancel_stops_inside_a_large_file(web, tmp_path):
     web.files[url]["body"] = fakeweb.tif_bytes(url, n=4 << 20)
     web.files[url]["size"] = len(web.files[url]["body"])
     folder = str(tmp_path / "f")
-    part = os.path.join(folder, pick["file"].iloc[0] + ".part")
+    name = pick["file"].iloc[0]
     fb = QgsProcessingFeedback()
-    fb.isCanceled = lambda: (os.path.exists(part)
-                             and os.path.getsize(part) >= 1 << 20)
+    # BACKLOG 569: the unfinished file waits in a scratch folder of
+    # the run's own; it was the file's name with .part after it
+    fb.isCanceled = lambda: fakeweb.unfinished(folder, name) >= 1 << 20
     alg = A.FetchSelected()
     alg.initAlgorithm()
     with pytest.raises(QgsProcessingException,
                        match="Cancelled while fetching"):
         alg.processAlgorithm({"rows": _selected(df, df.index.isin(
             pick.index)), "FOLDER": folder, "max_mb": 0}, None, fb)
-    assert not os.path.exists(part)
-    assert not os.path.exists(part[:-len(".part")])
+    # neither the file nor anything unfinished is left
+    assert name not in os.listdir(folder)
+    assert fakeweb.unfinished(folder, name) == -1
+    assert not [n for n in os.listdir(folder) if n.startswith("equipop-")]
 
 
 def test_5c_cancel_while_layers_are_written_keeps_the_one_written(
