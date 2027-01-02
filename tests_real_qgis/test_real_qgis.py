@@ -1291,9 +1291,12 @@ def test_a_database_layer_s_password_is_not_what_the_door_records():
         got = EquipopAlgorithm.source_uri(None, lyr)
         assert secret not in got, (provider, got)
         assert "127.0.0.1" in got and "anna" in got, (provider, got)
-        # it is QGIS's own public form that was asked for - not the
-        # source with the record's rule run over it afterwards
-        assert secret not in lyr.publicSource(), provider
+        # it is QGIS's own public form that the door asks for, with the
+        # record's rule over it - not the source with that rule alone.
+        # And the rule is needed over it: QGIS's public form is not the
+        # same in every version. 3.38 leaves the password of an OGR
+        # "PG:" source in where it ends the text (seen in the checks);
+        # 3.44 takes it out.
         assert got == public_form(lyr.publicSource()), (provider, got)
     if not tried:
         pytest.skip("no provider here keeps a password in a layer's source")

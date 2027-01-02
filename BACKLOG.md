@@ -4902,6 +4902,12 @@ because machine 3 stores tiles that way and says so in its manifest.
       text, "postgres://... password='...'", with no layer to ask: a
       database has no folder for a sidecar, so the record is PRINTED
       to the log, destination and all.
+      AND QGIS'S PUBLIC FORM IS NOT THE SAME IN EVERY VERSION. The
+      checks run QGIS 3.38 as well, and there publicSource() of an
+      OGR source "PG:... password=..." still held the password where
+      it ended the text; 3.44 takes it out. The door's answer had no
+      password in either, because the record's rule runs over it. The
+      test that found this had assumed QGIS's form was clean.
   TESTS: tests/test_public_source.py, 34, on the stand-in; three
   more in tests_real_qgis, run here in QGIS 3.44 (the whole folder:
   35 passed) and by the checks on 3.38, 3.44 and 4. The whole suite
