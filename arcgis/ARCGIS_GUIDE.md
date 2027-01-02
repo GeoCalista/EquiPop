@@ -239,6 +239,23 @@ saying what it was doing, and the note is kept as
 `%APPDATA%\EquiPop\pro_stopped_run.txt`. Send that file with the
 report (BACKLOG 535).
 
+**If a tool stops before it starts, naming two of its boxes.** A tool
+that writes several feature classes (1b, 7, 7b) compares every place
+it reads from and writes to before it touches any of them. *"... are
+both to be written to ..."* means two output boxes name one place -
+however it is spelled, capital letters and slashes aside - and the
+second would have replaced the first. *"... is the start layer ..."*
+(or another input) means an output would have been written over what
+the run reads. The same is said on the box while the dialog is open.
+Give the output a name of its own (BACKLOG 571).
+
+**If a tool stops while it writes its outputs**, its last message says
+which of them are complete and this run's, and which are not: left
+from an earlier run, a copy without its results, or half written.
+Until the run has been repeated they are not one result - above all,
+do not start tool 7b's next activity from a chain that is an earlier
+run's (BACKLOG 571).
+
 
 ## 6. Troubleshooting - the field-tested ladder (v1.14)
 

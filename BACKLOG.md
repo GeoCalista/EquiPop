@@ -124,7 +124,11 @@ review's own order of urgency:
     data writes over nothing), 570 (BUILT 2 January 2027: in QGIS a
     layer short of rows stops the run - every row of tools 3 and 4,
     Cancel while they write, and the last flush of every output),
-    571;
+    571 (BUILT 2 January 2027: in Pro every input and output of a
+    run is resolved together before anything is written, and a run
+    that stops while writing says which outputs are its own; 592,
+    found while building it in a real QGIS: the QGIS door has the
+    same fault - OPEN);
   impossible travel and wrong surfaces: 572, 573, 574, 575;
   significance, access and assignment: 576, 577, 578;
   rasters and tiled runs: 579, 580, 581;
@@ -3912,6 +3916,30 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 592 | OPEN | P1 by the review's own measure (an input is replaced,
+  and the run says it is done); found 2 January 2027 while building
+  571, not in the review; RUN HERE IN A REAL QGIS 3.44 | THE QGIS
+  DOOR HAS 571'S FAULT TOO: TWO OUTPUTS IN ONE PLACE, AND AN OUTPUT
+  OVER ITS INPUT. 571 was entered for Pro and built there. Asked of
+  the QGIS door, tool 7b through processing.run, GeoPackages:
+    (1) THE PEOPLE AND THE CHAIN GIVEN ONE FILE. The run ended
+        normally. The file holds one layer, with the chain's fields
+        (Home, Agent, Part, Run, Day...) and 2,067 rows. The people
+        are not in it.
+    (2) THE OUTPUT FOR THE PEOPLE GIVEN THE START LAYER'S OWN FILE.
+        The run ended normally. The file held 240 rows with pid, pop,
+        grp and income; afterwards 224 rows of results (Home, Taking,
+        Sim_Placed...). The input's own columns are gone.
+  Tool 3d alone is protected (556, equipop.pointmerge.writes_over).
+  The tools with several outputs are 1b, 7 and 7b; every tool that
+  writes a new layer can be given its input's file.
+  PROPOSED: what 571 built for Pro, for QGIS - every input and output
+  of a run resolved together before anything is read or written, in
+  checkParameterValues (so the dialog refuses it) and again in the
+  run; the key of a place shared with Pro's, in the engine, so the
+  two doors cannot come to differ; a real-QGIS test of both cases
+  above. Not placed in the queue: that is for John.
+
 - 591 | BUILT 2 JANUARY 2027, NOT YET RELEASED | found 2 January
   2027 in a real QGIS 3.44, while building the QGIS half of 568; not
   in the review | IN QGIS THE RUN RECORD NAMED ITS INPUT BY THE LABEL
@@ -4691,8 +4719,10 @@ because machine 3 stores tiles that way and says so in its manifest.
   zero (no decision needed) as the guard behind it. NOT BUILT: it
   becomes a ruling beside R-58 when it is.
 
-- 571 | OPEN | P1, review of 1.71.0.dev8 (its G4); stand-in for Pro,
-  not run here | IN PRO, TWO OUTPUTS OF ONE RUN CAN BE GIVEN THE SAME
+- 571 | BUILT 2 JANUARY 2027, NOT YET RELEASED (at the end of this
+  entry) | P1, review of 1.71.0.dev8 (its G4); stand-in for Pro,
+  not run here - RUN NOW WITH THE STAND-IN, AND IT HELD; NO REAL PRO
+  HAS RUN IT | IN PRO, TWO OUTPUTS OF ONE RUN CAN BE GIVEN THE SAME
   PLACE. In tool 7b, out_chain and out_people both set to "memory/p":
   the people layer was replaced by the chain, and the log said
   replaced. The staged writer protects ONE output (the review
@@ -4705,6 +4735,120 @@ because machine 3 stores tiles that way and says so in its manifest.
   moved the ward counts from 15/9/24/0 to 0/24/9/15 - is F06 at queue
   item 2, run again; it shows the order matters, not how often Pro
   changes it.)
+  WHAT WAS BUILT, 2 JANUARY 2027, John having said "please continue
+  with 568-571" and, with 570 merged, "90 done".
+  RUN FIRST ON THE CODE AS IT WAS, with the stand-in for Pro.
+    (1) THE REVIEW'S CASE. Tool 7b, the chain and the people both
+        memory/p. The run ended normally; memory/p held the chain,
+        513 rows. Said: "Wrote 40 people points to memory/p.",
+        "memory/p existed and was replaced.", "Wrote 513 rows of the
+        chain to memory/p."
+    (2) A FAILURE ON THE LAST WRITE. Tool 7b run twice into the same
+        four places of a geodatabase, the second run stopped at row
+        300 of the chain. Afterwards the people, the destinations and
+        the trips were the SECOND run's and the chain the FIRST
+        run's. All that was said of it: "The run stopped before its
+        new output was complete; C:/Data/town.gdb/c is left as it
+        was." Four feature classes that look like one result and are
+        two - and the chain is what the next activity starts from.
+    (3) NOT IN THE REVIEW: THE RESULTS TABLE OVER THE INPUT TABLE.
+        Tools 1 and 2, a table of coordinates - coordA, coordB,
+        Persons, income - and the results table given that table's
+        own file. The run ended normally, and the file then held x,
+        y, N_15, Dist_15. The people and the incomes were gone. This
+        is plain file writing, the same in Pro as here.
+    (4) NOT IN THE REVIEW, READ AND NOT RUN: tool 7 copies the
+        people to their output BEFORE it reads the destinations. An
+        output for the people that is the destinations layer puts the
+        people in the destinations' place, and sends them to
+        themselves.
+    An output given the start layer's own name, and one given the
+    destinations layer's, also ran to the end.
+  BUILT (arcgis/EquiPop.pyt).
+    ONE KEY FOR ONE PLACE (_dataset_key, 556's, made wider). Capital
+      letters, slashes, .shp and a GeoPackage's "main." as before;
+      now also a doubled slash, a "." or "x/.." on the way, a slash
+      at the end, blanks around it - and, where the workspace is on
+      this disk, the disk's own name for it, so a link or a mapped
+      drive and what it leads to are one place.
+    EVERY INPUT AND OUTPUT OF A RUN, RESOLVED TOGETHER, BEFORE
+      ANYTHING IS READ, COPIED OR WRITTEN (_place_clash, _keep_apart)
+      - in tools 1, 1b, 2, 3, 3b, 4, 7 and 7b. An input is held by
+      what was typed and by where Pro's Describe says the layer is
+      kept (a layer of the map is given by its NAME). Two outputs in
+      one place: "The output for the people and the output for the
+      chain are both to be written to memory/p. The second would
+      replace the first. Give each output a place of its own. Nothing
+      was written." - with both spellings shown where they differ. An
+      output that is an input: "... is the start layer (people): the
+      run would write over what it reads. Give the output a new
+      name." Tool 3d keeps 556's own check, which uses the same key.
+    THE SAME ON THE BOX, WHILE THE DIALOG IS OPEN (_say_place_clash):
+      tools 1b, 7 and 7b, the three with several outputs.
+    A RUN THAT STOPS WHILE WRITING SAYS WHICH OUTPUTS ARE ITS OWN
+      (_one_run; tools 1b, 7 and 7b). For (2) above: "THE RUN
+      STOPPED WHILE IT WAS WRITING, SO ITS OUTPUTS DO NOT BELONG
+      TOGETHER. Complete, and this run's: the destinations (...d);
+      the people (...p); the trips (...t). NOT complete, or not this
+      run's: the chain (...c) - what is there is an earlier run's. Do
+      not use them together: run again, into the same places or new
+      ones." It tells four states apart: complete and this run's;
+      an earlier run's; a copy that did not get all its results;
+      begun by this run and not whole (the writer leaves its own half
+      under the name where there was no older output to write
+      beside). Where nothing was replaced it says so without the
+      alarm.
+    THE STAND-IN SAYS THAT A COPIED FEATURE CLASS EXISTS
+      (tests/test_arcgis_stub.py). It said no, which Pro does not:
+      kinder than Pro, once more. Every older Pro test passes with
+      it.
+  NUMBERS THAT CHANGE: none.
+  RUNS THAT NOW STOP, in Pro: a run with two outputs in one place; a
+    run with an output that is one of its inputs - the results table
+    of tools 1 and 2 given the input table's file among them.
+  TESTS: tests/test_pro_places.py, 62 - one place in seven more
+    spellings, 556's five kept, six pairs that stay two, a link on
+    the disk; the places of a run (both outputs named, both spellings
+    shown, an input found through the layer and as a path, empty
+    boxes); each tool refused before anything is made, the stand-in's
+    list of created and copied datasets empty; the input table's
+    bytes unchanged; the dialog's message on the right box and none
+    for places that are apart; the account after a failure on the
+    last write, on a first run, at the first write, at none; tools 7
+    and 1b.
+  SEEN RED, 26 ways: the key as it was; the disk not asked; the key
+    from the name alone; the outputs not compared; Describe not
+    asked; an input's own text not used; an empty box taken for a
+    place; one spelling printed; the check taken out of each tool in
+    turn (seven times: 7b, 7, 1b, 1 and 2, 3b, 3, 4); the dialog
+    silent, and saying "Nothing was written"; no account;
+    what stood there before not looked at; this run's half, and a
+    copy without its results, said to be an earlier run's; an account
+    after every run; the alarm when nothing was replaced; an output
+    not said to be begun, and not said to be finished; the stand-in's
+    old answer about copies.
+  NOT DONE, and said:
+    NO REAL ARCGIS PRO HAS RUN THIS. There is none here and none in
+      the checks. What is tested is the door's reasoning about
+      places, which is text, against a stand-in's Describe. What Pro
+      hands a tool for an output typed as a bare name was not seen;
+      a bare output name that equals an input layer's name is
+      refused, to be on the safe side.
+    THE QGIS DOOR HAS THE SAME FAULT, seen in a real QGIS while this
+      was built: 592.
+    THE OUTPUTS ARE STILL NOT PUT IN PLACE TOGETHER. A run that stops
+      on its last write leaves three new outputs and one old, as
+      before; it now says so. All or nothing would take writing every
+      output beside its place first and swapping them in at the end -
+      a change to each writer, and the copies (CopyFeatures) are not
+      staged at all today.
+    FOR TOOLS 3, 3b AND 4 the output over the input was read in the
+      code, not run as it was. Their refusal is tested.
+    A FEATURE CLASS IN A FEATURE DATASET (a.gdb/roads/p) and one of
+      the same name beside it (a.gdb/p) are two keys; a geodatabase
+      holds a name once, and Pro itself refuses the second.
+    THE RUN RECORD of tools 1 and 2 and the sidecar files beside an
+      output are not among the places compared.
 
 - 570 | BUILT 2 JANUARY 2027, NOT YET RELEASED (at the end of this
   entry) | P1, review of 1.71.0.dev8 (its G3); stand-in for QGIS,

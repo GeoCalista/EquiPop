@@ -877,7 +877,12 @@ def _install_fake_arcpy(table: pd.DataFrame):
         state.get("created", {}).pop(table_key(target), None)
 
     def ExistsAnywhere(target):
+        # BACKLOG 571: a feature class made by CopyFeatures exists, as
+        # one made row by row does. The stand-in said no - kinder than
+        # Pro - so nothing could be asked whether a copy was there.
         return (table_key(target) in state.get("created", {})
+                or str(target) in state.get("copies", {})
+                or table_key(target) in state.get("copies", {})
                 or Exists(target))
 
     # ---- v1.66.0, BACKLOG 515: a LINE feature class written row by
