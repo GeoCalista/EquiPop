@@ -756,11 +756,14 @@ class CountsAndShares(EquipopAlgorithm):
                         # appearing only if the run survives.
                         destination=self.asked_output(parameters, self.OUT),
                         # BACKLOG 348/351. sourceName() is the label in
-                        # the layers panel, not a path. source() is the
-                        # provider URI, which is what identifies the
-                        # data - the same correction write_provenance
-                        # got, in the second place it was needed.
-                        source=self.source_uri(source))
+                        # the layers panel, not a path - and it is all
+                        # a processing source has (BACKLOG 591). What
+                        # identifies the data is the LAYER's public
+                        # source: its source without what opens it
+                        # (BACKLOG 568).
+                        source=self.source_uri(
+                            source, self.input_layer(
+                                parameters, "layer", context)))
         with stage(ch, "calculating"), speaking(ch):
             res = dispatch(engine, pts.data["x"], pts.data["y"],
                            provenance=runlog, **kw)
@@ -773,7 +776,9 @@ class CountsAndShares(EquipopAlgorithm):
             dest = self.write(parameters, context, source, res, order,
                               feedback,
                               descriptions=describe_all(list(res), kw))
-        self.write_provenance(runlog, dest, res, ch, source=source)
+        self.write_provenance(
+            runlog, dest, res, ch, source=source,
+            layer=self.input_layer(parameters, "layer", context))
         self._unit_advice(ch, pts, kw, float(unit))
         return {self.OUT: dest}
 

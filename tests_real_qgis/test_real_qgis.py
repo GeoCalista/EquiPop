@@ -1180,3 +1180,123 @@ def test_point_layers_into_a_shapefile_and_a_multipoint(tmp_path):
                for r in rows[5:])
     assert any("1 features of 'pl' hold several points" in w
                for w in fb.warned)
+
+
+# ---------------------------------------- the record's input (568, 591)
+def _town_on_disk(folder):
+    """The town as a GeoPackage on disk, opened under a LABEL that is
+    not its name - as a layer is in anybody's layers panel."""
+    from qgis.core import QgsProject
+    mem, _ = _points(60)
+    path = folder / "in.gpkg"
+    processing.run(ALG_COUNTS, dict(
+        layer=mem, refmode=1, pop="pop", k="10", unit=100,
+        outfc=str(path), **SETTINGS))
+    lyr = QgsVectorLayer(str(path), "the label in the panel", "ogr")
+    assert lyr.isValid()
+    QgsProject.instance().addMapLayer(lyr)
+    return lyr, path
+
+
+def test_the_record_names_the_input_s_data_not_its_label(tmp_path):
+    """BACKLOG 591, found here and nowhere else. What
+    parameterAsSource() hands a tool has sourceName() - the label in
+    the layers panel - and NO source(). The stand-in had invented one
+    (BACKLOG 348), so every test passed and in QGIS the record named
+    its input "the label in the panel" and measured nothing.
+
+    The layer is reached through the parameter, in each of the ways a
+    box can hold it: the layer, its id, and the definition the dialog
+    makes for "selected features only".
+
+    BROKEN WITH: source_uri(source) asked of the source alone."""
+    import hashlib
+    import json
+    from qgis.core import (QgsProcessingFeatureSourceDefinition,
+                           QgsProject)
+    lyr, path = _town_on_disk(tmp_path)
+    try:
+        ways = {
+            "layer": (ALG_COUNTS, lyr, {}),
+            "id": (ALG_COUNTS, lyr.id(), {}),
+            "definition": (ALG_COUNTS, QgsProcessingFeatureSourceDefinition(
+                lyr.id(), False), {}),
+            "tool2": (ALG_STATS, lyr, dict(values=["income"],
+                                           measures=[0])),
+        }
+        for way, (alg, box, more) in ways.items():
+            processing.run(alg, dict(
+                layer=box, refmode=1, pop="pop", k="20", unit=100,
+                outfc=str(tmp_path / f"{way}.gpkg"), **more, **SETTINGS))
+            with open(tmp_path / f"{way}.meta.json",
+                      encoding="utf-8") as fh:
+                doc = json.load(fh)
+            with open(path, "rb") as fh:
+                md5 = hashlib.md5(fh.read()).hexdigest()
+            named = doc["run"]["source"]
+            assert os.path.normcase(os.path.normpath(
+                named.partition("|")[0])) == os.path.normcase(
+                os.path.normpath(str(path))), (way, named)
+            got = doc["inputs"][0]
+            assert got["md5"] == md5, way
+            assert got["rows"] == 60 and got["crs_in"] == "EPSG:3006"
+            assert "the label in the panel" not in json.dumps(
+                doc["inputs"]), way
+    finally:
+        QgsProject.instance().removeMapLayer(lyr.id())
+
+
+def test_a_layer_in_memory_still_goes_by_its_label(tmp_path):
+    """A memory layer's "source" describes its fields and carries an
+    id of the session. The label is what a reader can use."""
+    import json
+    lyr, _ = _points(60)
+    processing.run(ALG_COUNTS, dict(
+        layer=lyr, refmode=1, pop="pop", k="20", unit=100,
+        outfc=str(tmp_path / "out.gpkg"), **SETTINGS))
+    with open(tmp_path / "out.meta.json", encoding="utf-8") as fh:
+        doc = json.load(fh)
+    assert doc["run"]["source"] == "town"
+    assert "uid=" not in json.dumps(doc)
+
+
+def test_a_database_layer_s_password_is_not_what_the_door_records():
+    """BACKLOG 568, the QGIS half, on REAL layers. The review had a
+    stand-in whose source() carried a password. A real database layer
+    does: source() holds it, publicSource() has it taken out, and the
+    door asks for the second. No database is reached - the layers are
+    not valid, and a layer that is not valid still says what it was
+    asked to open.
+
+    BROKEN WITH: source() asked before publicSource()."""
+    from qgis.core import QgsProviderRegistry
+    from equipop.meta import public_form
+    from equipop_qgis.base import EquipopAlgorithm
+    secret = "s3cret-pw"
+    uri = ("dbname='gis' host=127.0.0.1 port=9 user='anna' "
+           f"password='{secret}' sslmode=disable key='id' "
+           'table="public"."people" (geom)')
+    tried = 0
+    for provider, text in (
+            ("postgres", uri),
+            ("ogr", "PG:dbname=gis host=127.0.0.1 port=9 user=anna "
+                    f"password={secret}")):
+        if QgsProviderRegistry.instance().providerMetadata(
+                provider) is None:
+            continue
+        lyr = QgsVectorLayer(text, "people in the database", provider)
+        if secret not in lyr.source():
+            continue             # this QGIS does not keep it: nothing to test
+        tried += 1
+        got = EquipopAlgorithm.source_uri(None, lyr)
+        assert secret not in got, (provider, got)
+        assert "127.0.0.1" in got and "anna" in got, (provider, got)
+        # it is QGIS's own public form that the door asks for, with the
+        # record's rule over it - not the source with that rule alone.
+        # And the rule is needed over it: QGIS's public form is not the
+        # same in every version. 3.38 leaves the password of an OGR
+        # "PG:" source in where it ends the text (seen in the checks);
+        # 3.44 takes it out.
+        assert got == public_form(lyr.publicSource()), (provider, got)
+    if not tried:
+        pytest.skip("no provider here keeps a password in a layer's source")
