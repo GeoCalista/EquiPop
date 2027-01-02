@@ -87,7 +87,7 @@ def test_files_of_unknown_size_stop_at_the_limit(net, web, tmp_path):
                       max_mb=2.5 * each / 1e6)
     assert rows[2]["file"] in str(e.value)
     assert _recorded(folder) == {rows[0]["file"], rows[1]["file"]}
-    assert not any(n.endswith(".part") for n in _on_disk(folder))
+    assert fakeweb.leftovers(folder) == []
     assert rows[2]["file"] not in _on_disk(folder)
     assert any("no size in the catalogue" in s for s in said)
 
@@ -107,8 +107,8 @@ def test_a_file_with_no_declared_length_stops_part_way(net, web,
     folder = str(tmp_path / "f")
     with pytest.raises(cat.OverLimit, match="had reached"):
         fr.fetch_rows(rows, folder, net=net, say=mute, max_mb=1.5)
-    assert [n for n in _on_disk(folder) if n.endswith(".tif")
-            or n.endswith(".part")] == []
+    assert [n for n in _on_disk(folder) if n.endswith(".tif")] == []
+    assert fakeweb.leftovers(folder) == []
 
 
 def test_the_size_the_server_gives_now_is_checked_before_reading(
@@ -203,14 +203,16 @@ def test_cancel_stops_a_large_file_part_way(net, web, tmp_path):
     web.files[big]["body"] = fakeweb.tif_bytes(big, n=4 << 20)
     web.files[big]["size"] = len(web.files[big]["body"])
     folder = str(tmp_path / "f")
-    part = os.path.join(folder, rows[1]["file"] + ".part")
     seen = {"bytes": 0}
 
     def pressed():
-        # pressed once a megabyte of the big file is on disk
-        if os.path.exists(part):
-            seen["bytes"] = os.path.getsize(part)
-            return seen["bytes"] >= 1 << 20
+        # pressed once a megabyte of the big file is on disk - in the
+        # scratch folder the run made for it (BACKLOG 569; it was the
+        # file's name with .part after it)
+        n = fakeweb.unfinished(folder, rows[1]["file"])
+        if n >= 0:
+            seen["bytes"] = n
+            return n >= 1 << 20
         return False
     with pytest.raises(cat.Cancelled, match="Cancelled while fetching") \
             as e:
@@ -245,7 +247,8 @@ def test_cancel_stops_a_shapefile_layer_too(net, tmp_path):
         fr.fetch_rows(rows, str(tmp_path / "f"), net=net, say=mute,
                       cancelled=lambda: True)
     assert not [n for n in _on_disk(str(tmp_path / "f"))
-                if n.endswith((".shp", ".dbf", ".part"))]
+                if n.endswith((".shp", ".dbf"))]
+    assert fakeweb.leftovers(str(tmp_path / "f")) == []
 
 
 # ------------------------------------------------------------ redirects

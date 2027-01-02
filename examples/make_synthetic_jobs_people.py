@@ -13,12 +13,75 @@ precedent from v0.9, now for a two-file system.)
 Usage:
     python examples/make_synthetic_jobs_people.py People.sav \\
            LowEduJobs.sav [x_col y_col]
-Writes *_synthetic.sav next to the inputs and prints an isometry
-self-check (max cross-distance error, must be ~1e-9).
+Writes People_synthetic.sav and LowEduJobs_synthetic.sav next to the
+inputs and prints an isometry self-check (max cross-distance error,
+must be ~1e-9).
+
+THE INPUTS ARE THE ONLY COPY OF DATA THAT CANNOT BE SHARED, so this
+script never writes where they are (BACKLOG 569, the review of
+1.71.0.dev8, C2). It used to name its output by replacing ".sav" in
+the path - which People.SAV does not contain, so the output WAS the
+input, and the real coordinates would have been written over with
+moved ones. Now the name is made from the file's own name, whatever
+its extension is or however it is spelled, and before anything is
+read both outputs are checked against both inputs, against each
+other, and against what already exists. Nothing is ever written over.
 """
+import os
 import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+
+
+def synthetic_name(path):
+    """People.sav -> People_synthetic.sav, in the same folder. Only
+    the file's own name is changed, and its extension is kept as it
+    is spelled: People.SAV -> People_synthetic.SAV."""
+    p = Path(path)
+    return p.with_name(p.stem + "_synthetic" + p.suffix)
+
+
+def _same(a, b):
+    """Do two paths name one file? By the file itself where both
+    exist (a link, another spelling on a disk that ignores case),
+    else by the path as this system compares paths."""
+    a, b = Path(a), Path(b)
+    try:
+        if a.exists() and b.exists():
+            return os.path.samefile(a, b)
+    except OSError:                                  # pragma: no cover
+        pass
+
+    def key(p):
+        return os.path.normcase(os.path.abspath(p))
+    return key(a) == key(b)
+
+
+def check_outputs(inputs, outputs):
+    """Refuse - before anything is read or written - an output that
+    is one of the inputs, two outputs that are one file, and an
+    output that already exists."""
+    for out in outputs:
+        for src in inputs:
+            if _same(out, src):
+                raise SystemExit(
+                    f"[synthetic] {out} IS AN INPUT ({src}). Writing "
+                    "there would replace the real data. Nothing was "
+                    "written.")
+    for i, a in enumerate(outputs):
+        for b in outputs[i + 1:]:
+            if _same(a, b):
+                raise SystemExit(
+                    f"[synthetic] both outputs would be {a}: the two "
+                    "inputs have the same name. Nothing was written.")
+    for out in outputs:
+        if os.path.lexists(out):
+            raise SystemExit(
+                f"[synthetic] {out} already exists, and this script "
+                "writes over nothing. Move it aside, or delete it if "
+                "it is an earlier synthetic copy. Nothing was written.")
 
 
 def joint_isometry(dfs, x_col="x", y_col="y", seed=None):
@@ -60,17 +123,30 @@ def joint_isometry(dfs, x_col="x", y_col="y", seed=None):
     return out
 
 
-if __name__ == "__main__":
+def main(argv):
+    if len(argv) < 2:
+        raise SystemExit(
+            "usage: python make_synthetic_jobs_people.py People.sav "
+            "LowEduJobs.sav [x_col y_col]")
+    f_people, f_jobs = argv[0], argv[1]
+    xc = argv[2] if len(argv) > 2 else "x"
+    yc = argv[3] if len(argv) > 3 else "y"
+    o_people, o_jobs = synthetic_name(f_people), synthetic_name(f_jobs)
+    check_outputs([f_people, f_jobs], [o_people, o_jobs])
     import pyreadstat
-    f_people, f_jobs = sys.argv[1], sys.argv[2]
-    xc = sys.argv[3] if len(sys.argv) > 3 else "x"
-    yc = sys.argv[4] if len(sys.argv) > 4 else "y"
     people, meta_p = pyreadstat.read_sav(f_people)
     jobs, meta_j = pyreadstat.read_sav(f_jobs)
     people_s, jobs_s = joint_isometry([people, jobs], xc, yc)
-    pyreadstat.write_sav(people_s,
-                         f_people.replace(".sav", "_synthetic.sav"))
-    pyreadstat.write_sav(jobs_s,
-                         f_jobs.replace(".sav", "_synthetic.sav"))
-    print("[synthetic] written *_synthetic.sav - attributes untouched, "
-          "geometry rigidly moved, all results reproduce exactly")
+    # asked again at the moment of writing: the transform takes a
+    # while on a large file, and a file can appear meanwhile
+    check_outputs([f_people, f_jobs], [o_people, o_jobs])
+    pyreadstat.write_sav(people_s, str(o_people))
+    pyreadstat.write_sav(jobs_s, str(o_jobs))
+    print(f"[synthetic] written {o_people.name} and {o_jobs.name} - "
+          "attributes untouched, geometry rigidly moved, all results "
+          "reproduce exactly")
+    return o_people, o_jobs
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

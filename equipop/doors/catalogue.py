@@ -66,7 +66,7 @@ import zipfile
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
-from ..atomic import swap_in
+from ..atomic import staging, swap_in
 from .fetching import FetchError, url_filename
 
 # ------------------------------------------------------------ the table
@@ -116,16 +116,19 @@ def blank_row(**values):
 
 
 def write_csv(rows, path):
-    """The table as CSV - the columns in COLUMNS order, always."""
-    tmp = path + ".part"
-    with open(tmp, "w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(COLUMN_NAMES),
-                           extrasaction="ignore")
-        w.writeheader()
-        for r in rows:
-            w.writerow({k: ("" if r.get(k) is None else r.get(k))
-                        for k in COLUMN_NAMES})
-    swap_in(tmp, path)
+    """The table as CSV - the columns in COLUMNS order, always.
+
+    BACKLOG 569: written in a scratch folder of its own and swapped
+    in, not under `path` with .part after it."""
+    with staging(path) as tmp:
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(COLUMN_NAMES),
+                               extrasaction="ignore")
+            w.writeheader()
+            for r in rows:
+                w.writerow({k: ("" if r.get(k) is None else r.get(k))
+                            for k in COLUMN_NAMES})
+        swap_in(tmp, path)
     return path
 
 

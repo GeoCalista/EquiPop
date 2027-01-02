@@ -888,12 +888,16 @@ def test_the_manifest_is_written_atomically(tmp_path):
     everything already fetched."""
     run_fetch(_plan("https://s/a.tif", "a.tif"), str(tmp_path),
               get_file=_bytes_from_url(), say=_quiet)
-    assert not (tmp_path / (MANIFEST + ".part")).exists()
+    # BACKLOG 569: the unfinished manifest waits in a scratch folder of
+    # its own, and that folder is gone when the run is
+    assert sorted(os.listdir(tmp_path)) == sorted(["a.tif", MANIFEST])
     src = (Path(__file__).resolve().parents[1] / "equipop" / "doors"
            / "fetching.py").read_text(encoding="utf-8")
     # v1.59.2: through atomic.swap_in, which is os.replace tried again
     # while Windows has the file locked (tests/test_atomic.py).
-    assert "swap_in(tmp, os.path.join(folder, MANIFEST))" in src
+    body = src[src.index("def commit("):src.index("    failure = None")]
+    assert "with staging(dest) as tmp:" in body
+    assert "swap_in(tmp, dest)" in body
 
 
 # ---------------------------------------------------------------------
@@ -969,15 +973,36 @@ def test_a_transport_returning_two_values_still_works(tmp_path):
     assert man["files"][0]["bytes"] == 2
 
 
-def test_the_transport_cleans_up_after_itself():
+def test_the_transport_cleans_up_after_itself(tmp_path, monkeypatch):
     """The QGIS message claimed nothing partial was kept while .part
-    files were being left behind."""
-    src = (Path(__file__).resolve().parents[1] / "equipop" / "doors"
-           / "fetching.py").read_text(encoding="utf-8")
-    body = src[src.index("def _get_file("):src.index("def sha256_of(")]
-    assert "except BaseException:" in body
-    assert "os.remove(tmp)" in body
-    assert "Content-Length" in body, "the declared length is checked"
+    files were being left behind.
+
+    BACKLOG 569: asked of the transport itself, where it used to be
+    read off its source. A server that declares 1,000 bytes and sends
+    5: refused, and the folder holds what it held before - no file,
+    and no scratch folder."""
+    from equipop.doors import fetching as F
+
+    class Short:
+        headers = {"Content-Length": "1000"}
+
+        def __init__(self):
+            self.left = [b"short"]
+
+        def read(self, n):
+            return self.left.pop() if self.left else b""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(F, "_open", lambda url, timeout: Short())
+    (tmp_path / "mine.txt").write_text("mine")
+    with pytest.raises(FetchError, match="INCOMPLETE"):
+        F._get_file("https://s/a.tif", str(tmp_path / "a.tif"))
+    assert os.listdir(tmp_path) == ["mine.txt"]
 
 
 # ---------------------------------------------------------------------

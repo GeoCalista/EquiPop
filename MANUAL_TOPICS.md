@@ -45,6 +45,14 @@ whenever one covers them all, and the row says so when none does; and
 OpenStreetMap for past years comes from raw `.pbf` extracts, so with
 years every row - today's too - is taken the same way.
 
+While a file is coming or a layer is being written, it waits in a
+folder of its own inside yours, named `equipop-writing-` and a few
+random characters, and is moved to its place only when it is whole;
+the folder is gone a moment later. No file of yours is removed or
+written over to make room, whatever it is called. After a power cut
+such a folder can be left: what is in it is unfinished, the tools do
+not read it, and it can be deleted.
+
 ## 3. Projections
 All analysis happens in METRIC coordinates - degrees are unequal-sized.
 `project_to_metric(df, lat_col, lon_col, target_epsg=None)` reprojects;

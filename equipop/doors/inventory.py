@@ -38,6 +38,8 @@ import json
 import os
 from datetime import datetime, timezone
 
+from ..atomic import is_scratch
+
 INVENTORY = "equipop_inventory.json"
 
 # Columns worth listing the distinct values of. OSM's fclass is the
@@ -253,6 +255,10 @@ def inventory(folder, say=print, deep=True, write=True):
         # this tool met the format John actually uses in ArcGIS Pro.
         #
         # Pruned from _dirs as well, so the internals are not walked.
+        #
+        # BACKLOG 569: and a scratch folder of EquiPop's own is not
+        # walked either - what is in one is unfinished, not data.
+        _dirs[:] = [d for d in _dirs if not is_scratch(d)]
         for d in list(_dirs):
             if not d.lower().endswith(DIR_VECT):
                 continue

@@ -119,7 +119,9 @@ review's own order of urgency:
     half BUILT 2 January 2027 together with 591, which a real QGIS
     showed: the record named its input by the label; and 590, found while building it: what a second call
     can be made to say - CLOSED 2 January 2027 with no change, John's
-    decision), 569, 570, 571;
+    decision), 569 (BUILT 2 January 2027: an unfinished file waits
+    in a scratch folder of the run's own, and the helper for shared
+    data writes over nothing), 570, 571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
   significance, access and assignment: 576, 577, 578;
   rasters and tiled runs: 579, 580, 581;
@@ -4711,8 +4713,10 @@ because machine 3 stores tiles that way and says so in its manifest.
   tools; a layer that failed gets no record of a finished run. Test a
   failure after one whole batch too.
 
-- 569 | OPEN | P1, review of 1.71.0.dev8 (its C2); two read here, not
-  run | A FILE THAT LOOKS TEMPORARY MAY BE THE USER'S.
+- 569 | BUILT 2 JANUARY 2027, NOT YET RELEASED (at the end of this
+  entry) | P1, review of 1.71.0.dev8 (its C2); two read here, not
+  run - BOTH RUN NOW, AND BOTH HELD | A FILE THAT LOOKS TEMPORARY MAY
+  BE THE USER'S.
     TOOL 5c. Fetch roads.partial.gpkg first and roads.gpkg second:
       the recipe holds both and only the second file is left.
       equipop/doors/fetchrows.py refuses an existing final path and
@@ -4729,6 +4733,125 @@ because machine 3 stores tiles that way and says so in its manifest.
   (Already recorded, and found again: fetch()'s .source note in the
   namespace of the files, 556 and queue item 2; the bundle folder,
   F10 - a move that fails leaves only the marker, tools/bundle_out.py.)
+  WHAT WAS BUILT, 2 JANUARY 2027, John having said "please continue
+  with 568-571" and, with 568 merged, "great - please proceed".
+  RUN FIRST ON THE CODE AS IT WAS, AND EACH HELD.
+    (1) Bayern's roads of 2020 fetched as
+        bayern_20200101_roads.partial.gpkg, then as
+        bayern_20200101_roads.gpkg. In the folder: the second. In the
+        manifest and in the recipe: both.
+    (2) A file of the person's own under that name, never fetched,
+        and a conversion that FAILS: the file is gone. It was removed
+        before the conversion started.
+    (3) NOT IN THE REVIEW, THE SAME FAULT: a file of the person's
+        own called name.tif.part beside a raster being fetched is
+        gone afterwards. A download opened name.part for writing,
+        whatever was in it, and moved it to the raster's place. The
+        same in six places: the two downloads of tool 5c, its
+        manifest, the older fetch's transport and its manifest, and
+        the catalogue table.
+    (4) The helper, People.SAV and LowEduJobs.sav: afterwards the
+        folder held LowEduJobs_synthetic.sav and no
+        People_synthetic.SAV, and People.SAV held the MOVED
+        coordinates (first x 680,223.0 before, 883,341.0 after). The
+        only copy of the real ones was written over.
+  BUILT.
+    A SCRATCH FOLDER OF THE RUN'S OWN (equipop/atomic.py, staging).
+      The unfinished file waits in a folder made new for it, inside
+      the destination's folder and so on the same disk, and is
+      swapped in from there as before. Nothing in a folder that did
+      not exist a moment ago can be anybody's, so that folder is
+      removed with whatever is in it - after success, after a
+      failure, after Ctrl+C - and NOTHING OUTSIDE IT IS REMOVED OR
+      WRITTEN OVER. Used at all seven places above. Two runs writing
+      one file no longer share a staging file either.
+    HALF A RASTER IS NEVER CALLED .tif. The raster reader takes every
+      *.tif under a folder, subfolders included
+      (rasterfolder._tif_paths). In its scratch folder a download is
+      name.tif.part. Only the layer out of a .pbf keeps its name
+      there, because the writer takes .gpkg to mean a GeoPackage.
+    THE SCRATCH FOLDER IS MADE AS ANY FOLDER THERE IS MADE, not with
+      tempfile.mkdtemp. mkdtemp makes a folder only its maker may
+      open - since Python 3.12.4 on Windows too - and on Windows a
+      file moved within a disk keeps the access it was made with: a
+      layer fetched into a folder a team shares would have been
+      readable by the person who fetched it and nobody else. Found
+      while building, before anything was pushed.
+    THE READERS THAT WALK A FOLDER PASS OVER SCRATCH FOLDERS: the
+      folder check (verify_folder) and the inventory (tool 6).
+    THE FOLDER CHECK NO LONGER PASSES OVER EVERY *.part. It did,
+      because EquiPop's own unfinished downloads were called that -
+      and somebody's file of that name with them. EquiPop makes no
+      such file now, so one that is there is listed with the other
+      files nobody fetched.
+    THE HELPER (examples/make_synthetic_jobs_people.py). The output
+      is named from the file's own name, its extension kept as it is
+      spelled: People.SAV gives People_synthetic.SAV; a ".sav" in a
+      folder's name or in the middle of the file's is left alone.
+      Before anything is READ, and again before anything is written,
+      both outputs are checked against both inputs (by the file
+      itself, so a link or another spelling counts), against each
+      other, and against what exists. It writes over nothing.
+  NUMBERS THAT CHANGE: none.
+  RUNS THAT NOW STOP: the helper, when an output already exists (a
+    second run finds the first run's copies), when an output would
+    be an input, and when both inputs have one name. Nothing in the
+    doors.
+  WHAT A PERSON SEES: while a fetch runs, a folder named
+    equipop-writing- and eight random characters inside their
+    folder; it is gone when the file is in place. The folder check
+    lists a file named *.part as not fetched by EquiPop.
+    MANUAL_TOPICS and MANUAL_BEGINNER say both.
+  TESTS: tests/test_scratch_folder.py, 35 (one runs on Windows
+    only). Both orders and both rows in one fetch; the person's own
+    file; a conversion that fails and one stopped with Ctrl+C, then
+    run again; real GeoPackages from a genuine .pbf, with pyogrio and
+    with GDAL's own bindings (3.13.3, in the QGIS environment here);
+    every one of the seven places with a file of the person's named
+    as the staging file was; a raster looked at part-way through its
+    download; the two readers; the helper, run on People.SAV.
+    Three older tests that waited for name.part now wait for the
+    scratch folder, and six that said "no .part is left" now say
+    "nothing unfinished is left" (tests/fakeweb.py, unfinished and
+    leftovers). The two in tests/test_fetching.py that read the old
+    lines off the source were rewritten; the transport's now runs
+    the transport.
+  SEEN RED, 25 ways: each of the seven places put back as it was;
+    the layer handed to the writer as .gpkg.part; the name kept for
+    every file; as_named ignored; the scratch folder removed only
+    after success; one scratch folder with a fixed name; made by
+    mkdtemp; every folder that looks like scratch removed; a bare
+    file name not made whole; a held folder tried once, and raising;
+    the folder check with its old skip, and walking the scratch
+    folder; the inventory walking it; the helper's replace; paths
+    compared as typed; the two outputs not compared; what exists not
+    looked at; the helper as it was. And with the scratch folder
+    never removed, 28 older tests fail.
+  NOT DONE, and said:
+    WINDOWS' ACCESS LISTS ARE REASONED, NOT SEEN HERE. The test that
+      asks Windows itself (icacls: a file that went through a scratch
+      folder has the access list of one written straight into the
+      folder) was written on Linux and first runs in the Windows
+      checks; on Linux a test of the folder's mode stands in, and was
+      seen red with mkdtemp.
+    THREE OTHER PLACES STAGE A FILE BESIDE ITS DESTINATION and are
+      left as they are: the run record (meta.py) and the tiles and
+      manifest of a long run (bigrun.py) write name.tmp.<the
+      process's number>, and the tool list's setting (toolset.py)
+      writes in EquiPop's own settings folder. None removes anything
+      first. A file of the person's called exactly
+      result_meta.json.tmp.48213 would be written over; it was judged
+      not worth a scratch folder per tile of a three-day run.
+    A name.part LEFT BY AN OLDER VERSION after a power cut used to
+      be written over by the next fetch of that file. It is left
+      now, and the folder check lists it. Delete it by hand.
+    A SCRATCH FOLDER LEFT BY A POWER CUT is not cleaned up by a
+      later run: no run can know it is not another run's, working
+      now. The manual says it can be deleted.
+    THE HELPER'S OWN WRITE IS NOT STAGED: stopped half-way it leaves
+      half a People_synthetic.sav - never a changed input - and the
+      next run then stops at it.
+    NOT RUN BY HAND IN QGIS OR PRO WITH A REAL DOWNLOAD.
 
 - 568 | BUILT, NOT YET RELEASED: the server's half 1 January 2027,
   the QGIS half 2 January 2027 (at the end of this entry, with 591) |

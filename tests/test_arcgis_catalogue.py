@@ -261,20 +261,21 @@ def test_5c_cancel_stops_inside_a_large_file_in_pro(pro, tmp_path):
     pro.web.files[url]["size"] = len(pro.web.files[url]["body"])
     folder = str(tmp_path / "f")
     os.makedirs(folder)
-    part = os.path.join(folder, name + ".part")
 
     class Env:
         @property
         def isCancelled(self):
-            return (os.path.exists(part)
-                    and os.path.getsize(part) >= 1 << 20)
+            # BACKLOG 569: the unfinished file waits in a scratch
+            # folder of the run's own, not under its name with .part
+            return fakeweb.unfinished(folder, name) >= 1 << 20
     pro.arcpy.env = Env()
     with pytest.raises(pro.arcpy.ExecuteError,
                        match="Cancelled while fetching"):
         run(pro, "FetchSelected", rows=f"{GDB}/wp", max_mb=0,
             FOLDER=folder)
-    assert not os.path.exists(part)
+    assert fakeweb.unfinished(folder, name) == -1
     assert not os.path.exists(os.path.join(folder, name))
+    assert not [n for n in os.listdir(folder) if n.startswith("equipop-")]
 
 
 def test_an_old_package_is_told_to_upgrade(pro, monkeypatch):

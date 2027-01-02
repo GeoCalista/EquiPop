@@ -44,7 +44,7 @@ import os
 import struct
 import zlib
 
-from ..atomic import swap_in
+from ..atomic import staging, swap_in
 from .catalogue import (COLUMN_NAMES, Net, NetError, Truncated, check_url,
                         coerce_row,
                         date_of, layers_in_zip, parse_rule,
@@ -66,11 +66,14 @@ def download(net, url, dest):
     connection drops, stalls or is cut part-way (v1.58.1: WorldPop
     dropped John's first live download, on a morning when every request
     there took ten seconds). A file whose bytes are wrong is never
-    tried again; only one whose connection failed."""
-    tmp = dest + ".part"
+    tried again; only one whose connection failed.
+
+    BACKLOG 569: the unfinished file waits in a scratch folder of its
+    own (atomic.staging). It used to be `dest` with .part after it,
+    opened for writing whatever a file of that name held."""
     name = os.path.basename(dest)
 
-    def once():
+    def once(tmp):
         sha, md5, n = (hashlib.sha256(), hashlib.md5(usedforsecurity=False),
                        0)
         with net.open(url) as r, open(tmp, "wb") as f:
@@ -94,14 +97,10 @@ def download(net, url, dest):
                 f"{os.path.basename(dest)} is INCOMPLETE: the server "
                 f"declared {declared:,} bytes and {n:,} arrived.")
         return n, sha.hexdigest(), md5.hexdigest()
-    try:
-        got = net.attempt(url, once)
+    with staging(dest) as tmp:
+        got = net.attempt(url, lambda: once(tmp))
         swap_in(tmp, dest)
         net.done(got[0])
-    except BaseException:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        raise
     return got
 
 
@@ -131,10 +130,9 @@ def extract_member(net, zip_url, info, validator, dest):
                          "table of contents says one starts.")
     n_name, n_extra = struct.unpack("<HH", head[26:30])
     start = info.header_offset + 30 + n_name + n_extra
-    tmp = dest + ".part"
     name = os.path.basename(dest)
 
-    def once():
+    def once(tmp):
         sha, md5 = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
         crc, total, got = 0, 0, 0
         dec = zlib.decompressobj(-15) if info.compress_type else None
@@ -187,14 +185,10 @@ def extract_member(net, zip_url, info, validator, dest):
                     "bytes). Nothing was kept - try again.")
         return (total, sha.hexdigest(), md5.hexdigest(),
                 "verified against the zip's own CRC-32")
-    try:
-        got = net.attempt(zip_url, once)
+    with staging(dest) as tmp:             # BACKLOG 569, as download()
+        got = net.attempt(zip_url, lambda: once(tmp))
         swap_in(tmp, dest)
         net.done(info.compress_size)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        raise
     return got
 
 
@@ -604,16 +598,16 @@ def _write_layer(src, src_name, url, r, folder, converter):
             "fetch would make (it is not recorded, or it has changed). "
             "Refusing to overwrite it - move it aside.")
     osm_layer, where = parse_rule(r["inside"])
-    tmp = out[:-len(".gpkg")] + ".partial.gpkg"
-    if os.path.exists(tmp):
-        os.remove(tmp)
-    try:
+    # BACKLOG 569 (the review of 1.71.0.dev8, C2). The layer used to
+    # be written as roads.partial.gpkg - and whatever had that name was
+    # REMOVED first. With a first layer fetched as roads.partial.gpkg,
+    # fetching roads.gpkg deleted it: the recipe held both and the
+    # folder one. The unfinished layer now waits in a scratch folder of
+    # its own, and no file of the folder is removed. It keeps its name
+    # there: the writer takes .gpkg to mean a GeoPackage.
+    with staging(out, as_named=True) as tmp:
         n = converter.convert(src, osm_layer, where, tmp, r["layer"])
         swap_in(tmp, out)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        raise
     lines = [f"[fetch] {r['file']}: {n:,} features, {r['layer']} from "
              f"{src_name}"]
     if n == 0:
@@ -629,12 +623,13 @@ def _write_layer(src, src_name, url, r, folder, converter):
 
 
 def _save(folder, man):
-    tmp = os.path.join(folder, MANIFEST + ".part")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(man, f, indent=2, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    swap_in(tmp, os.path.join(folder, MANIFEST))
+    dest = os.path.join(folder, MANIFEST)
+    with staging(dest) as tmp:             # BACKLOG 569
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(man, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        swap_in(tmp, dest)
 
 
 def _record(folder, entries):

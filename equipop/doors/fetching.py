@@ -43,7 +43,7 @@ import json
 import os
 from datetime import datetime, timezone
 
-from ..atomic import swap_in
+from ..atomic import is_scratch, staging, swap_in
 
 MANIFEST = "equipop_fetch.json"
 #: The rows a catalogue fetch took (fetchrows.py) - written beside
@@ -199,12 +199,14 @@ def _get_file(url, dest, timeout=900):
     those 5 to the final file (BACKLOG 278, review finding 8).
     CLEANS UP ON FAILURE, because the QGIS message claimed nothing
     partial was kept and .part files were being left behind.
+    BACKLOG 569: the unfinished file waits in a scratch folder of its
+    own (atomic.staging), not under `dest` with .part after it - a
+    name that can be somebody's file, and was opened for writing.
     """
     from ..fetch import _check_scheme          # review H1, one reader
     _check_scheme(url)
     sha, md5, n = hashlib.sha256(), hashlib.md5(usedforsecurity=False), 0
-    tmp = dest + ".part"
-    try:
+    with staging(dest) as tmp:
         with _open(url, timeout) as r, open(tmp, "wb") as f:
             declared = r.headers.get("Content-Length")
             declared = int(declared) if declared and declared.isdigit() \
@@ -222,16 +224,7 @@ def _get_file(url, dest, timeout=900):
                 f"{os.path.basename(dest)} is INCOMPLETE: the server "
                 f"declared {declared:,} bytes and {n:,} arrived. "
                 "Nothing was kept - try again.")
-    except BaseException:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        raise
-    try:
         swap_in(tmp, dest)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        raise
     return n, sha.hexdigest(), md5.hexdigest()
 
 
@@ -721,12 +714,13 @@ def run_fetch(plan, folder, *, get_file=None, get_text=None,
 
         # ATOMIC. An interrupted write must not destroy the provenance
         # of everything already fetched.
-        tmp = os.path.join(folder, MANIFEST + ".part")
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(man, f, indent=2, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        swap_in(tmp, os.path.join(folder, MANIFEST))
+        dest = os.path.join(folder, MANIFEST)
+        with staging(dest) as tmp:         # BACKLOG 569
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(man, f, indent=2, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+            swap_in(tmp, dest)
         written.clear()
         written.update(f["name"] for f in files)
         return man
@@ -1014,9 +1008,15 @@ def verify_folder(folder, say=print):
     tracked_base = {os.path.basename(t) for t in tracked}
     extra = []
     for root, _d, names in os.walk(folder):
+        # BACKLOG 569. An unfinished file waits in a scratch folder of
+        # EquiPop's own, which is passed over whole. Until then it was
+        # beside its destination with .part after its name, and every
+        # *.part was passed over here - somebody's file of that name
+        # with it. EquiPop makes no such file any more, so one that is
+        # here is listed like any other file nobody fetched.
+        _d[:] = [d for d in _d if not is_scratch(d)]
         for n in names:
-            if n in (MANIFEST, MANIFEST + ".part", RECIPE) \
-                    or n.endswith(".part"):
+            if n in (MANIFEST, RECIPE):
                 continue
             rel = os.path.relpath(os.path.join(root, n), folder)
             key = rel.replace("\\", "/")
