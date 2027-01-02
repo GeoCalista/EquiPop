@@ -468,24 +468,54 @@ class _ShapeSource:
             yield f
 
 
+class _SourceLayer:
+    """The LAYER a feature source was made from, as far as a record
+    needs it (BACKLOG 568, 591): its source, its public source, its
+    label and its provider."""
+
+    def __init__(self, source, public, name, provider):
+        self._source, self._public = source, public
+        self._name, self._provider = name, provider
+
+    def source(self):
+        return self._source
+
+    def publicSource(self, hide_password=False):
+        return self._public
+
+    def name(self):
+        return self._name
+
+    def providerType(self):
+        return self._provider
+
+
 class _Source:
     """What parameterAsSource hands back: features, fields, CRS."""
 
     def __init__(self, table: pd.DataFrame, crs="EPSG:3006",
-                 geometry=True, source="", name=""):
+                 geometry=True, source="", name="", public=None,
+                 provider="ogr"):
         self._t = table.reset_index(drop=True)
         self._crs = QgsCoordinateReferenceSystem(crs)
         self._geometry = geometry
-        # BACKLOG 348. THE REAL CLASS HAS BOTH AND THE STUB HAD
-        # NEITHER, so base.py's provenance call reached
-        # getattr(source, "sourceName", lambda: "")(), recorded the
-        # empty string, and every QGIS provenance record in the suite
-        # carried "inputs": [] with no test noticing. A simulator that
-        # omits a method cannot fail the code that depends on it.
-        # source() is the provider URI - a path, possibly with
-        # |layername= - and sourceName() is the label in the layers
-        # panel.
-        self._source = source
+        # BACKLOG 348 gave this class a source() "because the real
+        # class has both". IT HAS NOT (BACKLOG 591, asked of a real
+        # QGIS 3.44): a QgsProcessingFeatureSource has sourceName(),
+        # the label in the layers panel, and NO source() and NO
+        # publicSource(). So the door read source() here and passed
+        # every test, and in QGIS it recorded the label and measured
+        # nothing. A stand-in kinder than QGIS certifies code that
+        # cannot work; this one is as strict again:
+        #   the SOURCE has its label only;
+        #   the LAYER it came from - with source() and publicSource() -
+        #     is reached through the parameter, parameterAsVectorLayer,
+        #     as in QGIS.
+        # `public` is the layer's source with its password taken out;
+        # it is the source itself where nothing is given.
+        self._layer = _SourceLayer(
+            source, source if public is None else public, name,
+            provider) if source else None
         self._name = name
         self._fields = QgsFields()
         for c in self._t.columns:
@@ -495,9 +525,6 @@ class _Source:
                     if pd.api.types.is_numeric_dtype(self._t[c])
                     else QVariant.String)
             self._fields.append(QgsField(c, kind))
-
-    def source(self):
-        return self._source
 
     def sourceName(self):
         return self._name
@@ -1255,7 +1282,11 @@ class QgsProcessingAlgorithm:
         not one: real QGIS gives None for what is not a vector layer,
         so a test cannot pass a source where a layer is needed."""
         v = parameters.get(name)
-        return v if isinstance(v, FakeVectorLayer) else None
+        if isinstance(v, FakeVectorLayer):
+            return v
+        # BACKLOG 591: a feature source that came from a layer - the
+        # same box gives the source and the layer, as in QGIS
+        return getattr(v, "_layer", None)
 
     def parameterAsString(self, parameters, name, context):
         v = parameters.get(name)

@@ -116,7 +116,8 @@ review's own order of urgency:
     declared signed mode;
   what leaves the computer, and what is written over: 568 (the
     assistant's server - its words BUILT 1 January 2027, the QGIS
-    half open; and 590, found while building it: what a second call
+    half BUILT 2 January 2027 together with 591, which a real QGIS
+    showed: the record named its input by the label; and 590, found while building it: what a second call
     can be made to say - CLOSED 2 January 2027 with no change, John's
     decision), 569, 570, 571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
@@ -3906,6 +3907,60 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
+- 591 | BUILT 2 JANUARY 2027, NOT YET RELEASED | found 2 January
+  2027 in a real QGIS 3.44, while building the QGIS half of 568; not
+  in the review | IN QGIS THE RUN RECORD NAMED ITS INPUT BY THE LABEL
+  IN THE LAYERS PANEL AND MEASURED NOTHING. BACKLOG 348 set out to end
+  exactly that - "THE DATA SOURCE, not the display name" - and its
+  tests pass.
+  RUN IN A REAL QGIS: a GeoPackage layer shown as "the label in the
+  panel", tool 1, the box filled in four ways - the layer, its id,
+  its path, and "selected features only". Each time:
+      run.source = "the label in the panel"
+      inputs     = [ that label, md5 null ]
+  WHY THE TESTS PASSED. 348 gave the stand-in's source a source()
+  method, "because the real class has both". A
+  QgsProcessingFeatureSource has sourceName() and NO source() and NO
+  publicSource() (asked of QGIS 3.44). The door read the invented
+  method and the tests read what the door recorded. And the audit
+  that compares the stand-in with a real QGIS (tools/stub_audit.py)
+  asks for the methods on a LIST, and the list did not name source()
+  - so no QGIS was ever asked for it. The stand-in kinder than QGIS,
+  once more (80, 288).
+  BUILT.
+    THE LAYER IS REACHED THROUGH THE PARAMETER (base.py,
+      input_layer): parameterAsVectorLayer for a layer, an id or a
+      path. For "selected features only" that gives None (asked of
+      QGIS): the box then holds a definition whose `source` names the
+      layer, and it is followed. Tools 1 and 2 - the two that write a
+      record - pass the layer on.
+    THE FILE IS MEASURED, THE LAYER IS NAMED (meta.py, add_input).
+      A GIS names a layer inside a file: "in.gpkg|layername=town".
+      The whole text was asked whether it is a file, so md5 and
+      bytes came out empty for every GeoPackage layer even where the
+      source was known. The part before the first "|" is the file.
+    A LAYER HELD IN MEMORY still goes by its label: its "source"
+      describes its fields and carries an id of the session.
+    THE STAND-IN IS AS STRICT AS QGIS AGAIN. Its source has no
+      source(); the layer behind it is reached through
+      parameterAsVectorLayer, as in QGIS. A test holds the audit's
+      list to EVERY method of the stand-in's source and of that
+      layer, so a method invented there is asked of three versions
+      of QGIS the next time the checks run.
+  NUMBERS THAT CHANGE: none. WHAT CHANGES IN A RECORD MADE IN QGIS:
+  run.source and inputs[].path name the data, and md5 and bytes are
+  filled for a layer that is in a file.
+  TESTS AND WHAT WAS SEEN RED: with 568's QGIS half, in its entry.
+  tests_real_qgis::test_the_record_names_the_input_s_data_not_its_
+  label runs the four ways in QGIS itself.
+  NOT DONE, and said:
+    THE AUDIT'S LIST IS HELD TO THE STAND-IN FOR THESE TWO CLASSES
+      ONLY. The other stand-in classes can still grow a method the
+      list does not name. Holding all of them needs each class's own
+      helpers told apart from what it says QGIS has.
+    THE OTHER QGIS TOOLS write no run record at all (3, 4, 5...).
+      Not new, and not changed here.
+
 - 590 | CLOSED 2 JANUARY 2027, NO CHANGE - JOHN'S DECISION (at the
   end of this entry; R-63 says so now) | entered as P1 by the
   review's own measure (a value leaves the computer); found 1 January
@@ -4414,8 +4469,10 @@ because machine 3 stores tiles that way and says so in its manifest.
   should tell the formats it knows of from those it can read as
   installed.
 
-- 582 | OPEN, A DECISION FOR JOHN | P2, review of 1.71.0.dev8 (its
-  M6); run here | WITH THE ORIGIN EXCLUDED, SELF-POTENTIAL STILL MOVES
+- 582 | OPEN, DECIDED 2 JANUARY 2027 (yes: the numbers stay, the
+  sentence goes - at the end of this entry), NOT BUILT | P2, review of
+  1.71.0.dev8 (its M6); run here | WITH THE ORIGIN EXCLUDED,
+  SELF-POTENTIAL STILL MOVES
   THE DISTANCE - AND THE PROGRAM SAYS IT HAS NO EFFECT. Two cells of
   100 people, 100 m apart, k = 1, origin rule "exclude". Run here:
   Dist_1 is 10 m with self-potential 0 and 57.01989 m with
@@ -4431,6 +4488,14 @@ because machine 3 stores tiles that way and says so in its manifest.
   (The review's two other M6 rows are already at queue item 2: F08,
   a radius that meets the grid exactly, and F14, Atkinson after the
   round-off guard.)
+  DECIDED BY JOHN, 2 JANUARY 2027: "sure go with yes for 582". The
+  distance still starts from the edge of the origin's own cell when
+  its people are left out, so NO NUMBER CHANGES; what is wrong is the
+  sentence "self-potential has no effect under this rule" and the
+  method record, and they are corrected. The reason put to him:
+  nobody in the other cell is 10 m away - that cell begins 50 m from
+  the origin - so 57.02 m is the believable distance and 10 m is
+  not. NOT BUILT: it becomes a ruling when it is.
 
 - 581 | OPEN | P1, review of 1.71.0.dev8 (its D4); not run here | A
   TILE THAT IS VALID IS NOT AN ANALYSIS THAT IS COMPLETE.
@@ -4593,7 +4658,8 @@ because machine 3 stores tiles that way and says so in its manifest.
       reference population only - without losing rows that hold only
       jobs or places.
 
-- 572 | OPEN, PARTLY A DECISION FOR JOHN | P1, review of 1.71.0.dev8
+- 572 | OPEN, DECIDED 2 JANUARY 2027 (b: bound the speed-up - at the
+  end of this entry), NOT BUILT | P1, review of 1.71.0.dev8
   (its M1); the formula read and the sum checked here, not run |
   DOWNHILL AND A STRONG FACILITATOR TOGETHER COST LESS THAN NOTHING.
   equipop/slope.py: cost = step * (penalty(slope) + friction). A
@@ -4610,6 +4676,15 @@ because machine 3 stores tiles that way and says so in its manifest.
   with R-58's floor in mind: refuse the combination, bound the
   speed-up, or combine the two differently. Another solver would not
   make negative travel mean something.
+  DECIDED BY JOHN, 2 JANUARY 2027, the three ways set out to him (a:
+  refuse the combination; b: bound the speed-up; c: multiply the
+  slope's penalty by 1 + friction, which changes every slope run
+  that has friction in it): "Good I will go with b for 572". So: NO
+  STEP COSTS LESS THAN 0.01 of a flat step - R-58's floor, applied
+  after the slope is added - and the run says how many steps were
+  held there. With the stop for a cost that is not a number above
+  zero (no decision needed) as the guard behind it. NOT BUILT: it
+  becomes a ruling beside R-58 when it is.
 
 - 571 | OPEN | P1, review of 1.71.0.dev8 (its G4); stand-in for Pro,
   not run here | IN PRO, TWO OUTPUTS OF ONE RUN CAN BE GIVEN THE SAME
@@ -4655,9 +4730,9 @@ because machine 3 stores tiles that way and says so in its manifest.
   namespace of the files, 556 and queue item 2; the bundle folder,
   F10 - a move that fails leaves only the marker, tools/bundle_out.py.)
 
-- 568 | THE SERVER'S HALF BUILT 1 JANUARY 2027, NOT YET RELEASED;
-  the QGIS half at the end of this entry is OPEN | P1, review of
-  1.71.0.dev8 (its C1); run here | THE
+- 568 | BUILT, NOT YET RELEASED: the server's half 1 January 2027,
+  the QGIS half 2 January 2027 (at the end of this entry, with 591) |
+  P1, review of 1.71.0.dev8 (its C1); run here | THE
   SERVER KEEPS SMALL NUMBERS OUT OF ITS SUMMARIES AND NOT OUT OF ITS
   MESSAGES. R-63 keeps row values and statistics of fewer than ten
   out of what the assistant's server returns. With rows = False, one
@@ -4781,7 +4856,8 @@ because machine 3 stores tiles that way and says so in its manifest.
   below ten rows; tool 3b's typed text checked only inside the run.
   NOT DONE, and said:
     THE QGIS HALF of this entry (a password in source() written into
-      the run record). Another door; the next thing, on its own.
+      the run record). Another door; the next thing, on its own -
+      BUILT 2 JANUARY 2027, at the end of this entry.
     WHAT THE NEXT CALL CAN BE MADE TO SAY - BACKLOG 590, found here.
       A result file is a new table: what this answer withholds, a
       look at the result gives. And a column of minima or maxima is
@@ -4795,6 +4871,64 @@ because machine 3 stores tiles that way and says so in its manifest.
     What the server writes to its own error stream (a library's
       warnings) goes to the assistant program's log on the same
       computer. Not looked at further.
+  THE QGIS HALF, BUILT 2 JANUARY 2027 (John: "please continue with
+  568-571").
+  ASKED OF A REAL QGIS FIRST - 3.44, put into the workspace for this -
+  AND THE FINDING TURNED OVER. The review's condition is real: a
+  database layer holds its password in source() and not in
+  publicSource(). But what parameterAsSource() hands a tool has
+  NEITHER - only sourceName(), the label. So in QGIS the password
+  could not reach the record, because nothing of the source could:
+  the record named the label. That is BACKLOG 591, and it is built
+  with this, because a rule for how the source is written down can
+  only be tried where a source is written down.
+  WHAT IS BUILT.
+    THE RULE, WHERE EVERY DOOR'S RECORD IS WRITTEN (equipop/meta.py,
+      public_form). The value of password=, of a token, an API key or
+      a signature, and the password in user:password@, becomes
+      "(not recorded)". The key stays, so a reader sees there was
+      one; the host, the table and the user name stay, because they
+      say which data it was. It is applied to the run's source, to
+      each input and to the destination - for Pro, Stata, R and the
+      assistant's server as for QGIS. A file that is there, or a
+      file about to be written into a folder that is there, keeps
+      its name to the letter.
+    THE QGIS DOOR ASKS THE LAYER FOR ITS PUBLIC SOURCE (base.py,
+      source_uri), and for its source only where it has no public
+      one.
+    WHY BOTH. Read off QGIS 3.44: publicSource() of a web service
+      takes `password=` out and leaves the web address in it as it
+      was - user:PASSWORD@host and ?token=... And a destination is a
+      text, "postgres://... password='...'", with no layer to ask: a
+      database has no folder for a sidecar, so the record is PRINTED
+      to the log, destination and all.
+  TESTS: tests/test_public_source.py, 34, on the stand-in; three
+  more in tests_real_qgis, run here in QGIS 3.44 (the whole folder:
+  35 passed) and by the checks on 3.38, 3.44 and 4. The whole suite
+  on the stand-in: 4,163 passed, 12 skipped.
+  SEEN RED, thirteen ways: source() asked before publicSource() (on
+  the stand-in, and on a real database layer in QGIS); the source
+  asked alone, as before; the rule returning the text as it came;
+  the text with the layer after it asked whether it is a file; a
+  destination stored as given; the run's source stored as given;
+  "key" among the keys taken out; a file that is there treated like
+  any text; the stand-in's source given a source() again; "selected
+  features only" not followed to its layer (red in QGIS only - the
+  stand-in has no such box); a memory layer named by its "source";
+  QGIS's public form passed on as it comes; the audit's list without
+  the source's label. ONE TEST DID NOT TELL THE FIRST APART AT FIRST:
+  in QGIS the door's own rule hid that the wrong form had been asked
+  for. It now compares with QGIS's public form itself.
+  NOT DONE, and said:
+    PRO was not looked at in a real ArcGIS (there is none here). An
+      enterprise geodatabase is named by its .sde connection file,
+      whose NAME holds no password; whatever text does arrive goes
+      through the same rule.
+    THE PROCESSING LOG AND QGIS'S OWN HISTORY keep the parameters as
+      QGIS was given them. That is QGIS's, not the record's.
+    A REAL QGIS IS NOW IN THIS WORKSPACE (conda-forge, 3.44), so
+      tests_real_qgis can be run before a push and not only by the
+      checks. 570 is the first that will need it.
 
 - 567 | BUILT 1 JANUARY 2027, NOT YET RELEASED | P1, review of
   1.71.0.dev8 (its D1); run here | ASKING

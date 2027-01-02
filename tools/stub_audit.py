@@ -71,7 +71,13 @@ SURFACE = [
     ('_Param', 'QgsProcessingParameterString', ['description', 'flags', 'name', 'setFlags', 'setHelp'], {}),
     ('_Provider', 'QgsRasterDataProvider', ['block', 'sourceNoDataValue'], {}),
     ('_Sink', 'QgsFeatureSink', ['addFeature'], {}),
-    ('_Source', 'QgsProcessingFeatureSource', ['featureCount', 'fields', 'getFeatures', 'sourceCrs', 'wkbType'], {}),
+    # BACKLOG 591: EVERY method of the stand-in's source is asked here
+    # (tests/test_public_source.py holds the two lists together). The
+    # stand-in had a source() that this list did not name, so no QGIS
+    # was ever asked for it - and a real source has none. The layer
+    # behind a source is where source() and publicSource() live.
+    ('_Source', 'QgsProcessingFeatureSource', ['featureCount', 'fields', 'getFeatures', 'sourceCrs', 'sourceName', 'wkbType'], {}),
+    ('_SourceLayer', 'QgsVectorLayer', ['name', 'providerType', 'publicSource', 'source'], {}),
     # v1.70.0, BACKLOG 548: tool 3c writes INTO a layer. What it asks
     # of the layer and of its provider, and the two classes its dialog
     # is built from besides the ones above.

@@ -733,9 +733,45 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
     # it was actually given - so this method is only about WHERE it
     # goes, which is the one part that is genuinely QGIS's own.
     # -----------------------------------------------------------------
+    def input_layer(self, parameters, name, context):
+        """The LAYER behind an input box, or None.
+
+        BACKLOG 591, found in a real QGIS while building 568. What
+        parameterAsSource() hands a tool is a QgsProcessingFeatureSource
+        and it has NO source() and NO publicSource() - only
+        sourceName(), the label in the layers panel. So in QGIS the
+        run record named its input "my points" and measured nothing,
+        which is what BACKLOG 348 set out to end; the stand-in's
+        source had a source() the real class never had, and the tests
+        passed on it. The layer is reached through the PARAMETER:
+
+            a layer, its id or a path   parameterAsVectorLayer()
+            "selected features only"    the box holds a definition
+                                        whose `source` names the layer
+
+        Never raises: a record with a label is better than no run.
+        """
+        layer = None
+        try:
+            layer = self.parameterAsVectorLayer(parameters, name, context)
+        except Exception:
+            layer = None
+        if layer is None:
+            inner = getattr(parameters.get(name), "source", None)
+            if inner is not None and not callable(inner):
+                try:
+                    from qgis.core import QgsProcessingUtils
+                    text = inner.staticValue() \
+                        if hasattr(inner, "staticValue") else inner
+                    layer = QgsProcessingUtils.mapLayerFromString(
+                        str(text), context)
+                except Exception:
+                    layer = None
+        return layer
+
     @staticmethod
-    def source_uri(source) -> str:
-        """What IDENTIFIES the input layer, best available first.
+    def source_uri(source, layer=None) -> str:
+        """What IDENTIFIES the input, in its PUBLIC form.
 
         BACKLOG 348 fixed write_provenance to stop using sourceName(),
         the label in the layers panel - "my points", not a path, so
@@ -744,21 +780,46 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
         the log, and that call was still passing sourceName(). The same
         correction wanted in two places is a rule, so it lives in one.
 
-        source() is the provider URI; publicSource() is it with
-        credentials stripped; sourceName() is the human label and the
-        last resort. Returns "" for a layer that reports none - an
-        in-memory or scratch layer - which the caller must handle
-        rather than record as an input it cannot identify.
+        BACKLOG 568 (the review of 1.71.0.dev8, C1's second half) and
+        591. The LAYER's publicSource() comes first: it is the layer's
+        source with the password taken out, and a record is made to be
+        kept and passed on. source() is asked only of something that
+        has no public form. A layer held in memory has no data source
+        to name - its "source" is a description of its fields - so it
+        goes by its label, as before. sourceName(), the label, is the
+        last resort. Returns "" when there is none of these, which the
+        caller must handle rather than record an input it cannot
+        identify.
+
+        Whatever comes back goes through equipop.meta.public_form as
+        well: measured in QGIS 3.44, publicSource() removes `password=`
+        and leaves a web address's user:password@ and ?token= as they
+        were.
         """
-        for attr in ("source", "publicSource", "sourceName"):
+        from equipop.meta import public_form
+
+        def asked(thing, attrs):
+            for attr in attrs:
+                try:
+                    got = getattr(thing, attr, None)
+                    uri = str(got() or "") if callable(got) else ""
+                except Exception:
+                    uri = ""
+                if uri:
+                    return uri
+            return ""
+
+        uri = ""
+        if layer is not None:
             try:
-                got = getattr(source, attr, None)
-                uri = str(got() or "") if callable(got) else ""
+                kind = str(layer.providerType() or "").lower()
             except Exception:
-                uri = ""
-            if uri:
-                return uri
-        return ""
+                kind = ""
+            if kind != "memory":
+                uri = asked(layer, ("publicSource", "source"))
+        if not uri:
+            uri = asked(source, ("publicSource", "source", "sourceName"))
+        return public_form(uri)
 
     @staticmethod
     def asked_output(parameters, name) -> str:
@@ -791,8 +852,12 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
                 value = None
         return value if isinstance(value, str) else ""
 
-    def write_provenance(self, runlog, dest, result, ch, source=None):
+    def write_provenance(self, runlog, dest, result, ch, source=None,
+                         layer=None):
         """A .meta.json and .meta.txt beside the output.
+
+        `layer` is the input's layer (input_layer()), from which its
+        public source is read; `source` gives the rows and the system.
 
         NEVER raises. A provenance write that loses a finished
         analysis would be a worse bug than having no provenance, which
@@ -821,7 +886,7 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
                 # the data; sourceName() is kept as the human label
                 # when both exist. A failure now SAYS so instead of
                 # vanishing.
-                uri = self.source_uri(source)
+                uri = self.source_uri(source, layer)
                 rows = None
                 try:
                     rows = int(source.featureCount())

@@ -102,6 +102,72 @@ def sidecar_for(destination) -> str | None:
     return base + ".meta.json"
 
 
+# --- WHAT IDENTIFIES A SOURCE, WITHOUT WHAT OPENS IT (BACKLOG 568) -----
+# A record is made to be kept, sent with a paper and read by others. A
+# GIS layer's source can be a database or a web service, and its text
+# then holds what opens it: "... user='anna' password='...'", a token
+# in a web address. QGIS has a "public" form of a source for this
+# (QgsMapLayer.publicSource), and the door asks for that one; but it
+# removes `password=` only - measured in QGIS 3.44, a web address with
+# user:password@ and ?token= in it comes back as it went in - and a
+# destination is a text with no layer to ask. So the rule is kept
+# here, where every door's record is written, and not at one door.
+
+#: keys whose VALUE opens something. `key` is not one of them: in a
+#: database source it names the table's key column.
+_OPENS = ("password", "passwd", "pwd", "pass", "access_token", "token",
+          "api_key", "api-key", "apikey", "client_secret", "secret",
+          "signature", "sig")
+NOT_RECORDED = "(not recorded)"
+# the value: in single or double quotes - with a quote inside it
+# written \' or '' - or bare, up to what ends a value in a database
+# text, a list or a web address. A quote that is never closed takes
+# the rest of the text with it: better a record with less in it.
+_KEY_VALUE = re.compile(
+    r"(?is)(?<![A-Za-z0-9_\-])(" + "|".join(_OPENS) + r")\s*=\s*"
+    r"""('(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*"|['"].*\Z"""
+    r"""|[^\s&,;'"|)]*)""")
+_USER_INFO = re.compile(
+    r"(?i)\b([a-z][a-z0-9+.\-]*://[^/\s:@'\"]*):[^/\s@'\"]*@")
+_SLASH_LOGIN = re.compile(r"(?i)\b(OCI|ODBC):([^/\s@]*)/[^@\s]*@")
+
+
+def public_form(text) -> str:
+    """A data source or a destination as it may be WRITTEN DOWN: what
+    identifies it, without what opens it.
+
+        dbname='gis' host=h user='anna' password='x' table="p"."t"
+          -> ... user='anna' password=(not recorded) table="p"."t"
+        https://anna:x@example.org/wfs?token=abc
+          -> https://anna:(not recorded)@example.org/wfs?token=(not recorded)
+
+    The key stays and its value goes, so a reader sees that there was
+    one. The user name, the host and the table stay: they say which
+    data it was. A plain file path comes back as it went in."""
+    s = str(text or "")
+    s = _KEY_VALUE.sub(lambda m: f"{m.group(1)}={NOT_RECORDED}", s)
+    s = _USER_INFO.sub(lambda m: f"{m.group(1)}:{NOT_RECORDED}@", s)
+    s = _SLASH_LOGIN.sub(
+        lambda m: f"{m.group(1)}:{m.group(2)}/{NOT_RECORDED}@", s)
+    return s
+
+
+def _as_written(text) -> str:
+    """public_form() for what is not a path on this computer. A file
+    that is there, or one about to be written into a folder that is
+    there, keeps its name to the letter - also a folder somebody
+    called "old password=1"."""
+    t = str(text or "")
+    head = t.partition("|")[0]
+    try:
+        if head and (os.path.exists(head)
+                     or os.path.isdir(os.path.dirname(head))):
+            return t
+    except (OSError, ValueError):       # a long web address is no path
+        pass
+    return public_form(t)
+
+
 def _md5(path, chunk=1 << 20):
     h = hashlib.md5(usedforsecurity=False)
     with open(path, "rb") as f:
@@ -223,10 +289,31 @@ class RunLog:
     # -------------------------------------------------------- recording
     def add_input(self, path: str, rows: int | None = None,
                   dropped_rows: int = 0, crs_in=None, crs_used=None):
-        p = Path(path)
+        """`path` is what identifies the input: a file, or a GIS
+        layer's source - a file with a layer after it
+        ("in.gpkg|layername=town"), a database, a web service.
+
+        BACKLOG 568, 591. THE FILE IS MEASURED, THE LAYER IS NAMED. A
+        GIS names a layer INSIDE a file, and with "|layername=town"
+        after it the text is no file, so nothing was measured: md5 and
+        bytes came out empty for every GeoPackage layer. The part
+        before the first "|" is the file. And what is not a file on
+        this computer is written in its PUBLIC form (public_form): a
+        database's password does not belong in a record."""
+        text = str(path)
+        file = Path(text.partition("|")[0])
+        try:
+            there = file.is_file()
+        except OSError:                 # a long web address is no path
+            there = False
+        if there:
+            shown = str(Path(text))
+        else:
+            # Path() would fold the "//" of "postgres://..." into one
+            shown = _as_written(text if "://" in text else str(Path(text)))
         self.doc["inputs"].append({
-            "path": str(p), "md5": _md5(p) if p.exists() else None,
-            "bytes": p.stat().st_size if p.exists() else None,
+            "path": shown, "md5": _md5(file) if there else None,
+            "bytes": file.stat().st_size if there else None,
             "rows": rows, "dropped_rows": dropped_rows,
             "crs_in": crs_in, "crs_used": crs_used})
         self._flush()
@@ -266,7 +353,9 @@ class RunLog:
         """
         out = self.doc["run"].setdefault("output", {})
         if destination is not None:
-            out["destination"] = str(destination)
+            # BACKLOG 568: a destination can be a database, and its
+            # text then holds the password it was opened with
+            out["destination"] = _as_written(destination)
         if layer is not None:
             out["layer"] = str(layer)
         if renamed_fields:
@@ -520,7 +609,8 @@ def record(engine: str, n_rows: int, kw: dict, path: str | None = None,
     rl.doc["run"]["engine"] = engine
     rl.set_data(input_rows=int(n_rows))
     if source:
-        rl.doc["run"]["source"] = str(source)
+        # BACKLOG 568: in its public form - no password, no token
+        rl.doc["run"]["source"] = _as_written(source)
     return rl
 
 

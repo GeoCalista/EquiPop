@@ -356,6 +356,11 @@ hashed) -> `.event(level,msg)` -> `.finalize(df, "out.csv")` writes
 out.meta.json (six sections + full column definitions, per decision) and
 a human-readable out.meta.txt. Progressive writing: a crashed run still
 leaves its record. `load_meta()` reads it back (rerun() planned).
+A GIS layer is named by its source and its FILE is measured
+(`in.gpkg|layername=town`: the md5 is the GeoPackage's). What opens a
+source is never written down: a database's password, a token or an
+API key in a web address becomes `(not recorded)`, in the source, in
+each input and in the destination (BACKLOG 568, 591).
 
 **Seed:** `run_knn(..., tie_mode="sequential", seed=42)` makes the
 within-ring visiting order reproducible; put the seed in RunLog settings.

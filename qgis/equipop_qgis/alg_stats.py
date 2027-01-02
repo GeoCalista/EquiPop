@@ -372,10 +372,13 @@ class ValueStatistics(EquipopAlgorithm):
                         # BACKLOG 159 / 348, as in alg_counts.py: the
                         # destination is known before the run, so the
                         # record is open from here; and the input is
-                        # identified by its provider URI rather than by
-                        # the label in the layers panel.
+                        # identified by its LAYER's public source
+                        # rather than by the label in the layers panel
+                        # (BACKLOG 568, 591).
                         destination=self.asked_output(parameters, self.OUT),
-                        source=self.source_uri(source))
+                        source=self.source_uri(
+                            source, self.input_layer(
+                                parameters, "layer", context)))
         with stage(ch, "calculating"), speaking(ch):
             res = dispatch("stats", pts.data["x"], pts.data["y"],
                            provenance=runlog, **kw)
@@ -388,5 +391,7 @@ class ValueStatistics(EquipopAlgorithm):
             dest = self.write(parameters, context, source, res, order,
                               feedback,
                               descriptions=describe_all(list(res), kw))
-        self.write_provenance(runlog, dest, res, ch, source=source)
+        self.write_provenance(
+            runlog, dest, res, ch, source=source,
+            layer=self.input_layer(parameters, "layer", context))
         return {self.OUT: dest}
