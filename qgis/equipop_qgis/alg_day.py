@@ -22,7 +22,7 @@ from qgis.PyQt.QtCore import QMetaType    # QGIS 3.38+ (v1.29.3)
 
 import numpy as np
 
-from .base import EquipopAlgorithm
+from .base import EquipopAlgorithm, last_flush
 
 
 class Day(EquipopAlgorithm):
@@ -303,6 +303,7 @@ class Day(EquipopAlgorithm):
             raise QgsProcessingException(
                 f"The layer of {what} kept only {written:,} of "
                 f"{len(frame):,}. Try a GeoPackage destination.")
+        last_flush(sink, self.output_words(parameters, key))       # 570
         ch.info(f"Wrote {written:,} {what}.")
         return dest
 
@@ -336,5 +337,6 @@ class Day(EquipopAlgorithm):
             raise QgsProcessingException(
                 f"The trips layer kept only {written:,} of "
                 f"{len(trips):,} lines. Try a GeoPackage destination.")
+        last_flush(sink, self.output_words(parameters, "out_daytrips"))
         ch.info(f"Wrote {written:,} trips (the first run) as lines.")
         return dest

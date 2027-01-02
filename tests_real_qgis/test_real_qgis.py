@@ -1300,3 +1300,177 @@ def test_a_database_layer_s_password_is_not_what_the_door_records():
         assert got == public_form(lyr.publicSource()), (provider, got)
     if not tried:
         pytest.skip("no provider here keeps a password in a layer's source")
+
+
+# ------------------------------------- a layer that is not whole (570)
+def _cells(ids):
+    """A results table as tools 3 and 4 hand it to their writer: three
+    cells of 100, 200 and 300 people."""
+    import pandas as pd
+    n = len(ids)
+    return pd.DataFrame({"EastWest": 674000.0 + 100.0 * np.arange(n),
+                         "NorthSouth": np.full(n, 6583000.0),
+                         "CellId": ids,
+                         "pop": 100.0 * (1 + np.arange(n))})
+
+
+_CELLS_MAN = {"projection": {"epsg": 3006}, "crs": "EPSG:3006"}
+
+
+def _table_tool(which):
+    from equipop_qgis.alg_continental import ContinentalRasters
+    from equipop_qgis.alg_demography import SpatialDemography
+    alg = {3: ContinentalRasters, 4: SpatialDemography}[which]()
+    alg.initAlgorithm()
+    return alg
+
+
+def _held(path):
+    """(rows, people) in the file, read back through OGR."""
+    lyr = QgsVectorLayer(str(path), "out", "ogr")
+    assert lyr.isValid(), f"QGIS cannot open what it wrote: {path}"
+    feats = list(lyr.getFeatures())
+    return len(feats), sum(float(f["pop"]) for f in feats)
+
+
+def _write_cells(which, out, ids=(1, 2, 3), feedback=None, sink=None):
+    """Tool 3's or tool 4's own writer, on a real context, feedback and
+    GeoPackage. Returns (the destination or None, the refusal or "").
+
+    The tools are not run whole: a folder of rasters needs rasterio,
+    which this QGIS environment does not have. What BACKLOG 570 is
+    about is the writing, and that is all of QGIS's own here.
+
+    Nothing of the run is kept alive when this returns - a sink that
+    is still referenced has not closed its file."""
+    import gc
+    from qgis.core import QgsProcessingContext, QgsProcessingFeedback
+    alg = _table_tool(which)
+    if sink is not None:
+        real = alg.parameterAsSink
+
+        def wrapped(*a, **kw):
+            s, dest = real(*a, **kw)
+            return sink(s), dest
+        alg.parameterAsSink = wrapped
+    ctx = QgsProcessingContext()
+    fb = feedback or QgsProcessingFeedback()
+    dest, said = None, ""
+    try:
+        dest = alg._write(_cells(list(ids)), _CELLS_MAN,
+                          {"OUTPUT": str(out), "outcrs": None}, ctx, fb)
+    except QgsProcessingException as e:
+        said = str(e)
+    del alg, ctx
+    gc.collect()
+    return dest, said
+
+
+@pytest.mark.parametrize("which", [3, 4])
+def test_tools_3_and_4_write_a_whole_layer(tmp_path, which):
+    """The shared writer in a real QGIS: three cells, 600 people, and
+    QGIS's own last flush says yes (BACKLOG 570)."""
+    out = tmp_path / "cells.gpkg"
+    dest, said = _write_cells(which, out)
+    assert said == "" and dest
+    assert _held(out) == (3, 600.0)
+
+
+@pytest.mark.parametrize("which", [3, 4])
+def test_a_row_the_geopackage_refuses_is_never_a_finished_layer(
+        tmp_path, which):
+    """THE REVIEW'S CASE, WITH NOTHING STANDING IN. The second cell has
+    a number past 32 bits, which the layer's whole-number field cannot
+    hold. QGIS 3.44 refuses that row (addFeature answers False) - and
+    until BACKLOG 570 both tools went on and returned the GeoPackage,
+    holding two cells and 400 people of three and 600.
+
+    Whatever this QGIS does with such a row, a destination that comes
+    back holds every row; and where the row is refused, the run stops
+    at it, in QGIS's own words, with one row in the file."""
+    out = tmp_path / "cells.gpkg"
+    dest, said = _write_cells(which, out, ids=(1, 2 ** 40, 3))
+    rows, people = _held(out)
+    if dest:
+        assert (rows, people) == (3, 600.0), (
+            "a layer short of rows was returned as finished")
+        return
+    assert said.startswith("The writing stopped at row 2 of 3: "), said
+    assert f"{out} holds the first 1 row only: delete it" in said, said
+    assert (rows, people) == (1, 100.0)
+    if Qgis.versionInt() >= 34400:
+        assert "CellId" in said, said          # QGIS names the field
+
+
+class _RefusesSecond:
+    """A real sink, with one answer changed: the second row is not
+    kept, and False is the answer - what a full disk gives. So the
+    stop is seen on every QGIS, whatever each does with a large
+    number."""
+
+    def __init__(self, real):
+        self.real, self.asked = real, 0
+
+    def addFeature(self, f, *a):
+        self.asked += 1
+        if self.asked == 2:
+            return False
+        return self.real.addFeature(f, *a)
+
+    def flushBuffer(self):
+        return self.real.flushBuffer()
+
+    def lastError(self):
+        return "No space left on device."
+
+
+class _RefusesFlush(_RefusesSecond):
+    def addFeature(self, f, *a):
+        return self.real.addFeature(f, *a)
+
+    def flushBuffer(self):
+        self.real.flushBuffer()
+        return False
+
+
+@pytest.mark.parametrize("which", [3, 4])
+def test_a_refusal_stops_the_run_with_the_rows_counted(tmp_path, which):
+    out = tmp_path / "cells.gpkg"
+    dest, said = _write_cells(which, out, sink=_RefusesSecond)
+    assert dest is None
+    assert said.startswith(
+        "The writing stopped at row 2 of 3: No space left on device. ")
+    assert "holds the first 1 row only: delete it, and run again." in said
+    assert _held(out) == (1, 100.0)
+
+
+@pytest.mark.parametrize("which", [3, 4])
+def test_a_last_flush_that_fails_stops_the_run(tmp_path, which):
+    out = tmp_path / "cells.gpkg"
+    dest, said = _write_cells(which, out, sink=_RefusesFlush)
+    assert dest is None
+    assert said.startswith("The last rows did not reach "), said
+    assert "No space left on device. " in said
+    assert said.endswith("NOTHING HAS BEEN REPORTED AS SUCCESSFUL.")
+
+
+@pytest.mark.parametrize("which", [3, 4])
+def test_cancel_while_writing_stops_the_run(tmp_path, which):
+    """Cancel used to be answered by returning the destination, with
+    one cell and 100 people in it (seen in QGIS 3.44)."""
+    from qgis.core import QgsProcessingFeedback
+
+    class Pressed(QgsProcessingFeedback):
+        asked = 0
+
+        def isCanceled(self):
+            self.asked += 1
+            return self.asked > 1
+
+    out = tmp_path / "cells.gpkg"
+    dest, said = _write_cells(which, out, feedback=Pressed())
+    assert dest is None
+    assert said.startswith("Cancelled at row 2 of 3. "), said
+    assert said.endswith("holds the first 1 row only: delete it, and "
+                         "run again.")
+    assert _held(out) == (1, 100.0)

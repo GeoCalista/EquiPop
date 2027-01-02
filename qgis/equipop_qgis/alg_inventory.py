@@ -33,7 +33,7 @@ from qgis.core import (QgsFeature, QgsField, QgsFields,
 from qgis.core import Qgis  # BACKLOG 464: scoped enums, QGIS 3.38 to 4.x
 from qgis.PyQt.QtCore import QMetaType
 
-from .base import EquipopAlgorithm
+from .base import EquipopAlgorithm, last_flush
 
 #: The columns the table comes back with, in the order a person reads
 #: them: what the file is, then what it holds, then whether it can be
@@ -138,6 +138,7 @@ class FolderInventory(EquipopAlgorithm):
             raise QgsProcessingException(
                 f"The output kept only {written} of {len(rows)} rows. "
                 "Try a GeoPackage destination.")
+        last_flush(sink, self.output_words(parameters, "OUTPUT"))  # 570
 
         lattices = {r["lattice"] for r in rows if r.get("lattice")}
         ch.info(f"{len(rows)} file(s) listed, {len(lattices)} distinct "

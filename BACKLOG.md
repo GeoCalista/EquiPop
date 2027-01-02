@@ -121,7 +121,10 @@ review's own order of urgency:
     can be made to say - CLOSED 2 January 2027 with no change, John's
     decision), 569 (BUILT 2 January 2027: an unfinished file waits
     in a scratch folder of the run's own, and the helper for shared
-    data writes over nothing), 570, 571;
+    data writes over nothing), 570 (BUILT 2 January 2027: in QGIS a
+    layer short of rows stops the run - every row of tools 3 and 4,
+    Cancel while they write, and the last flush of every output),
+    571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
   significance, access and assignment: 576, 577, 578;
   rasters and tiled runs: 579, 580, 581;
@@ -4703,8 +4706,10 @@ because machine 3 stores tiles that way and says so in its manifest.
   item 2, run again; it shows the order matters, not how often Pro
   changes it.)
 
-- 570 | OPEN | P1, review of 1.71.0.dev8 (its G3); stand-in for QGIS,
-  not run here | QGIS REPORTS A PARTLY WRITTEN OUTPUT AS DONE. With
+- 570 | BUILT 2 JANUARY 2027, NOT YET RELEASED (at the end of this
+  entry) | P1, review of 1.71.0.dev8 (its G3); stand-in for QGIS,
+  not run here - RUN NOW, ALSO IN A REAL QGIS, AND IT HELD | QGIS
+  REPORTS A PARTLY WRITTEN OUTPUT AS DONE. With
   the test sink refusing its second row, tools 3 and 4 each returned
   an ordinary destination holding ONE feature and 100 people of three
   features and 600 (qgis/equipop_qgis/alg_continental.py,
@@ -4712,6 +4717,120 @@ because machine 3 stores tiles that way and says so in its manifest.
   cancellation, as the checked writer in base.py does for the other
   tools; a layer that failed gets no record of a finished run. Test a
   failure after one whole batch too.
+  WHAT WAS BUILT, 2 JANUARY 2027, John having said "please continue
+  with 568-571" and, with 569 merged, "Merged - please proceed".
+  RUN FIRST ON THE CODE AS IT WAS.
+    WITH THE STAND-IN, as the review had it: the sink refusing its
+      second row, tool 3 returned an ordinary destination holding 1
+      of 267,632 rows and tool 4 one holding 1 of 66. Cancel pressed
+      after 1,000 rows: tool 3 returned an ordinary destination
+      holding 1,000.
+    IN A REAL QGIS 3.44, which the review could not do: each tool's
+      writer, a GeoPackage, three cells of 100, 200 and 300 people.
+      The second cell was given a number past 32 bits, which the
+      layer's whole-number field cannot hold; QGIS refused that row
+      (addFeature answered False) and BOTH TOOLS RETURNED THE
+      GEOPACKAGE, holding two cells and 400 people of three and 600.
+      Cancel after the first row: the GeoPackage returned, one cell
+      and 100 people in it.
+    AND WHAT THE REVIEW TOOK FOR DONE WAS NOT. "As the checked writer
+      in base.py does for the other tools": that writer counts the
+      rows the sink took (291) and never asked THE LAST FLUSH. No
+      writer of the door did - nine sinks, none asked.
+  BUILT (qgis/equipop_qgis/base.py).
+    ONE WRITER FOR TOOLS 3 AND 4 (write_table). Each had its own
+      copy; tool 3's took the table 100,000 rows at a time (551),
+      tool 4's as one list per column, and neither looked at what the
+      destination answered. Tool 4 gets 551's batches with it.
+    EVERY ROW IS CHECKED, AND THE RUN STOPS AT THE FIRST ONE REFUSED
+      (Writing): "The writing stopped at row 2 of 3: <QGIS's own
+      words>. <the file> holds the first 1 row only: delete it, and
+      run again." Where QGIS gives no reason, the message says so and
+      names the usual ones. In the real QGIS the words were: Error
+      converting value (1099511627776) for attribute field CellId:
+      Value "1099511627776" is too large for integer field.
+    CANCEL WHILE THE ROWS ARE WRITTEN STOPS THE RUN: "Cancelled at
+      row 8 of 66. <the file> holds the first 7 rows only: delete it,
+      and run again." It used to return the destination (tool 3) or
+      leave the loop and return it (tool 4). Tool 3d already stops
+      this way.
+    THE LAST FLUSH IS ASKED AT EVERY SINK OF THE DOOR (last_flush):
+      base.py's writer (tools 1 and 2, tool 1b's areas and points,
+      tool 7's origins and destinations, tool 7b's destinations),
+      tool 1b's hexagons, tool 3 and 4's table, tool 3d, tool 5a and
+      5b's table, tool 6, tool 7's trips, and tool 7b's two writers
+      of its own. A destination that holds rows back - a
+      database, a GeoPackage's transaction - says at the flush that
+      the last ones did not arrive: "The last rows did not reach
+      <the file>: <QGIS's words>. <the file> is not complete: delete
+      it, and run again."
+    A RUN THAT STOPS RETURNS NOTHING, so QGIS loads no layer and a
+      script has no destination to go on with. Tools 1 and 2's run
+      record stays "running": the flush is asked before the record
+      is closed.
+    THE DESTINATION IS NAMED WITHOUT WHAT OPENS IT (568): a table in
+      a database is named through the record's public form, so no
+      password is printed in a message.
+    THE STAND-IN'S SINK can refuse its last flush, for one output
+      box at a time, and says what it refused (flushBuffer,
+      lastError). Both are in the audit's list, which a test now
+      holds to every method of the stand-in's sink - so they are
+      asked of QGIS 3.38, 3.44 and 4 in the checks.
+  NUMBERS THAT CHANGE: none. A run that nothing stops writes the same
+    layer as before, row for row (tested at a batch of 7).
+  RUNS THAT NOW STOP: in QGIS, any tool whose destination does not
+    take every row or whose last flush fails - tools 3 and 4 for the
+    first time, the others at the flush - and tools 3 and 4 when
+    Cancel is pressed while they write.
+  COST: 0.10 s for every million rows for the check itself (timed
+    here with a stand-in sink).
+  TESTS: tests/test_qgis_partly_written.py, 33 - the refusal in the
+    first batch and after one whole batch, Cancel, Cancel before the
+    first row, the same layer at any batch, the last flush of each of
+    sixteen outputs one at a time, a count of sinks against flushes
+    over the whole door, the run record, the words, the database
+    destination, the audit's list. tests_real_qgis, 10 more (45):
+    both tools' writer on a real context and GeoPackage - a whole
+    layer; the row QGIS itself refuses; a real sink with its second
+    answer changed to False, and with its flush changed to False;
+    Cancel. Two older tests that read the tools' source for their
+    writers now read base.py's, and hold both tools to having none
+    of their own.
+  SEEN RED, 25 ways, four of them also in the real QGIS: the answer
+    not looked at; looked at in the first batch only; Cancel answered
+    quietly; "the first 0 rows"; the flush left out at each of the
+    nine sinks in turn (each time its own outputs failed and no
+    others); an answer of nothing taken for a refusal, for a row and
+    for a flush; QGIS's words not read, and its full stop doubled;
+    the guess at a reason always and never printed; the database
+    text printed as asked; a method the audit's list does not name;
+    the short last batch left out; every batch given the first
+    batch's rows; the flush asked after the record is closed; a tool
+    with a writer of its own again.
+  NOT DONE, and said:
+    TOOLS 3 AND 4 HAVE STILL NOT RUN WHOLE IN A REAL QGIS IN THE
+      CHECKS. A folder of rasters needs rasterio, and the QGIS
+      environment of the checks has none; what runs there is each
+      tool's writer, handed a table. Adding rasterio to that
+      environment is a change to the checks themselves, and was not
+      made here.
+    THE FILE THAT IS NOT WHOLE IS LEFT WHERE IT IS. QGIS holds it
+      open until the tool has ended, so the tool cannot delete it;
+      the message names it and says to.
+    A FLUSH THAT FAILS HAS NOT BEEN SEEN IN A REAL DESTINATION - a
+      full disk and a database that drops its connection are not
+      made here. It is made by changing a real sink's answer.
+    THE OTHER WRITERS STILL WRITE EVERY ROW BEFORE THEY COUNT (291):
+      after a first refusal they go on to the end and then stop.
+      Right, and slow on a full disk. And none of them asks for
+      Cancel while it writes, which is safe: what they write is
+      whole.
+    A CELL NUMBER PAST 2,147,483,647 cannot be written by tools 3
+      and 4 (CellId is a whole-number field of 32 bits). It is now
+      refused aloud where it was dropped; no table of that size has
+      been seen.
+    PRO'S WRITERS were not looked at here (its point writer stops at
+      a failed row since 551).
 
 - 569 | BUILT 2 JANUARY 2027, NOT YET RELEASED (at the end of this
   entry) | P1, review of 1.71.0.dev8 (its C2); two read here, not

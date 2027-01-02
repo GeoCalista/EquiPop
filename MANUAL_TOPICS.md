@@ -378,6 +378,14 @@ that "look wrong": compare ranges against the claimed CRS. Slow runs:
 switch to `run_knn_counts`; very large areas: tile with A/B zones.
 Everything the engines print is also captured by RunLog.
 
+In QGIS, *The writing stopped at row ... of ...*, *Cancelled at row
+... of ...* or *The last rows did not reach ...*: the layer was not
+written whole - the disk filled up, the format could not hold a row,
+or Cancel was pressed while the rows were written - and the tool
+stopped instead of handing over a layer that is short of rows. The
+message says how many rows the file holds. Delete that file and run
+again; nothing else was changed.
+
 ## 16. Rates and life expectancy from an age pyramid (machine 4)
 *v1.60.0.* An age-and-sex raster folder holds people, not births or
 deaths, so no rate can be *measured* from it. Machine 4 *estimates*

@@ -16,8 +16,7 @@ table into a QgsFeatureSink.
 Parameter names match the ArcGIS toolbox on purpose, so the shared
 help explains both screens with identical words.
 """
-from qgis.core import (QgsCoordinateReferenceSystem, QgsFeature, QgsField,
-                       QgsFields, QgsGeometry, QgsPointXY,
+from qgis.core import (QgsCoordinateReferenceSystem, QgsGeometry,
                        QgsProcessingException,
                        QgsProcessingParameterBoolean,
                        QgsProcessingParameterCrs,
@@ -30,7 +29,6 @@ from qgis.core import (QgsCoordinateReferenceSystem, QgsFeature, QgsField,
                        QgsProcessingParameterNumber,
                        QgsProcessingParameterString, QgsWkbTypes)
 from qgis.core import Qgis  # BACKLOG 464: scoped enums, QGIS 3.38 to 4.x
-from qgis.PyQt.QtCore import QMetaType
 
 from .base import EquipopAlgorithm
 
@@ -566,87 +564,13 @@ class ContinentalRasters(EquipopAlgorithm):
         return out
 
     def _write(self, table, man, parameters, context, feedback):
-        """The results table as points in the working projection."""
-        cols = [c for c in table.columns
-                if c not in ("EastWest", "NorthSouth", "CellId")]
-        fields = QgsFields()
-        # QMetaType.Type.Double, not QMetaType.Double. QGIS 3.38 moved
-        # field types from QVariant::Type down into QMetaType::Type and
-        # base.py:450 already had it right; Claude dropped the '.Type'.
-        fields.append(QgsField("CellId", QMetaType.Type.Int))
-        # NOT EVERY COLUMN IS A NUMBER. iso3 is text, and this writer
-        # cast the lot to float - the third place in the codebase to
-        # assume that anything which is not a coordinate is a
-        # measurement. Decide per column instead of per position.
-        import numpy as np
-        import pandas.api.types as pdt
-        text_cols = {c for c in cols
-                     if not pdt.is_numeric_dtype(table[c])}
-        for c in cols:
-            fields.append(QgsField(
-                c[:63], QMetaType.Type.QString if c in text_cols
-                else QMetaType.Type.Double))
+        """The results table as points in the working projection.
 
-        # WHERE THE LAYER IS DRAWN. The analysis runs in metres, but
-        # the output need not: UTM southern zones carry a false
-        # northing of 10,000,000 m, so Burundi lands at northing
-        # ~9,779,000 and draws off the north of a European basemap -
-        # which is exactly what John saw, WITH the project already set
-        # to the layer's own EPSG. Writing in the rasters' own CRS puts
-        # it where the rasters were, with nothing for the user to redo.
-        from equipop.doors.continental import to_output_crs
-
-        work = (man.get("projection") or {}).get("epsg")
-        want = self.parameterAsCrs(parameters, "outcrs", context)
-        if want is not None and getattr(want, "isValid", lambda: False)():
-            code = want.authid()
-            out_epsg = (int(code.split(":", 1)[1])
-                        if code.upper().startswith("EPSG:") else work)
-        else:
-            src = str(man.get("crs") or "")
-            out_epsg = (int(src.split(":", 1)[1])
-                        if src.upper().startswith("EPSG:") else work)
-        gx, gy = to_output_crs(table, work, out_epsg)
-        crs = QgsCoordinateReferenceSystem(f"EPSG:{out_epsg}")
-        # Qgis.WkbType.Point, NOT the number 2. Two numberings live in
-        # QgsWkbTypes: GEOMETRY types (Point=0) and WKB types
-        # (Point=1). The 2 written here meant POLYGON, and PyQGIS
-        # refuses a bare int anyway - "argument 5 has unexpected type
-        # 'int'". John hit it after a 10.8 second continental run had
-        # already succeeded, on the last line before the layer was
-        # written. The simulator used to accept anything; it does not
-        # now.
-        sink, dest = self.parameterAsSink(
-            parameters, "OUTPUT", context, fields,
-            Qgis.WkbType.Point, crs)
-        if sink is None:
-            raise QgsProcessingException(
-                "Nowhere to write the results to.")
-
-        # BACKLOG 551: _WRITE_BATCH rows at a time. The whole table as
-        # Python lists - every number an object of its own - was four
-        # times the table again, at the size of a country.
-        total = len(table)
-        has_id = "CellId" in table.columns
-        for a in range(0, total, _WRITE_BATCH):
-            b = min(a + _WRITE_BATCH, total)
-            e = np.asarray(gx[a:b], dtype=float).tolist()
-            n = np.asarray(gy[a:b], dtype=float).tolist()
-            ids = (table["CellId"].iloc[a:b].tolist() if has_id
-                   else list(range(a, b)))
-            block = [table[c].iloc[a:b].tolist() for c in cols]
-            for i in range(b - a):
-                if feedback.isCanceled():
-                    return dest
-                f = QgsFeature(fields)
-                f.setGeometry(QgsGeometry.fromPointXY(
-                    QgsPointXY(e[i], n[i])))
-                f.setAttributes(
-                    [int(ids[i])]
-                    + [(str(col[i]) if c in text_cols else float(col[i]))
-                       for c, col in zip(cols, block)])
-                sink.addFeature(f)
-        return dest
+        The writer is base.py's write_table, shared with tool 4 since
+        BACKLOG 570: each row, the last flush and a Cancel are checked
+        there, and a layer that is not whole is not returned."""
+        return self.write_table(table, man, parameters, context,
+                                feedback, batch=_WRITE_BATCH)
 
 
 def _transformed(geom, tr):

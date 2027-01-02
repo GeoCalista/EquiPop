@@ -37,7 +37,7 @@ from qgis.core import (QgsFeature, QgsField, QgsFields, QgsProcessing,
 from qgis.core import Qgis  # BACKLOG 464: scoped enums, QGIS 3.38 to 4.x
 from qgis.PyQt.QtCore import QMetaType
 
-from .base import EquipopAlgorithm
+from .base import EquipopAlgorithm, last_flush
 
 #: catalogue.COLUMNS, as QGIS field types. A test pins the two.
 COLUMNS = [
@@ -106,6 +106,7 @@ class _Catalogue(EquipopAlgorithm):
             raise QgsProcessingException(
                 f"The output kept only {written} of {len(rows)} rows. "
                 "Leave it as a temporary layer, or save as GeoPackage.")
+        last_flush(sink, self.output_words(parameters, "CATALOGUE"))  # 570
         ch.info("NEXT: open this table (right-click > Open Attribute "
                 "Table), select the rows you want - by hand, or with "
                 "Select by Expression - and run 5c with 'Selected "

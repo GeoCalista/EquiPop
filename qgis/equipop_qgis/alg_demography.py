@@ -17,9 +17,7 @@ the cost is loading the rasters, projecting the points and building
 the tree - identical whichever index you want. Four indices one at a
 time is four of those.
 """
-from qgis.core import (QgsCoordinateReferenceSystem, QgsFeature, QgsField,
-                       QgsFields, QgsGeometry, QgsPointXY,
-                       QgsProcessing, QgsProcessingException,
+from qgis.core import (QgsProcessing, QgsProcessingException,
                        QgsProcessingParameterCrs,
                        QgsProcessingParameterEnum,
                        QgsProcessingParameterFeatureSink,
@@ -30,7 +28,6 @@ from qgis.core import (QgsCoordinateReferenceSystem, QgsFeature, QgsField,
                        QgsProcessingParameterNumber,
                        QgsProcessingParameterString, QgsWkbTypes)
 from qgis.core import Qgis  # BACKLOG 464: scoped enums, QGIS 3.38 to 4.x
-from qgis.PyQt.QtCore import QMetaType
 
 from .base import EquipopAlgorithm
 
@@ -383,62 +380,10 @@ class SpatialDemography(EquipopAlgorithm):
         return out
 
     def _write(self, table, man, parameters, context, feedback):
-        import pandas.api.types as pdt
-
-        cols = [c for c in table.columns
-                if c not in ("EastWest", "NorthSouth", "CellId")]
-        text_cols = {c for c in cols if not pdt.is_numeric_dtype(table[c])}
-        fields = QgsFields()
-        fields.append(QgsField("CellId", QMetaType.Type.Int))
-        for c in cols:
-            fields.append(QgsField(
-                c[:63], QMetaType.Type.QString if c in text_cols
-                else QMetaType.Type.Double))
-
-        # WHERE THE LAYER IS DRAWN. The analysis runs in metres, but
-        # the output need not: UTM southern zones carry a false
-        # northing of 10,000,000 m, so Burundi lands at northing
-        # ~9,779,000 and draws off the north of a European basemap -
-        # which is exactly what John saw, WITH the project already set
-        # to the layer's own EPSG. Writing in the rasters' own CRS puts
-        # it where the rasters were, with nothing for the user to redo.
-        from equipop.doors.continental import to_output_crs
-
-        work = (man.get("projection") or {}).get("epsg")
-        want = self.parameterAsCrs(parameters, "outcrs", context)
-        if want is not None and getattr(want, "isValid", lambda: False)():
-            code = want.authid()
-            out_epsg = (int(code.split(":", 1)[1])
-                        if code.upper().startswith("EPSG:") else work)
-        else:
-            src = str(man.get("crs") or "")
-            out_epsg = (int(src.split(":", 1)[1])
-                        if src.upper().startswith("EPSG:") else work)
-        gx, gy = to_output_crs(table, work, out_epsg)
-        crs = QgsCoordinateReferenceSystem(f"EPSG:{out_epsg}")
-        # Qgis.WkbType.Point - see the note in alg_continental.py.
-        sink, dest = self.parameterAsSink(parameters, "OUTPUT", context,
-                                          fields, Qgis.WkbType.Point, crs)
-        if sink is None:
-            raise QgsProcessingException("Nowhere to write the results to.")
-
-        e = list(gx)
-        n = list(gy)
-        ids = (table["CellId"].tolist() if "CellId" in table.columns
-               else list(range(len(table))))
-        block = [table[c].tolist() for c in cols]
-        for i in range(len(table)):
-            if feedback.isCanceled():
-                break
-            f = QgsFeature(fields)
-            f.setGeometry(QgsGeometry.fromPointXY(
-                QgsPointXY(float(e[i]), float(n[i]))))
-            f.setAttributes(
-                [int(ids[i])]
-                + [(str(col[i]) if c in text_cols else float(col[i]))
-                   for c, col in zip(cols, block)])
-            sink.addFeature(f)
-        return dest
+        """The writer is base.py's write_table, shared with tool 3
+        since BACKLOG 570 - see there."""
+        return self.write_table(table, man, parameters, context,
+                                feedback)
 
 
 def _points_table(source):

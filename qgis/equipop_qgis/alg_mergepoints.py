@@ -19,7 +19,7 @@ from qgis.core import (Qgis, QgsCoordinateTransform, QgsFeature, QgsField,
                        QgsWkbTypes)
 from qgis.PyQt.QtCore import QMetaType
 
-from .base import EquipopAlgorithm
+from .base import EquipopAlgorithm, last_flush
 
 
 def _kind_of(field):
@@ -254,6 +254,7 @@ class MergePoints(EquipopAlgorithm):
                         "points of the layer first (Vector, Geometry "
                         "Tools, Multipart to Singleparts) and run "
                         "again.")
+        last_flush(sink, self.output_words(parameters, "out_merged"))  # 570
         for line in said_at_the_end(pl, counts, left_out,
                                     "the merged layer"):
             ch.info(line)

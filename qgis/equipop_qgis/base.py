@@ -18,7 +18,8 @@ screens.
 """
 from qgis.core import (QgsCoordinateReferenceSystem,
                        QgsCoordinateTransform, QgsFeature, QgsField,
-                       QgsFields, QgsProcessingAlgorithm,
+                       QgsFields, QgsGeometry, QgsPointXY,
+                       QgsProcessingAlgorithm,
                        QgsProcessingException, QgsProject)
 from qgis.core import Qgis  # BACKLOG 464: scoped enums, QGIS 3.38 to 4.x
 # v1.29.3: QGIS 3.38 moved field types to QMetaType and
@@ -42,6 +43,114 @@ _QGIS_DISTANCE_UNITS = {
     4: "yards", 5: "miles", 6: "degrees", 8: "centimetres",
     9: "millimetres",
 }
+
+
+#: BACKLOG 551: how many rows of a table write_table turns into
+#: features at a time.
+WRITE_BATCH = 100_000
+
+
+def _rows(n):
+    return f"{n:,} row" + ("" if n == 1 else "s")
+
+
+class Writing:
+    """ONE OUTPUT, CHECKED WHILE IT IS WRITTEN (BACKLOG 291, 570).
+
+    QGIS does not stop a tool whose output stops taking rows. A sink's
+    addFeature() answers False for a row it cannot keep - a full disk,
+    a shapefile's limits, a number the field cannot hold - QGIS prints
+    a line in red, and the tool goes on and returns its destination as
+    though the layer were whole. Asked of a real QGIS 3.44 (2 January
+    2027): three rows of 100, 200 and 300 people, the second refused -
+    tools 3 and 4 each returned an ordinary GeoPackage of two rows and
+    400 people. And Cancel pressed while they wrote was answered by
+    returning the destination with the rows written so far.
+
+    Three things can leave an output short, and each one STOPS THE RUN
+    here, saying how far the writing got:
+
+      add()   a row the destination refuses, in QGIS's own words for
+              it where it has any - and Cancel, asked before each row;
+      done()  the LAST FLUSH. Some destinations hold rows back and
+              write them in batches (a database, a GeoPackage's
+              transaction), so the last rows can fail after the last
+              add() has said yes. flushBuffer() is where that shows.
+
+    A run that stops here returns nothing, so QGIS loads no layer and
+    a script gets no destination to go on with.
+    """
+
+    def __init__(self, sink, total, feedback, where=""):
+        self.sink, self.total = sink, int(total)
+        self.feedback, self.where = feedback, where
+        self.written = 0
+
+    def _said(self):
+        """QGIS's own words for what the destination last refused."""
+        try:
+            text = str(self.sink.lastError() or "").strip()
+        except Exception:
+            text = ""
+        return f": {text.rstrip('.')}" if text else ""
+
+    def _left(self):
+        """What is at the destination now, and what to do with it."""
+        if not self.where:
+            return ("The temporary layer was not finished, and is not a "
+                    "result: run again.")
+        if not self.written:
+            return (f"{self.where} holds no rows: delete it, and run "
+                    "again.")
+        return (f"{self.where} holds the first {_rows(self.written)} "
+                "only: delete it, and run again.")
+
+    def _at(self):
+        return f"row {self.written + 1:,} of {self.total:,}"
+
+    def add(self, feature):
+        # nothing is put into words here unless the run stops: this is
+        # called once for every row of a country
+        if self.feedback is not None and self.feedback.isCanceled():
+            raise QgsProcessingException(
+                f"Cancelled at {self._at()}. {self._left()}")
+        if self.sink.addFeature(feature) is False:
+            raise QgsProcessingException(self._stopped())
+        self.written += 1
+
+    def _stopped(self):
+        said = self._said()
+        return (f"The writing stopped at {self._at()}{said}. "
+                f"{self._left()}"
+                + ("" if said else
+                   " QGIS gave no reason. It is usually a full disk or "
+                   "a shapefile's limits (2 GB, 255 fields): free some "
+                   "space, or choose a GeoPackage."))
+
+    def done(self):
+        last_flush(self.sink, self.where)
+        return self.written
+
+
+def last_flush(sink, where=""):
+    """THE LAST FLUSH OF AN OUTPUT, CHECKED (BACKLOG 570). Every writer
+    of this door ends with it. A sink that has no flushBuffer, or whose
+    flushBuffer answers nothing, holds nothing back."""
+    flush = getattr(sink, "flushBuffer", None)
+    if flush is None or flush() is not False:
+        return
+    try:
+        said = str(sink.lastError() or "").strip().rstrip(".")
+    except Exception:
+        said = ""
+    raise QgsProcessingException(
+        "The last rows did not reach "
+        + (where or "the temporary layer")
+        + (f": {said}" if said else "")
+        + ". "
+        + (f"{where} is not complete: delete it, and run again."
+           if where else "It is not a result: run again.")
+        + " NOTHING HAS BEEN REPORTED AS SUCCESSFUL.")
 
 
 def _missing(v):
@@ -852,6 +961,25 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
                 value = None
         return value if isinstance(value, str) else ""
 
+    @staticmethod
+    def output_words(parameters, name) -> str:
+        """How an output is named to the person in a message: the file
+        or table they chose, or "" for a temporary layer.
+
+        NEVER WITH WHAT OPENS IT (BACKLOG 568): a destination in a
+        database is a connection text, password and all, so it goes
+        through the run record's own public form - and is called "the
+        destination" if that cannot be had."""
+        asked = EquipopAlgorithm.asked_output(parameters, name)
+        if (not asked or asked == "TEMPORARY_OUTPUT"
+                or asked.lower().startswith("memory:")):
+            return ""
+        try:
+            from equipop.meta import public_form
+            return public_form(asked)
+        except Exception:
+            return "the destination"
+
     def write_provenance(self, runlog, dest, result, ch, source=None,
                          layer=None):
         """A .meta.json and .meta.txt beside the output.
@@ -1119,7 +1247,100 @@ class EquipopAlgorithm(QgsProcessingAlgorithm):
                 "BEEN REPORTED AS SUCCESSFUL: an output missing rows "
                 "is not a smaller answer, it is a wrong one. Try a "
                 "GeoPackage destination, or fewer k values.")
+        last_flush(sink, self.output_words(parameters, out))  # 570
         self.channel(feedback).info(
             f"Wrote {written} rows with {len(order)} new columns: "
             + ", ".join(order))
+        return dest
+
+    def write_table(self, table, man, parameters, context, feedback,
+                    out="OUTPUT", batch=None):
+        """A results table as a point layer: tools 3 and 4.
+
+        ONE WRITER FOR BOTH (BACKLOG 570). Each had its own copy; tool
+        3's took the table WRITE_BATCH rows at a time (551) and tool
+        4's as one list per column, and neither looked at what the
+        destination answered. Every row, the last flush and a Cancel
+        are checked now (Writing, above).
+        """
+        import pandas.api.types as pdt
+
+        cols = [c for c in table.columns
+                if c not in ("EastWest", "NorthSouth", "CellId")]
+        fields = QgsFields()
+        # QMetaType.Type.Double, not QMetaType.Double. QGIS 3.38 moved
+        # field types from QVariant::Type down into QMetaType::Type.
+        fields.append(QgsField("CellId", QMetaType.Type.Int))
+        # NOT EVERY COLUMN IS A NUMBER. iso3 is text, and this writer
+        # cast the lot to float - the third place in the codebase to
+        # assume that anything which is not a coordinate is a
+        # measurement. Decide per column instead of per position.
+        text_cols = {c for c in cols
+                     if not pdt.is_numeric_dtype(table[c])}
+        for c in cols:
+            fields.append(QgsField(
+                c[:63], QMetaType.Type.QString if c in text_cols
+                else QMetaType.Type.Double))
+
+        # WHERE THE LAYER IS DRAWN. The analysis runs in metres, but
+        # the output need not: UTM southern zones carry a false
+        # northing of 10,000,000 m, so Burundi lands at northing
+        # ~9,779,000 and draws off the north of a European basemap -
+        # which is exactly what John saw, WITH the project already set
+        # to the layer's own EPSG. Writing in the rasters' own CRS puts
+        # it where the rasters were, with nothing for the user to redo.
+        from equipop.doors.continental import to_output_crs
+
+        work = (man.get("projection") or {}).get("epsg")
+        want = self.parameterAsCrs(parameters, "outcrs", context)
+        if want is not None and getattr(want, "isValid", lambda: False)():
+            code = want.authid()
+            out_epsg = (int(code.split(":", 1)[1])
+                        if code.upper().startswith("EPSG:") else work)
+        else:
+            src = str(man.get("crs") or "")
+            out_epsg = (int(src.split(":", 1)[1])
+                        if src.upper().startswith("EPSG:") else work)
+        gx, gy = to_output_crs(table, work, out_epsg)
+        crs = QgsCoordinateReferenceSystem(f"EPSG:{out_epsg}")
+        # Qgis.WkbType.Point, NOT the number 2. Two numberings live in
+        # QgsWkbTypes: GEOMETRY types (Point=0) and WKB types
+        # (Point=1). The 2 written here meant POLYGON, and PyQGIS
+        # refuses a bare int anyway - "argument 5 has unexpected type
+        # 'int'". John hit it after a 10.8 second continental run had
+        # already succeeded, on the last line before the layer was
+        # written. The simulator used to accept anything; it does not
+        # now.
+        sink, dest = self.parameterAsSink(
+            parameters, out, context, fields,
+            Qgis.WkbType.Point, crs)
+        if sink is None:
+            raise QgsProcessingException(
+                "Nowhere to write the results to.")
+
+        # BACKLOG 551: `batch` rows at a time. The whole table as
+        # Python lists - every number an object of its own - was four
+        # times the table again, at the size of a country.
+        batch = batch or WRITE_BATCH
+        total = len(table)
+        has_id = "CellId" in table.columns
+        writing = Writing(sink, total, feedback,
+                          self.output_words(parameters, out))
+        for a in range(0, total, batch):
+            b = min(a + batch, total)
+            e = np.asarray(gx[a:b], dtype=float).tolist()
+            n = np.asarray(gy[a:b], dtype=float).tolist()
+            ids = (table["CellId"].iloc[a:b].tolist() if has_id
+                   else list(range(a, b)))
+            block = [table[c].iloc[a:b].tolist() for c in cols]
+            for i in range(b - a):
+                f = QgsFeature(fields)
+                f.setGeometry(QgsGeometry.fromPointXY(
+                    QgsPointXY(e[i], n[i])))
+                f.setAttributes(
+                    [int(ids[i])]
+                    + [(str(col[i]) if c in text_cols else float(col[i]))
+                       for c, col in zip(cols, block)])
+                writing.add(f)
+        writing.done()
         return dest

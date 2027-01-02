@@ -291,13 +291,24 @@ def test_the_sink_is_given_a_WKB_TYPE_not_a_number():
     anything, so twelve tests passed against a call QGIS rejects. It
     now refuses an int exactly as PyQGIS does, and this test guards
     the source as well, because a future door could reintroduce it.
+
+    BACKLOG 570: the two doors share ONE writer now (base.py,
+    write_table), so that is the call read here - and each door is
+    held to using it, so neither can grow a writer of its own again
+    unseen.
     """
+    base = (ROOT / "qgis" / "equipop_qgis" / "base.py").read_text(
+        encoding="utf-8")
+    writer = base[base.index("    def write_table("):]
+    call = writer.split("parameterAsSink")[1][:200]
+    assert "Qgis.WkbType.Point" in call, (
+        "write_table passes something other than a WKB type to the sink")
     for door in ("alg_continental.py", "alg_demography.py"):
         src = (ROOT / "qgis" / "equipop_qgis" / door).read_text(
             encoding="utf-8")
-        call = src.split("parameterAsSink")[1][:200]
-        assert "Qgis.WkbType.Point" in call, (
-            f"{door} passes something other than a WKB type to the sink")
+        assert "self.write_table(" in src, door
+        assert "parameterAsSink" not in src and "addFeature" not in src, (
+            f"{door} writes a layer of its own again")
 
 
 def test_the_simulator_refuses_an_int_as_pyqgis_does():
