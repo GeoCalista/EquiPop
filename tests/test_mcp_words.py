@@ -482,6 +482,51 @@ def test_sixty_means_of_one_income_are_not_summarised(tmp_path):
     assert out["Mean_inc_100000"].iloc[0] == pytest.approx(secret)
 
 
+def test_a_result_file_is_the_person_s_own_table(tmp_path):
+    """BACKLOG 590, DECIDED BY JOHN on 2 January 2027: NO CHANGE. The
+    floor of ten guards ONE answer; it does not follow the numbers
+    from file to file. A result file is the person's own table, so a
+    look at it summarises its columns like any other's - also the
+    column the run's own answer gave no statistics - and a column of
+    minima, maxima or sums is a column like any other: "min, max, sum,
+    etc., are allowed regardless - this due to the nature of shared
+    data ... curators will always restrict data that is too fine."
+
+    This test HOLDS THE DECISION. It fails if the server starts to
+    withhold any of these - so that a later, well-meant floor is a
+    choice somebody makes with John, and not something that slips in."""
+    d = people(40, seed=11)
+    p = tmp_path / "people.csv"
+    d.to_csv(p, index=False)
+    stopped, got = call("equipop_value_statistics", {
+        "points": str(p), "k": "100000", "value_fields": "inc",
+        "statistics": "min max sum"})
+    assert not stopped, got
+    cols = {c["name"]: c for c in got["new_columns"]}
+    # with a k as large as the file, every neighbourhood is everybody
+    assert cols["Max_inc_100000"]["median"] == pytest.approx(d.inc.max())
+    assert cols["Min_inc_100000"]["median"] == pytest.approx(d.inc.min())
+    assert cols["Sum_inc_100000"]["mean"] == pytest.approx(d.inc.sum())
+    stopped, seen = call("equipop_look", {"path": got["written"]})
+    assert not stopped, seen
+    seen = {c["name"]: c for c in seen["columns"]}
+    assert seen["Max_inc_100000"]["mean"] == pytest.approx(d.inc.max())
+    # and the column that one answer withheld, the next look gives
+    d["inc"] = np.nan
+    d.loc[17, "inc"] = 4321.98765
+    p = tmp_path / "one_income.csv"
+    d.to_csv(p, index=False)
+    stopped, got = call("equipop_value_statistics", {
+        "points": str(p), "k": "100000", "value_fields": "inc",
+        "statistics": "mean"})
+    assert not stopped, got
+    assert "mean" not in {c["name"]: c for c in got["new_columns"]}[
+        "Mean_inc_100000"]
+    stopped, seen = call("equipop_look", {"path": got["written"]})
+    seen = {c["name"]: c for c in seen["columns"]}
+    assert seen["Mean_inc_100000"]["mean"] == pytest.approx(4321.98765)
+
+
 def test_the_distinct_count_has_the_floor_too(tmp_path):
     """Two rows, "distinct: 1": the two have the same income."""
     p = tmp_path / "two.csv"

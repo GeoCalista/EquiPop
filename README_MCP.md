@@ -46,12 +46,14 @@ microdata that is the leak to close. So:
   that stops leaves `name_counts_stopped.txt` with the full reason.
   The assistant is told where that file is, not what is in it: open
   it yourself, and tell the assistant what you choose to;
-- **a known gap, BACKLOG 590, open**: a result file is a new table
-  with many rows. What one answer withholds - a column made from
-  four incomes - a later look at the RESULT file summarises, and a
-  column of minima or maxima (`Min_`, `Max_`) is summarised like any
-  other. Until that is closed, keep restricted data away from the
-  server;
+- **the floor of ten guards one answer, not every question**
+  (BACKLOG 590, decided): a result file is your own table, with many
+  rows. A later look at it, or a run on it, summarises its columns
+  like any other's - also a column that the run's own answer gave no
+  statistics - and a column of minima, maxima or sums (`Min_`,
+  `Max_`, `Sum_`) is summarised like any other. What you point the
+  assistant at is data you may share; data too fine to share is
+  restricted by whoever keeps it, before it reaches you;
 - the full result is written to a **new file next to the input**, and
   the assistant receives the file's path;
 - **no row leaves** unless you start the server yourself with

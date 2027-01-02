@@ -117,7 +117,8 @@ review's own order of urgency:
   what leaves the computer, and what is written over: 568 (the
     assistant's server - its words BUILT 1 January 2027, the QGIS
     half open; and 590, found while building it: what a second call
-    can be made to say), 569, 570, 571;
+    can be made to say - CLOSED 2 January 2027 with no change, John's
+    decision), 569, 570, 571;
   impossible travel and wrong surfaces: 572, 573, 574, 575;
   significance, access and assignment: 576, 577, 578;
   rasters and tiled runs: 579, 580, 581;
@@ -3905,9 +3906,11 @@ because machine 3 stores tiles that way and says so in its manifest.
   and vectorjoin.py shipped with no way to reach them, working on its
   own author.
 
-- 590 | OPEN, FOR JOHN TO DECIDE | P1 by the review's own measure (a
-  value leaves the computer); found 1 January 2027 while building
-  568, not in the review; run here | WHAT ONE ANSWER WITHHOLDS, THE
+- 590 | CLOSED 2 JANUARY 2027, NO CHANGE - JOHN'S DECISION (at the
+  end of this entry; R-63 says so now) | entered as P1 by the
+  review's own measure (a value leaves the computer); found 1 January
+  2027 while building 568, not in the review; run here | WHAT ONE
+  ANSWER WITHHOLDS, THE
   NEXT CALL GIVES - AND A COLUMN OF MAXIMA IS SUMMARISED LIKE ANY
   OTHER. R-63's floor counts the values in a column. A result file is
   a new table with many rows, and the assistant can ask about it.
@@ -3957,6 +3960,44 @@ because machine 3 stores tiles that way and says so in its manifest.
   question R-63 has an answer to yet.
   UNTIL THEN: restricted data stays away from the server. 568 closed
   the messages and the stops; it did not make the summaries safe.
+  DECIDED, 2 JANUARY 2027: NO CHANGE. John, to the two routes and the
+  proposal: "I rather keep the original ways - the reason being that
+  users are always experienced if they work on a server - and the
+  data is restricted by default so we don't want to add more
+  complexity - so if we have only one value it is odd, but it is
+  shared because we can have it." And, asked what to do with the
+  minimum and the maximum: "close 590 with no change - min, max, sum,
+  etc., are allowed regardless - this due to the nature of shared
+  data (but I see your point - but curators will always restrict
+  data that is too fine)".
+  WHAT THE DECISION SAYS. The floor of ten, and "not the minimum or
+  the maximum", are about what ONE summary of ONE column says. A
+  result file is the person's own table: a look at it, or a run on
+  it, summarises its columns like any other's, also a column the
+  run's own answer gave no statistics. And a column of minima, maxima
+  or sums is a column like any other. What a person points the
+  assistant at is data they may share; data too fine to share is
+  restricted by whoever keeps it, before it reaches them. The floor
+  guards an answer against an accident. It is not disclosure control
+  and is not described as one.
+  NOT TO BE BUILT: the marks (the proposal above), a rule on names,
+  a floor on distinct values. "UNTIL THEN" above is withdrawn with
+  the decision: the two server documents no longer carry it.
+  MEASURED FOR THE DECISION, and kept here because it corrects a
+  thing one would assume - that a k smaller than the file hides the
+  maximum. It does while k is under about a tenth of the file:
+    400 incomes:    k = 50 (12.5%) the 90th percentile of Max_ is
+                    92,330.01; k = 100 (25%) it is 106,215.37, the
+                    file's maximum;
+    3,600 incomes:  k = 200 (5.6%) 183,657.15; k = 400 (11.1%)
+                    198,496.26, the file's maximum.
+  And below that it is still one person's income, only not the
+  largest. John saw the point and decided as above.
+  WRITTEN DOWN: R-63 (amended: what the floor is for); README_MCP and
+  MANUAL_MCP section 5 say it in place of the warning; a test holds
+  the decision, so that a later well-meant floor does not undo it
+  unseen (tests/test_mcp_words.py::
+  test_a_result_file_is_the_person_s_own_table).
 
 - 589 | OPEN, AN IDEA - NOT TO BE BUILT WITHOUT DISCUSSION | from
   the discussion of 587, 1 January 2027 | A DECLARED SIGNED MODE. The
@@ -4744,9 +4785,9 @@ because machine 3 stores tiles that way and says so in its manifest.
     WHAT THE NEXT CALL CAN BE MADE TO SAY - BACKLOG 590, found here.
       A result file is a new table: what this answer withholds, a
       look at the result gives. And a column of minima or maxima is
-      summarised like any other. SO THE WARNING ABOVE STANDS:
-      restricted data stays away from the server until 590 is
-      decided and built.
+      summarised like any other. DECIDED 2 JANUARY 2027, NO CHANGE
+      (John, in 590): a result file is the person's own table, and
+      the warning is withdrawn.
     Whether a run STOPS is itself a yes about the values. There is
       no way to run and not say so.
     --rows changes none of this: rows leave through equipop_peek
