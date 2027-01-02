@@ -2041,14 +2041,201 @@ def _dataset_key(path):
     """BACKLOG 556: one spelling for one dataset, to tell whether an
     output is one of a tool's inputs - capital letters and slashes
     aside (Windows), a GeoPackage table with or without Pro's 'main.',
-    a shapefile with or without .shp."""
-    p = str(path).replace("\\", "/").rstrip("/")
+    a shapefile with or without .shp.
+
+    BACKLOG 571: and the folders it is in spelled one way - no doubled
+    slash, no "." or "x/.." on the way - and, where the workspace is
+    on this disk, as the disk itself names it: a mapped drive and its
+    \\\\server\\share, a link and what it leads to, are one place."""
+    import posixpath
+    p = str(path).strip().replace("\\", "/").rstrip("/")
     ws, _, name = p.rpartition("/")
     if ws.lower().endswith(".gpkg") and name.lower().startswith("main."):
         name = name[5:]
     if name.lower().endswith(".shp"):
         name = name[:-4]
-    return f"{ws}/{name}".lower() if ws else name.lower()
+    if not ws:
+        return name.lower()
+    try:
+        if os.path.exists(ws):
+            ws = os.path.realpath(ws).replace("\\", "/")
+    except (OSError, ValueError):                    # pragma: no cover
+        pass
+    return f"{posixpath.normpath(ws)}/{name}".lower()
+
+
+def _input_keys(value):
+    """The place, or places, an input can be said to be at: what was
+    given, when that is a path, and what Pro's Describe says its
+    dataset is - a layer in the map is given by its NAME, which is no
+    place at all (BACKLOG 571)."""
+    text = str(value or "").strip()
+    keys = set()
+    if not text:
+        return keys
+    # as given: a path is a place. A bare name is the layer's name in
+    # the map - and it is kept too, so that an output given by the
+    # same bare name, which Pro puts in the current workspace, is
+    # refused and not guessed at
+    keys.add(_dataset_key(text))
+    try:
+        cat = getattr(arcpy.Describe(value), "catalogPath", None)
+    except Exception:
+        cat = None
+    if cat:
+        keys.add(_dataset_key(cat))
+    return keys
+
+
+def _place_clash(inputs, outputs):
+    """EVERY INPUT AND OUTPUT OF A RUN, RESOLVED TOGETHER (BACKLOG 571,
+    the external review of 1.71.0.dev8, its G4). Returns None, or
+    (which output, a sentence) for the first output that is another
+    output's place or an input's.
+
+    `inputs` and `outputs` are lists of (what it is called, its value);
+    an empty value is passed over. The staged writer protects ONE
+    output from a failed run (541); it cannot know that the place it
+    is told to replace was written a moment ago by the same run. Tool
+    7b with the chain and the people both given memory/p wrote the
+    people, replaced them with the chain, and said "replaced"."""
+    def cap(text):
+        return text[:1].upper() + text[1:]
+    seen = {}
+    for i, (what, path) in enumerate(outputs):
+        if not path:
+            continue
+        key = _dataset_key(path)
+        if key in seen:
+            other, typed = seen[key]
+            twice = ("" if str(typed) == str(path) else
+                     f" (also given as {typed}: it is one place)")
+            return i, (
+                f"{cap(other)} and {what} are both to be written to "
+                f"{path}{twice}. The second would replace the first. "
+                "Give each output a place of its own.")
+        seen[key] = (what, path)
+    read = [(what, value, _input_keys(value))
+            for what, value in inputs if value]
+    for i, (what, path) in enumerate(outputs):
+        if not path:
+            continue
+        key = _dataset_key(path)
+        for in_what, value, keys in read:
+            if key in keys:
+                named = ("" if str(value) == str(path)
+                         else f" ({value})")
+                return i, (
+                    f"{cap(what)}, {path}, is {in_what}{named}: the run "
+                    "would write over what it reads. Give the output a "
+                    "new name.")
+    return None
+
+
+def _keep_apart(inputs, outputs):
+    """Stop the run, BEFORE ANYTHING IS COPIED OR WRITTEN, when two of
+    its outputs are one place or an output is one of its inputs."""
+    hit = _place_clash(inputs, outputs)
+    if hit:
+        raise arcpy.ExecuteError(hit[1] + " Nothing was written.")
+
+
+def _say_place_clash(pm, inputs, outputs):
+    """The same, while the dialog is still open: on the box at fault.
+    `inputs` and `outputs` are lists of (what it is called, the box's
+    name)."""
+    try:
+        hit = _place_clash([(w, _txt(pm, b)) for w, b in inputs],
+                           [(w, _txt(pm, b)) for w, b in outputs])
+    except Exception:                                # pragma: no cover
+        return
+    if hit and pm.get(outputs[hit[0]][1]) is not None:
+        pm[outputs[hit[0]][1]].setErrorMessage(hit[1])
+
+
+class _one_run:
+    """THE OUTPUTS OF ONE RUN, AND HOW FAR THEIR WRITING GOT (BACKLOG
+    571). A tool with several outputs writes them one after another,
+    and each replaces what an earlier run left at its place as soon as
+    it is complete. A run that stops at its LAST output has then
+    replaced the others: tool 7b, run a second time into the same four
+    places and stopped while writing the chain, left this run's
+    people, destinations and trips beside the first run's chain - and
+    said only that the chain was "left as it was". Four feature
+    classes that look like one result and are two.
+
+    So when a run stops while writing, it says which outputs are its
+    own and which are not:
+
+        with _one_run(messages, [(what, place, staged), ...]) as own:
+            own.start(place)
+            ... write it ...
+            own.done(place)
+
+    `staged` says how the output is written: True for a new feature
+    class that is made beside an old one and swapped in when complete
+    (_staged_feature_class: unfinished, it leaves the old one as it
+    was - and where there was none, its own half under the name);
+    False for a copy of an input, which replaces an old output at once
+    and is then given its results."""
+
+    def __init__(self, messages, outputs):
+        self.messages = messages
+        self.outputs = [(w, p, bool(st)) for w, p, st in outputs if p]
+        self.begun, self.finished, self.before = [], [], {}
+
+    def __enter__(self):
+        # what was at each place before this run wrote anything
+        self.before = {_dataset_key(p): _target_exists(p)
+                       for _, p, _ in self.outputs}
+        return self
+
+    def start(self, place):
+        self.begun.append(_dataset_key(place))
+
+    def done(self, place):
+        self.finished.append(_dataset_key(place))
+
+    def __exit__(self, kind, exc, tb):
+        if kind is None:
+            return False
+        try:
+            self.messages.addWarningMessage(self._account())
+        except Exception:                            # pragma: no cover
+            pass
+        return False
+
+    def _account(self):
+        mine, not_mine, mixed = [], [], False
+        for what, path, staged in self.outputs:
+            key = _dataset_key(path)
+            there = _target_exists(path)
+            if key in self.finished:
+                mine.append(f"{what} ({path})")
+                mixed = True
+                continue
+            if key in self.begun and there and not staged:
+                state = "a copy that did not get all its results"
+                mixed = True
+            elif key in self.begun and there and not self.before.get(key):
+                state = ("begun by this run and NOT whole: delete it")
+                mixed = True
+            elif there:
+                state = "what is there is an earlier run's"
+            else:
+                state = "nothing is there"
+            not_mine.append(f"{what} ({path}) - {state}")
+        if not mixed:
+            return ("The run stopped before any of its outputs was "
+                    "complete: " + "; ".join(not_mine) + ".")
+        return (
+            "THE RUN STOPPED WHILE IT WAS WRITING, SO ITS OUTPUTS DO "
+            "NOT BELONG TOGETHER. "
+            + ("Complete, and this run's: " + "; ".join(mine) + ". "
+               if mine else "")
+            + "NOT complete, or not this run's: " + "; ".join(not_mine)
+            + ". Do not use them together: run again, into the same "
+            "places or new ones.")
 
 
 def _names_for(out, names, messages):
@@ -2185,6 +2372,18 @@ def _run_tool(engine, layer, messages, treat_fields=(), value_fields=(),
     """The single glue path both machines share (stub-validated)."""
     _announce_version(messages)        # BACKLOG 314, first line of
                                        # every run: which code is this?
+    # BACKLOG 571: every place of the run, together, before anything
+    # is read or written. The results table is written with no
+    # question asked: given the input table's own file, it would have
+    # replaced the input with two coordinates and the results.
+    _keep_apart(
+        [("the input", layer), ("the barrier layer", barrier),
+         ("the elevation raster", extra_dem)]
+        + [("a barrier layer", r[0]) for r in (barrier_rows or [])
+           if r],
+        [("the new feature class",
+          out_fc if str(out_mode).startswith("New") else None),
+         ("the results table", out_table)])
     import pandas as pd
     from equipop.stata_bridge import dispatch
 
@@ -4707,6 +4906,11 @@ class PixelReach:
                            (out, "the new feature class")):
             if not value:
                 raise arcpy.ExecuteError(f"Choose {box}.")
+        # BACKLOG 571: every place of the run, together, before the
+        # people are copied
+        _keep_apart([("the people layer", layer)]
+                    + [(f'the raster "{n}"', e) for n, e in by_name],
+                    [("the new feature class", out)])
         boxes = {name: _txt(pm, name) for name in
                  ("value", "base", "treatment", "hectares", "radius",
                   "cell")}
@@ -5350,15 +5554,28 @@ class AreaSummaries:
                     outside=_txt(pm, "areaoutside"),
                     snap_within=_txt(pm, "areasnap"))
 
+    @staticmethod
+    def _reads(points, areas):
+        return [("the points layer", points), ("the areas layer", areas)]
+
+    @staticmethod
+    def _writes(out_a, out_p):
+        return [("the output for the areas", out_a),
+                ("the output for the points", out_p)]
+
     def updateMessages(self, parameters):
         """The typed boxes refused while the dialog is still open, on
         the box that is wrong."""
+        pm = _byname(parameters)
+        # BACKLOG 571: two outputs in one place, or an output that is
+        # an input - on the output box, before Run is pressed
+        _say_place_clash(pm, self._reads("areapoints", "areas"),
+                         self._writes("out_areas", "out_points"))
         if _doors(strict=False) is None:
             return
         from equipop.doors.areasdoor import (areas_or_hexagons, hex_of,
                                              parse_boxes)
         from equipop.doors.numbers import BadNumber
-        pm = _byname(parameters)
         try:
             parse_boxes(**self._boxes(pm))
         except BadNumber as bad:
@@ -5406,6 +5623,10 @@ class AreaSummaries:
                            (out_a, "a new feature class for the areas")):
             if not value:
                 raise arcpy.ExecuteError(f"Choose {box}.")
+        # BACKLOG 571: every place of the run, together, before
+        # anything is read or written
+        _keep_apart(self._reads(points, areas),
+                    self._writes(out_a, out_p))
         name_f, level_f = _txt(pm, "areaname"), _txt(pm, "arealevel")
         people_f = _txt(pm, "areapeople")
         counts, values = _multi(pm, "areacounts"), _multi(pm, "areavalues")
@@ -5469,13 +5690,19 @@ class AreaSummaries:
             raise arcpy.ExecuteError(str(bad))
         texts = describe(counts, values, kw["stats"], levels)
 
-        with _stage(messages, "writing output"):
+        # BACKLOG 571: a run that stops part-way says which of the two
+        # copies is its own
+        with _stage(messages, "writing output"), _one_run(messages, [
+                ("the areas", out_a, False),
+                ("the points", out_p if pts is not None else "",
+                 False)]) as own:
             # each copy is made, then given its results, then the next
             # - and the results are matched on the COPY's identifiers
             for src, out, frame_ in ((areas, out_a, table),
                                      (points, out_p, pts)):
                 if not out or frame_ is None:
                     continue
+                own.start(out)
                 arcpy.management.CopyFeatures(src, out)
                 oid = arcpy.Describe(out).OIDFieldName
                 with arcpy.da.SearchCursor(out, [oid]) as cur:
@@ -5490,6 +5717,7 @@ class AreaSummaries:
                          if not pd.api.types.is_numeric_dtype(frame_[c])]
                 _extend_copy(out, oid, ids, frame_, messages,
                              text_columns=words)
+                own.done(out)
         ch.info("The new columns: " + "; ".join(
             f"{c} = {texts[c]}" for c in table.columns if c in texts))
 
@@ -5530,9 +5758,15 @@ class AreaSummaries:
         except BadNumber as bad:
             raise arcpy.ExecuteError(str(bad))
         texts = describe(counts, values, kw["stats"])
-        with _stage(messages, "writing output"):
+        with _stage(messages, "writing output"), _one_run(messages, [
+                ("the hexagons", out_a, True),
+                ("the points", out_p if pts is not None else "",
+                 False)]) as own:
+            own.start(out_a)
             _write_hexagons(out_a, sr, hx, table, texts, messages)
+            own.done(out_a)
             if out_p and pts is not None:
+                own.start(out_p)
                 arcpy.management.CopyFeatures(points, out_p)
                 oid = arcpy.Describe(out_p).OIDFieldName
                 with arcpy.da.SearchCursor(out_p, [oid]) as cur:
@@ -5545,6 +5779,7 @@ class AreaSummaries:
                         "reading and copying, and run again.")
                 _extend_copy(out_p, oid, ids, pts, messages,
                              text_columns=["Hexagon"])
+                own.done(out_p)
         ch.info("The new columns: " + "; ".join(
             f"{c} = {texts[c]}" for c in ["Hexagon"] + list(table.columns)
             if c in texts))
@@ -5716,14 +5951,31 @@ class Assignment:
                     runs=_txt(pm, "runs"), seed=_txt(pm, "runseed"),
                     speed=_txt(pm, "speed"))
 
+    @staticmethod
+    def _reads(origins, dests):
+        return [("the people layer", origins),
+                ("the destinations layer", dests)]
+
+    @staticmethod
+    def _writes(outs):
+        return [("the output for the people", outs["out_origins"]),
+                ("the output for the destinations", outs["out_dests"]),
+                ("the output for the trips", outs["out_trips"])]
+
     def updateMessages(self, parameters):
         """The typed boxes refused while the dialog is still open, on
         the box that is wrong."""
+        pm = _byname(parameters)
+        # BACKLOG 571: two outputs in one place, or an output that is
+        # an input - on the output box, before Run is pressed
+        _say_place_clash(
+            pm, self._reads("origins", "dests"),
+            self._writes({k: k for k in ("out_origins", "out_dests",
+                                         "out_trips")}))
         if _doors(strict=False) is None:
             return
         from equipop.doors.assigndoor import parse_boxes
         from equipop.doors.numbers import BadNumber
-        pm = _byname(parameters)
         try:
             parse_boxes(**self._boxes(pm))
         except BadNumber as bad:
@@ -5761,6 +6013,12 @@ class Assignment:
                                                "for the trips")):
             if not value:
                 raise arcpy.ExecuteError(f"Choose {box}.")
+        # BACKLOG 571: every place of the run, together, before
+        # anything is copied. The people are copied to their output
+        # BEFORE the destinations are read: an output for the people
+        # that was the destinations layer would have put the people in
+        # the destinations' place, and sent them to themselves.
+        _keep_apart(self._reads(origins, dests), self._writes(outs))
         pf, cf = _txt(pm, "peoplefield"), _txt(pm, "capfield")
         boxes = self._boxes(pm)
         try:
@@ -5786,7 +6044,24 @@ class Assignment:
             except BadNumber as bad:
                 raise arcpy.ExecuteError(str(bad))
 
+        # BACKLOG 571: the people's copy is made first of all, so the
+        # account of the run's outputs starts here
+        with _one_run(messages, [
+                ("the people", outs["out_origins"], False),
+                ("the destinations", outs["out_dests"], False),
+                ("the trips", outs["out_trips"], True)]) as own:
+            self._run_and_write(origins, dests, outs, pf, cf, boxes, kw,
+                                sr, messages, ch, own)
+
+    @staticmethod
+    def _run_and_write(origins, dests, outs, pf, cf, boxes, kw, sr,
+                       messages, ch, own):
+        import pandas as pd
+
+        from equipop.doors.assigndoor import describe, run, tables
+        from equipop.doors.numbers import BadNumber
         with _stage(messages, "reading the people"):
+            own.start(outs["out_origins"])
             arcpy.management.CopyFeatures(origins, outs["out_origins"])
             _, data_o, oid_o = _read_input(
                 outs["out_origins"], _COORD_GEOM, None, None, [pf],
@@ -5815,16 +6090,21 @@ class Assignment:
         with _stage(messages, "writing output"):
             extend(outs["out_origins"], oid_o, data_o[oid_o],
                    t["origins"])
+            own.done(outs["out_origins"])
             # the destinations are copied now, after the people's copy
             # is finished, and read back for the COPY's identifiers
+            own.start(outs["out_dests"])
             arcpy.management.CopyFeatures(dests, outs["out_dests"])
             _, back, oid_d = _read_input(outs["out_dests"], _COORD_GEOM,
                                          None, None, [], messages,
                                          context="destinations copy")
             extend(outs["out_dests"], oid_d, back[oid_d],
                    t["destinations"])
+            own.done(outs["out_dests"])
+            own.start(outs["out_trips"])
             _write_trips(outs["out_trips"], sr, t["trips"], data_o,
                          data_d, dict(texts["trips"]), messages)
+            own.done(outs["out_trips"])
 
 
 def _extend_copy(out, oid, ids, frame, messages, text_columns=()):
@@ -6020,14 +6300,33 @@ class Day:
                     group_size=_txt(pm, "daygroup"),
                     seed=_txt(pm, "runseed"))
 
+    @staticmethod
+    def _reads(start, dests):
+        return [("the start layer", start),
+                ("the destinations layer", dests)]
+
+    @staticmethod
+    def _writes(outs):
+        return [("the output for the people", outs["out_people"]),
+                ("the output for the destinations", outs["out_dests"]),
+                ("the output for the trips", outs["out_daytrips"]),
+                ("the output for the chain", outs["out_chain"])]
+
     def updateMessages(self, parameters):
         """The typed boxes refused while the dialog is still open, on
         the box that is wrong."""
+        pm = _byname(parameters)
+        # BACKLOG 571: two outputs in one place, or an output that is
+        # an input - on the output box, before Run is pressed
+        _say_place_clash(
+            pm, self._reads("start", "dests"),
+            self._writes({k: k for k in (
+                "out_people", "out_dests", "out_daytrips",
+                "out_chain")}))
         if _doors(strict=False) is None:
             return
         from equipop.doors.daydoor import parse_boxes
         from equipop.doors.numbers import BadNumber
-        pm = _byname(parameters)
         try:
             parse_boxes(**self._boxes(pm))
         except BadNumber as bad:
@@ -6075,6 +6374,10 @@ class Day:
                                                "for the chain")):
             if not value:
                 raise arcpy.ExecuteError(f"Choose {box}.")
+        # BACKLOG 571: every place of the run, together, before
+        # anything is read or written
+        _keep_apart(self._reads(start, dests),
+                    self._writes(outs))
         pf, wf = _txt(pm, "peoplefield"), _txt(pm, "whofield")
         cf = _txt(pm, "capfield")
         boxes = self._boxes(pm)
@@ -6138,22 +6441,36 @@ class Day:
             raise arcpy.ExecuteError(str(bad))
         t = tables(a, bool(cf))
         texts = describe(a, bool(cf))
-        with _stage(messages, "writing output"):
+        # BACKLOG 571: in the order written; a run that stops part-way
+        # says which of the four are its own
+        with _stage(messages, "writing output"), _one_run(messages, [
+                ("the destinations", outs["out_dests"], False),
+                ("the people", outs["out_people"], True),
+                ("the trips", outs["out_daytrips"], True),
+                ("the chain", outs["out_chain"], True)]) as own:
+            own.start(outs["out_dests"])
             arcpy.management.CopyFeatures(dests, outs["out_dests"])
             _, back, oid_d = _read_input(outs["out_dests"], _COORD_GEOM,
                                          None, None, [], messages,
                                          context="destinations copy")
             _extend_copy(outs["out_dests"], oid_d, back[oid_d],
                          t["destinations"], messages)
+            own.done(outs["out_dests"])
+            own.start(outs["out_people"])
             _write_day_layer(outs["out_people"], sr, t["people"], "POINT",
                              dict(texts["people"]), messages,
                              "people points")
+            own.done(outs["out_people"])
+            own.start(outs["out_daytrips"])
             _write_day_layer(outs["out_daytrips"], sr, t["trips"],
                              "POLYLINE", dict(texts["trips"]), messages,
                              "trips (the first run) as lines")
+            own.done(outs["out_daytrips"])
+            own.start(outs["out_chain"])
             _write_day_layer(outs["out_chain"], sr, t["chain"], "POINT",
                              dict(texts["chain"]), messages,
                              "rows of the chain")
+            own.done(outs["out_chain"])
 
 
 def _write_day_layer(out, sr, frame, shape, texts, messages, what):
@@ -6794,6 +7111,10 @@ class ContinentalRasters:
                                                run_folder)
         pm = _byname(parameters)
         ch = _channel(messages)
+        # BACKLOG 571: the output is not the layer that is read
+        _keep_apart([("the layer to put on the grid",
+                      _txt(pm, "joinlayer"))],
+                    [("the output feature class", _txt(pm, "out"))])
 
         # BACKLOG 377, v1.53.2. A SIXTH and SEVENTH open-coded k
         # parser lived here, one per door, and the property test
@@ -7051,6 +7372,10 @@ class SpatialDemography:
                                               run_indices)
         pm = _byname(parameters)
         ch = _channel(messages)
+        # BACKLOG 571: the output is not the layer that is read
+        _keep_apart([("the point layer machine 3 made",
+                      _txt(pm, "points"))],
+                    [("the output feature class", _txt(pm, "out"))])
 
         by_label = {v["label"]: k for k, v in INDICES.items()}
         picked, raw = [], _txt(pm, "indices")
