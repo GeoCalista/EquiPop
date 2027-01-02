@@ -168,12 +168,18 @@ rule (R-63) is:
   files next to it, and looking must change nothing. Unzip it yourself
   and name the layer inside.
 
-One gap is known and open (BACKLOG 590). A result file is a new
-table with many rows: what one answer withholds - a column made from
-four incomes - a later look at the result file summarises, and a
-column of minima or maxima (`Min_`, `Max_`) is summarised like any
-other. **Until that is closed, keep restricted data away from the
-server.**
+**What the floor of ten is, and what it is not.** It guards one
+answer against an accident: a summary of so few values that it would
+be the rows. It is not a system of disclosure control, and it does
+not follow the numbers from file to file. A result file is your own
+table, with many rows: a later look at it, or a run on it, summarises
+its columns like any other's - also a column that the run's own
+answer gave no statistics. And a column of minima, maxima or sums
+(`Min_`, `Max_`, `Sum_`) is summarised like any other: with a k as
+large as the file, the summary of `Max_` is the file's maximum. That
+is by decision (BACKLOG 590): what you point the assistant at is data
+you may share, and data too fine to share is restricted by whoever
+keeps it, before it reaches you.
 
 Two things this does not cover. First, **what you type** goes to the
 assistant too: do not paste rows into the chat. Second, **a mean is
