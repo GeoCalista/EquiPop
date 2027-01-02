@@ -21,7 +21,7 @@ from qgis.PyQt.QtCore import QMetaType    # QGIS 3.38+ (v1.29.3)
 
 import numpy as np
 
-from .base import EquipopAlgorithm
+from .base import EquipopAlgorithm, last_flush
 
 
 class Assignment(EquipopAlgorithm):
@@ -233,5 +233,6 @@ class Assignment(EquipopAlgorithm):
             raise QgsProcessingException(
                 f"The trips layer kept only {written:,} of "
                 f"{len(trips):,} lines. Try a GeoPackage destination.")
+        last_flush(sink, self.output_words(parameters, "out_trips"))  # 570
         ch.info(f"Wrote {written:,} trips (the first run) as lines.")
         return dest

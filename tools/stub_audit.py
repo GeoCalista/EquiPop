@@ -70,7 +70,8 @@ SURFACE = [
     ('_Extent', 'QgsRectangle', ['height', 'width', 'xMinimum', 'yMaximum'], {}),
     ('_Param', 'QgsProcessingParameterString', ['description', 'flags', 'name', 'setFlags', 'setHelp'], {}),
     ('_Provider', 'QgsRasterDataProvider', ['block', 'sourceNoDataValue'], {}),
-    ('_Sink', 'QgsFeatureSink', ['addFeature'], {}),
+    # BACKLOG 570: the last flush and QGIS's own words for a refusal
+    ('_Sink', 'QgsFeatureSink', ['addFeature', 'addFeatures', 'flushBuffer', 'lastError'], {}),
     # BACKLOG 591: EVERY method of the stand-in's source is asked here
     # (tests/test_public_source.py holds the two lists together). The
     # stand-in had a source() that this list did not name, so no QGIS

@@ -186,8 +186,11 @@ def test_the_country_reaches_the_output_layer_as_text():
 
 
 def test_the_writer_decides_field_type_per_column():
+    # BACKLOG 570: the writer is base.py's write_table, shared with
+    # tool 4; test_the_country_reaches_the_output_layer_as_text runs it
     src = (ROOT / "qgis" / "equipop_qgis"
-           / "alg_continental.py").read_text(encoding="utf-8")
+           / "base.py").read_text(encoding="utf-8")
+    src = src[src.index("    def write_table("):]
     assert "is_numeric_dtype" in src, (
         "field types must follow the data, not the column position")
     assert "QMetaType.Type.QString" in src

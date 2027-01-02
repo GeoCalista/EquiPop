@@ -23,7 +23,7 @@ from qgis.PyQt.QtCore import QMetaType
 
 import numpy as np
 
-from .base import EquipopAlgorithm
+from .base import EquipopAlgorithm, last_flush
 
 
 #: the layer's distance unit, as the messages say it (the 1.67.0
@@ -372,6 +372,7 @@ class AreaSummaries(EquipopAlgorithm):
             raise QgsProcessingException(
                 f"The hexagon layer kept only {written:,} of "
                 f"{len(hx.ids):,} hexagons. Try a GeoPackage destination.")
+        last_flush(sink, self.output_words(parameters, "out_areas"))  # 570
         ch.info(f"Wrote {written:,} hexagons with their results.")
         return dest
 

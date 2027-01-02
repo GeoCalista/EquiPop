@@ -593,11 +593,36 @@ class _Sink:
     #: (BACKLOG 291).
     refuse_rows = ()
 
+    #: BACKLOG 570. The LAST FLUSH refused: some destinations hold rows
+    #: back and write them in batches (a database, a GeoPackage's
+    #: transaction), so the last rows can fail after the last
+    #: addFeature() has said yes. Real QgsFeatureSink.flushBuffer()
+    #: returns False there, and QGIS itself does not stop the tool.
+    #: True for every output, or the names of the output boxes whose
+    #: sinks refuse - a tool with three outputs has three flushes.
+    refuse_flush = False
+
+    #: what lastError() says, as the real sink's does after a refusal
+    _said = ""
+    #: the output box this sink was made for (parameterAsSink sets it)
+    _box = ""
+
     def addFeature(self, feature, flags=None):
         if len(self.features) in (self.refuse_rows or ()):
+            self._said = "the stand-in was told to refuse this row."
             return False
         self.features.append(feature)
         return True
+
+    def flushBuffer(self):
+        r = self.refuse_flush
+        if r is True or (r and self._box in r):
+            self._said = "the stand-in was told to refuse the flush."
+            return False
+        return True
+
+    def lastError(self):
+        return self._said
 
     def addFeatures(self, feats, flags=None):
         for f in feats:
@@ -1380,6 +1405,7 @@ class QgsProcessingAlgorithm:
                 f"has unexpected type '{type(wkb).__name__}' - pass "
                 "Qgis.WkbType.Point, not a number.")
         sink = _Sink(fields, wkb, crs)
+        sink._box = name
         parameters.setdefault("_sinks", {})[name] = sink
         # BACKLOG 293. The DESTINATION STRING is what a door writes a
         # provenance sidecar beside, so the stub has to hand back what
